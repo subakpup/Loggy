@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: loggy
+
+  # 1. Database
+  datasource:
+    url: jdbc:postgresql://localhost:5432/loggy
+    username: postgres
+    password: loggy14 # 로컬 테스트용 비밀번호
+    driver-class-name: org.postgresql.Driver
+
+  # 2. JPA
+  jpa:
+    hibernate:
+      ddl-auto: update # 개발 중엔 update, 배포 땐 validate/none
+    properties:
+      hibernate:
+        format_sql: true
+        show_sql: true
+        default_batch_fetch_size: 100 # N+1 문제 방지
+
+  # 3. Redis
+  data:
+    redis:
+      host: localhost
+      port: 6379
+
+  # 4. Docker
+  docker:
+    compose:
+      enabled: false

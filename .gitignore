@@ -1,0 +1,54 @@
+### 1. Global (OS & System) ###
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.metadata
+
+### 2. IDE & Editors (IntelliJ, VS Code, etc) ###
+# IntelliJ
+.idea/
+*.iws
+*.iml
+*.ipr
+
+# VS Code
+.vscode/
+*.code-workspace
+
+### 3. Build & Dependencies (Backend & Frontend) ###
+# Gradle (Backend)
+.gradle/
+build/
+out/
+!**/gradle/wrapper/gradle-wrapper.jar
+
+# Node (Frontend)
+node_modules/
+dist/
+package-lock.json
+yarn.lock
+
+### 4. Logs ###
+logs/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+### 5. Secrets & Environment ###
+# Frontend Env
+.env
+.env.local
+.env.*.local
+
+# Backend Config
+application-secret.yml
+application-prod.yml
+application-dev.yml
+
+### 6. Docker & Others ###
+docker-data/
+HELP.md

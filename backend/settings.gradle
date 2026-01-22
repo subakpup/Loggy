@@ -1,0 +1,11 @@
+rootProject.name = 'backend'
+
+dependencyResolutionManagement {
+    // 프로젝트(build.gradle)에 있는 저장소 설정보다 여기 설정을 우선시하거나 강제함
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        mavenCentral()
+        maven { url 'https://repo.spring.io/milestone' }
+        maven { url 'https://repo.spring.io/snapshot' }
+    }
+}
