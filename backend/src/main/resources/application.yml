@@ -2,6 +2,10 @@ spring:
   application:
     name: loggy
 
+  profiles:
+    include: secret
+    active: dev
+
   # 1. Database
   datasource:
     url: jdbc:postgresql://localhost:5432/loggy
