@@ -9,12 +9,15 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     //COMMON
-    COMMON_INTERNAL_ERROR("COMMON-500-1",HttpStatus.INTERNAL_SERVER_ERROR,"예상치 못한 서버 오류가 발생하였습니다.");
+    COMMON_INTERNAL_ERROR("COMMON-500-1",HttpStatus.INTERNAL_SERVER_ERROR,"예상치 못한 서버 오류가 발생하였습니다."),
     //AUTH
 
     //USER
 
+    //ISSUE
+    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다.");
     //필요한거 추가해서 쓰기
+
 
 
     private final String code; //에러코드
