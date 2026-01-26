@@ -112,6 +112,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         log.info("markdown raw:\n{}", markdown);
         log.info("contains literal \\n? {}", markdown.contains("\\n"));
         return new MeetingRecordDraftResponse(markdown);
+
     }
 
     @Override
@@ -120,6 +121,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
         return meetingRecordRepository.findByMeetingId(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETINGRECORD_NOT_FOUND));
+
     }
 
     @Transactional
@@ -130,6 +132,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
 
+
         //회의록 entity 생성
         MeetingRecords meetingRecords = new MeetingRecords(
                 meetingId,
@@ -139,6 +142,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         try {
             meetingRecordRepository.save(meetingRecords);
         } catch (DataIntegrityViolationException e) {
+
             throw new CustomException(ErrorCode.MEETINGRECORD_DUPLICATED);
         }
         return meetingRecords;

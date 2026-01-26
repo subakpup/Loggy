@@ -33,6 +33,13 @@ public enum ErrorCode {
     MEETING_NOT_STARTED("MEETING-400-3", HttpStatus.BAD_REQUEST, "아직 시작되지 않은 회의입니다."),
     MEETING_NOT_FINISHED("MEETING-400-4",HttpStatus.BAD_REQUEST,"아직 종료되지 않은 회의입니다."),
 
+
+    //MEETINGRECORD
+    MEETINGRECORD_NOT_FOUND("MEETINGRECORD-404-1", HttpStatus.NOT_FOUND,"해당 회의록을 찾을 수 없습니다."),
+    MEETINGRECORD_DUPLICATED("MEETINGRECORD-409-1", HttpStatus.CONFLICT,"해당 회의록을 찾을 수 없습니다."),
+
+    //필요한거 추가해서 쓰기
+
     //CHAT
     INVALID_CHAT_SCOPE("CHAT-400-1", HttpStatus.BAD_REQUEST, "MEETING 스코프에서는 커밋할 수 없습니다."),
     ANSWER_REQUIRES_REF("CHAT-400-2", HttpStatus.BAD_REQUEST, "ANSWER는 refChatId가 필요합니다."),

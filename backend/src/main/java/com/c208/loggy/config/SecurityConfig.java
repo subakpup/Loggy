@@ -1,5 +1,6 @@
 package com.c208.loggy.config;
 
+
 import com.c208.loggy.config.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
@@ -53,6 +54,7 @@ public class SecurityConfig {
                 .csrf(AbstractHttpConfigurer::disable)
 
                 // 세션 사용 안 함 (JWT로 인증하므로 서버에 세션 저장 불필요)
+
                 .sessionManagement(session ->
                         session.sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
@@ -67,6 +69,7 @@ public class SecurityConfig {
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
                 // → 매 요청마다 JWT를 먼저 확인하여 SecurityContext에 인증 정보 세팅
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+
         return http.build();
     }
 }

@@ -32,6 +32,7 @@ public class MeetingRecords {
     @Column(name="meeting_id",nullable = false)
     private Long meetingId;
 
+
     @Column(name="content",columnDefinition = "text")
     private String content; //markdown형식이여야
 
