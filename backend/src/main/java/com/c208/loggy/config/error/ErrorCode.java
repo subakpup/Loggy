@@ -15,7 +15,12 @@ public enum ErrorCode {
     //USER
 
     //ISSUE
-    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다.");
+    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다."),
+
+    //MEETINGRECORD
+    MEETINGRECORD_NOT_FOUND("MEETINGRECORD-404-1", HttpStatus.NOT_FOUND,"해당 회의록을 찾을 수 없습니다."),
+    MEETINGRECORD_DUPLICATED("MEETINGRECORD-409-1", HttpStatus.CONFLICT,"해당 회의록을 찾을 수 없습니다.");
+
     //필요한거 추가해서 쓰기
 
 
