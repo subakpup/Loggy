@@ -9,8 +9,6 @@ spring:
   # 1. Database
   datasource:
     url: jdbc:postgresql://localhost:5432/loggy
-    username: postgres
-    password: loggy14 # 로컬 테스트용 비밀번호
     driver-class-name: org.postgresql.Driver
 
   # 2. JPA
@@ -33,3 +31,7 @@ spring:
   docker:
     compose:
       enabled: false
+
+app:
+  cors:
+    allowed-origins: "*" # 개발 환경: 모든 도메인 허용
