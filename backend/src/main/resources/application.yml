@@ -9,8 +9,6 @@ spring:
   # 1. Database
   datasource:
     url: jdbc:postgresql://localhost:5432/loggy
-    username: postgres
-    password: loggy14 # 로컬 테스트용 비밀번호
     driver-class-name: org.postgresql.Driver
 
   # 2. JPA
