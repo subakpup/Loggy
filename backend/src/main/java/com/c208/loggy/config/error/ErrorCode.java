@@ -21,7 +21,10 @@ public enum ErrorCode {
 
     //USER
 
+    //ISSUE
+    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다.");
     //필요한거 추가해서 쓰기
+
 
 
     private final String code; //에러코드
