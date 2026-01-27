@@ -12,14 +12,11 @@ import org.springframework.security.web.SecurityFilterChain;
 
 @Configuration
 @EnableWebSecurity
-// Spring Security 활성화
-// 커스텀 보안 설정을 사용하겠다는 선언임
 public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
         return new BCryptPasswordEncoder();
-        // BCrpt.. : 단방향 해시 알고리즘
     }
 
     @Bean
@@ -36,9 +33,6 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // 인증 없이 접근 가능
                         .requestMatchers("/api/v1/auth/**").permitAll()
-                        // 임시: 회의 API 테스트 허용
-                        .requestMatchers("/api/v1/teams/**").permitAll()
-                        .requestMatchers("/api/v1/meetings/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
