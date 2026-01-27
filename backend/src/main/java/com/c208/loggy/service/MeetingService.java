@@ -28,6 +28,7 @@ public class MeetingService {
     public MeetingResponse create(Long teamId, Long userId, MeetingCreateRequest request) {
         Meeting meeting = Meeting.builder()
                 .teamId(teamId)
+                .owner(userId)
                 .name(request.getName())
                 .build();
         meetingRepository.save(meeting);
@@ -75,15 +76,16 @@ public class MeetingService {
                 .map(m -> MeetingMemberResponse.builder()
                         .userId(m.getUserId())
                         .displayName("User" + m.getUserId()) // TODO: UserService 연동
-                        .role(m.getRole().name().toLowerCase())
-                        .status("online")
+                        .role(m.getRole().name())
+                        .status("ONLINE")
                         .build())
                 .collect(Collectors.toList());
 
         return MeetingDetailResponse.builder()
                 .id(meeting.getId())
+                .ownerId(meeting.getOwner())
                 .name(meeting.getName())
-                .status(meeting.getStatus().name().toLowerCase())
+                .status(meeting.getStatus().name())
                 .createdAt(meeting.getCreatedAt())
                 .startedAt(meeting.getStartedAt())
                 .finishedAt(meeting.getFinishedAt())
@@ -146,8 +148,8 @@ public class MeetingService {
                 .map(m -> MeetingMemberResponse.builder()
                         .userId(m.getUserId())
                         .displayName("User" + m.getUserId())
-                        .role(m.getRole().name().toLowerCase())
-                        .status("online")
+                        .role(m.getRole().name())
+                        .status("ONLINE")
                         .build())
                 .collect(Collectors.toList());
     }
@@ -158,6 +160,13 @@ public class MeetingService {
     private Meeting getMeetingWithOwnerCheck(Long meetingId, Long userId) {
         Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+        if (meeting.getOwner() != null) {
+            if (!meeting.getOwner().equals(userId)) {
+                throw new CustomException(ErrorCode.MEETING_NOT_OWNER);
+            }
+            return meeting;
+        }
+
         MeetingMember member = meetingMemberRepository.findByMeetingIdAndUserId(meetingId, userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_MEMBER));
         if (!member.isOwner()) {
