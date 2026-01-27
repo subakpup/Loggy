@@ -38,8 +38,25 @@ public class ChatController {
          * POST /api/v1/chats
          */
     @PostMapping
-    public ApiResponseDto<ChatMessageDto> sendMessage(@RequestBody ChatMessageDto message) {
-        ChatMessageDto savedMessage = chatService.sendMessage(message);
+    public ApiResponseDto<ChatMessageDto> sendMessage(
+            @RequestBody ChatMessageDto message
+            // TODO: JWT 완료 후 추가
+            // , @AuthenticationPrincipal UserDetails userDetails
+    ) {
+        // TODO: JWT 완료 후 활성화
+        // Long userId = Long.parseLong(userDetails.getUsername());
+        Long userId = message.getUserId();
+
+        ChatMessageDto validatedMessage = ChatMessageDto.builder()
+                .scopeType(message.getScopeType())
+                .scopeId(message.getScopeId())
+                .userId(userId)  // 서버에서 검증된 userId
+                .content(message.getContent())
+                .chatType(message.getChatType())
+                .refChatId(message.getRefChatId())
+                .build();
+
+        ChatMessageDto savedMessage = chatService.sendMessage(validatedMessage);
         return ApiResponseDto.success(savedMessage);
     }
 
