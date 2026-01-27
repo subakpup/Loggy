@@ -8,6 +8,7 @@ import java.util.List;
 @Builder
 public class MeetingDetailResponse {
     private Long id;
+    private Long ownerId;
     private String name;
     private String status;
     private LocalDateTime createdAt;

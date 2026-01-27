@@ -22,6 +22,9 @@ public class Meeting {
     @Column(name = "team_id", nullable = false)
     private Long teamId;
 
+    @Column(name = "owner")
+    private Long owner;
+
     @Column(name = "name", nullable = false, length = 120)
     private String name;
 
@@ -46,8 +49,9 @@ public class Meeting {
     private List<MeetingMember> members = new ArrayList<>();
 
     @Builder
-    public Meeting(Long teamId, String name) {
+    public Meeting(Long teamId, Long owner, String name) {
         this.teamId = teamId;
+        this.owner = owner;
         this.name = name;
         this.status = MeetingStatus.CREATED;
         this.createdAt = LocalDateTime.now();

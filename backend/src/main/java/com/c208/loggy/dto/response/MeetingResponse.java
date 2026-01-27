@@ -8,6 +8,7 @@ import java.time.LocalDateTime;
 @Builder
 public class MeetingResponse {
     private Long id;
+    private Long ownerId;
     private String name;
     private String status;
     private LocalDateTime createdAt;
@@ -15,8 +16,9 @@ public class MeetingResponse {
     public static MeetingResponse from(Meeting meeting) {
         return MeetingResponse.builder()
                 .id(meeting.getId())
+                .ownerId(meeting.getOwner())
                 .name(meeting.getName())
-                .status(meeting.getStatus().name().toLowerCase())
+                .status(meeting.getStatus().name())
                 .createdAt(meeting.getCreatedAt())
                 .build();
     }
