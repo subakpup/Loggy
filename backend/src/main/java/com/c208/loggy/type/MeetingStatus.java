@@ -1,4 +1,4 @@
-package com.c208.loggy.type.meeting;
+package com.c208.loggy.type;
 
 public enum MeetingStatus {
     CREATED,    // 회의 생성됨 (로비)

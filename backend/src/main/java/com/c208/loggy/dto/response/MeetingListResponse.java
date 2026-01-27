@@ -1,23 +1,22 @@
-package com.c208.loggy.dto.meeting.response;
+package com.c208.loggy.dto.response;
 
 import com.c208.loggy.entity.meeting.Meeting;
 import lombok.*;
-import java.time.LocalDateTime;
 
 @Getter
 @Builder
-public class MeetingResponse {
+public class MeetingListResponse {
     private Long id;
     private String name;
     private String status;
-    private LocalDateTime createdAt;
+    private int participantCount;
 
-    public static MeetingResponse from(Meeting meeting) {
-        return MeetingResponse.builder()
+    public static MeetingListResponse from(Meeting meeting, int participantCount) {
+        return MeetingListResponse.builder()
                 .id(meeting.getId())
                 .name(meeting.getName())
                 .status(meeting.getStatus().name().toLowerCase())
-                .createdAt(meeting.getCreatedAt())
+                .participantCount(participantCount)
                 .build();
     }
 }

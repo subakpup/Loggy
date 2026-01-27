@@ -1,8 +1,10 @@
 package com.c208.loggy.entity.meeting;
 
-import com.c208.loggy.type.meeting.MeetingStatus;
+import com.c208.loggy.type.MeetingStatus;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +26,8 @@ public class Meeting {
     private String name;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "status", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "status", nullable = false, columnDefinition = "meeting_status")
     private MeetingStatus status = MeetingStatus.CREATED;
 
     @Column(name = "created_at", nullable = false)

@@ -1,4 +1,4 @@
-package com.c208.loggy.repository.meeting;
+package com.c208.loggy.repository;
 
 import com.c208.loggy.entity.meeting.Meeting;
 import org.springframework.data.jpa.repository.JpaRepository;

@@ -1,8 +1,10 @@
 package com.c208.loggy.entity.meeting;
 
-import com.c208.loggy.type.meeting.MeetingMemberRole;
+import com.c208.loggy.type.MeetingMemberRole;
 import jakarta.persistence.*;
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "meeting_members")
@@ -24,7 +26,8 @@ public class MeetingMember {
     private Meeting meeting;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "role", nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(name = "role", nullable = false, columnDefinition = "meeting_member_role")
     private MeetingMemberRole role = MeetingMemberRole.MEMBER;
 
     @Builder

@@ -1,4 +1,4 @@
-package com.c208.loggy.dto.meeting.response;
+package com.c208.loggy.dto.response;
 
 import lombok.*;
 import java.time.LocalDateTime;

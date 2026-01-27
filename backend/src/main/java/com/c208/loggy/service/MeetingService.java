@@ -1,12 +1,12 @@
-package com.c208.loggy.service.meeting;
+package com.c208.loggy.service;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.entity.meeting.*;
-import com.c208.loggy.repository.meeting.*;
-import com.c208.loggy.type.meeting.*;
-import com.c208.loggy.dto.meeting.request.MeetingCreateRequest;
-import com.c208.loggy.dto.meeting.response.*;
+import com.c208.loggy.repository.*;
+import com.c208.loggy.type.*;
+import com.c208.loggy.dto.request.MeetingCreateRequest;
+import com.c208.loggy.dto.response.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,6 +21,9 @@ public class MeetingService {
     private final MeetingRepository meetingRepository;
     private final MeetingMemberRepository meetingMemberRepository;
 
+    /**
+     * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
+     */
     @Transactional
     public MeetingResponse create(Long teamId, Long userId, MeetingCreateRequest request) {
         Meeting meeting = Meeting.builder()
@@ -52,12 +55,18 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
+    /**
+     * 팀 기준 회의 목록을 최신순으로 조회한다.
+     */
     public List<MeetingListResponse> findByTeamId(Long teamId) {
         return meetingRepository.findByTeamIdOrderByCreatedAtDesc(teamId).stream()
                 .map(m -> MeetingListResponse.from(m, meetingMemberRepository.countByMeetingId(m.getId())))
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 회의 상세 정보를 조회하고 참여자 응답을 구성한다.
+     */
     public MeetingDetailResponse findById(Long meetingId) {
         Meeting meeting = meetingRepository.findByIdWithMembers(meetingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
@@ -82,12 +91,18 @@ public class MeetingService {
                 .build();
     }
 
+    /**
+     * 사용자 회의 참여 여부를 검증한다.
+     */
     public void join(Long meetingId, Long userId) {
         if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
             throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
         }
     }
 
+    /**
+     * Owner 권한으로 회의를 시작 상태로 전환한다.
+     */
     @Transactional
     public void start(Long meetingId, Long userId) {
         Meeting meeting = getMeetingWithOwnerCheck(meetingId, userId);
@@ -97,6 +112,9 @@ public class MeetingService {
         meeting.start();
     }
 
+    /**
+     * Owner 권한으로 회의를 종료하고 종료 응답을 반환한다.
+     */
     @Transactional
     public MeetingResponse end(Long meetingId, Long userId) {
         Meeting meeting = getMeetingWithOwnerCheck(meetingId, userId);
@@ -110,6 +128,9 @@ public class MeetingService {
         return MeetingResponse.from(meeting);
     }
 
+    /**
+     * 회의 내 이슈 현황 요약을 반환한다. (Issue 연동 전 임시)
+     */
     public MeetingStatusResponse getStatus(Long meetingId) {
         // TODO: IssueRepository 연동 후 구현
         return MeetingStatusResponse.builder()
@@ -117,6 +138,9 @@ public class MeetingService {
                 .build();
     }
 
+    /**
+     * 회의 참여자 목록을 조회한다.
+     */
     public List<MeetingMemberResponse> getMembers(Long meetingId) {
         return meetingMemberRepository.findByMeetingId(meetingId).stream()
                 .map(m -> MeetingMemberResponse.builder()
@@ -128,6 +152,9 @@ public class MeetingService {
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 회의와 사용자 권한을 조회하고 Owner 여부를 확인한다.
+     */
     private Meeting getMeetingWithOwnerCheck(Long meetingId, Long userId) {
         Meeting meeting = meetingRepository.findById(meetingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));

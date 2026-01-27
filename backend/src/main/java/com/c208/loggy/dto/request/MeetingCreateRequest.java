@@ -1,4 +1,4 @@
-package com.c208.loggy.dto.meeting.request;
+package com.c208.loggy.dto.request;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;

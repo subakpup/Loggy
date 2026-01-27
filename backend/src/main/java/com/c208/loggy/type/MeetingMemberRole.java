@@ -1,4 +1,4 @@
-package com.c208.loggy.type.meeting;
+package com.c208.loggy.type;
 
 public enum MeetingMemberRole {
     OWNER,      // 회의 소유자 (생성자)
