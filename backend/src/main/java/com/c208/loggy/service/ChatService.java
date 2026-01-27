@@ -6,6 +6,7 @@ import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.entity.Chat;
 import com.c208.loggy.repository.ChatRepository;
 import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.type.ChatType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,6 +31,8 @@ public class ChatService {
         if (message.getChatType() != null && message.getScopeType() == ChatScopeType.MEETING) {
             throw new CustomException(ErrorCode.INVALID_CHAT_SCOPE);
         }
+
+        validateAnswerMessage(message);
 
         Long nextSeq = chatRedisService.getNextSeq(message.getScopeType(), message.getScopeId());
 
@@ -114,6 +117,39 @@ public class ChatService {
             return combined.subList(0, limit);
         }
         return combined;
+    }
+
+    /**
+     * ANSWER 메시지 검증
+     * - ANSWER는 반드시 refChatId 필요
+     * - refChatId는 ANSWER 타입만 사용 가능
+     * - 참조 대상은 QUESTION이어야 함
+     */
+    private void validateAnswerMessage(ChatMessageDto message) {
+        // 1. ANSWER인데 refChatId가 없으면 에러
+        if (message.getChatType() == ChatType.ANSWER && message.getRefChatId() == null) {
+            throw new CustomException(ErrorCode.ANSWER_REQUIRES_REF);
+        }
+
+        // 2. refChatId가 있으면 검증
+        if (message.getRefChatId() != null) {
+            // 2-1. ANSWER 타입만 refChatId 사용 가능
+            if (message.getChatType() != ChatType.ANSWER) {
+                throw new CustomException(ErrorCode.INVALID_REF_CHAT);
+            }
+
+            Chat refChat = chatRepository.findById(message.getRefChatId()).orElseThrow(() -> new CustomException(ErrorCode.REF_CHAT_NOT_FOUND));
+
+            // 2-2. 참조 대상은 QUESTION이어야 함
+            if (refChat.getChatType() != ChatType.QUESTION) {
+                throw new CustomException(ErrorCode.INVALID_ANSWER_TARGET);
+            }
+
+            // 2-3. 같은 Scope 내에서만 참조 가능
+            if (!refChat.getScopeType().equals(message.getScopeType()) || !refChat.getScopeId().equals(message.getScopeId())) {
+                throw new CustomException(ErrorCode.CROSS_SCOPE_REF_NOT_ALLOWED);
+            }
+        }
     }
 
     /**
