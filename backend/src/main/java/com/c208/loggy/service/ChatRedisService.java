@@ -1,6 +1,7 @@
 package com.c208.loggy.service;
 
 import com.c208.loggy.dto.redis.ChatMessageDto;
+import com.c208.loggy.repository.ChatRepository;
 import com.c208.loggy.type.ChatScopeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -15,6 +16,7 @@ import java.util.List;
 public class ChatRedisService {
 
     private final RedisTemplate<String, Object> redisTemplate;
+    private final ChatRepository chatRepository;
 
     // Redis Key pattern
     private static final String CHAT_MESSAGES_KEY = "chat:%s:%d:messages";
@@ -108,6 +110,20 @@ public class ChatRedisService {
     public Long getNextSeq(ChatScopeType scopeType, Long scopeId) {
         String scopeKey = scopeType.name().toLowerCase();
         String seqKey = String.format(CHAT_SEQ_KEY, scopeKey, scopeId);
+
+        // Redis에 seq가 없는 경우 (서버 재시작 등)
+        Boolean hasKey = redisTemplate.hasKey(seqKey);
+        if (hasKey == null || !hasKey) {
+            // DB에서 해당 scope의 최신 seq 조회
+            Long dbMaxSeq = chatRepository
+                    .findTopByScopeTypeAndScopeIdOrderBySeqDesc(scopeType, scopeId)
+                    .map(chat -> chat.getSeq())
+                    .orElse(0L);
+
+            // Redis에 DB의 최신 seq로 초기화
+            redisTemplate.opsForValue().setIfAbsent(seqKey, dbMaxSeq);
+        }
+
         return redisTemplate.opsForValue().increment(seqKey);
     }
 }
