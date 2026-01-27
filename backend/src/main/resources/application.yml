@@ -6,11 +6,26 @@ spring:
     include: secret
     active: dev
 
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: your-email@gmail.com
+    password: 앱비밀번호
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+          connectiontimeout: 5000
+          timeout: 5000
+          writetimeout: 5000
+
   # 1. Database
   datasource:
     url: jdbc:postgresql://localhost:5432/loggy
     username: postgres
-    password: loggy14 # 로컬 테스트용 비밀번호
+    password: Loggy14 # 로컬 테스트용 비밀번호
     driver-class-name: org.postgresql.Driver
 
   # 2. JPA
