@@ -1,10 +1,12 @@
 package com.c208.loggy.controller;
 
 import com.c208.loggy.dto.ApiResponseDto;
+import com.c208.loggy.dto.request.LoginRequestDto;
 import com.c208.loggy.dto.request.SendCodeRequestDto;
 import com.c208.loggy.dto.request.SignupRequestDto;
 import com.c208.loggy.dto.request.VerifyCodeRequestDto;
 import com.c208.loggy.dto.response.EmailCheckResponseDto;
+import com.c208.loggy.dto.response.LoginResponseDto;
 import com.c208.loggy.dto.response.SendCodeResponseDto;
 import com.c208.loggy.dto.response.SignupResponseDto;
 import com.c208.loggy.dto.response.VerifyCodeResponseDto;
@@ -73,6 +75,24 @@ public class AuthController {
                 request.getEmail(),
                 request.getCode()
         );
+        return ResponseEntity.ok(ApiResponseDto.success(response));
+    }
+
+    /**
+     * 로그인 API
+     * - 이메일/비밀번호로 로그인
+     * - Access Token + Refresh Token 발급
+     *
+     * 흐름: 이메일 조회 → 비밀번호 검증 → JWT 발급 → RefreshToken Redis 저장
+     * 성공: 200 + { accessToken, refreshToken, user }
+     * 실패: 401 (AUTH-401-1) — 이메일 미존재 또는 비밀번호 불일치
+     */
+    @PostMapping("/login")
+    @Operation(summary = "로그인", description = "이메일과 비밀번호로 로그인하여 JWT 토큰을 발급받습니다.")
+    public ResponseEntity<ApiResponseDto<LoginResponseDto>> login(
+            @Valid @RequestBody LoginRequestDto request) {
+
+        LoginResponseDto response = authService.login(request);
         return ResponseEntity.ok(ApiResponseDto.success(response));
     }
 
