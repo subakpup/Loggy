@@ -20,6 +20,8 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** 이메일 존재 여부 확인 (중복 체크 시 사용) */
     boolean existsByEmail(String email);
 
+    Optional<User> findById(Long id);
+
     /** 제공 CRUD 메서드
      * save()
      * findById() : findBy + Email (email) -> WHERE Email = email?

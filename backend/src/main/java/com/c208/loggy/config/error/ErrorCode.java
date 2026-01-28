@@ -19,6 +19,7 @@ public enum ErrorCode {
     AUTH_SEND_LIMIT_EXCEEDED("AUTH-429-1", HttpStatus.TOO_MANY_REQUESTS, "이메일 발송 횟수를 초과했습니다. 1시간 후 다시 시도해주세요."),
 
     //USER
+    USER_NOT_FOUND("USER-404-1", HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
 
     //MEETING
     MEETING_NOT_FOUND("MEETING-404-1", HttpStatus.NOT_FOUND, "회의를 찾을 수 없습니다."),
@@ -27,6 +28,7 @@ public enum ErrorCode {
     MEETING_ALREADY_STARTED("MEETING-400-1", HttpStatus.BAD_REQUEST, "이미 시작된 회의입니다."),
     MEETING_ALREADY_FINISHED("MEETING-400-2", HttpStatus.BAD_REQUEST, "이미 종료된 회의입니다."),
     MEETING_NOT_STARTED("MEETING-400-3", HttpStatus.BAD_REQUEST, "아직 시작되지 않은 회의입니다."),
+    MEETING_NOT_FINISHED("MEETING-400-4",HttpStatus.BAD_REQUEST,"아직 종료되지 않은 회의입니다."),
 
     //CHAT
     INVALID_CHAT_SCOPE("CHAT-400-1", HttpStatus.BAD_REQUEST, "MEETING 스코프에서는 커밋할 수 없습니다."),
@@ -39,6 +41,7 @@ public enum ErrorCode {
 
     //ISSUE
     ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다."),
+
 
     //MEETINGRECORD
     MEETINGRECORD_NOT_FOUND("MEETINGRECORD-404-1", HttpStatus.NOT_FOUND,"해당 회의록을 찾을 수 없습니다."),
