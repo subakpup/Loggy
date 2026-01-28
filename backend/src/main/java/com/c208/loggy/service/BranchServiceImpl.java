@@ -28,6 +28,7 @@ public class BranchServiceImpl implements BranchService {
 
     @Override
     @Transactional
+    // 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
     public BranchResponse create(Long issueId, Long userId, BranchCreateRequest request) {
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
@@ -52,6 +53,7 @@ public class BranchServiceImpl implements BranchService {
     }
 
     @Override
+    // 브랜치 목록 조회: 브랜치 리스트와 commitCount를 반환한다.
     public List<BranchListResponse> findByIssueId(Long issueId) {
         List<Branch> branches = branchRepository.findByIssueIdOrderByCreatedAtAsc(issueId);
         if (branches.isEmpty()) {
@@ -73,6 +75,7 @@ public class BranchServiceImpl implements BranchService {
     }
 
     @Override
+    // 브랜치 상세 조회: 브랜치 정보와 commitCount를 반환한다.
     public BranchDetailResponse findById(Long branchId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -99,6 +102,7 @@ public class BranchServiceImpl implements BranchService {
     }
 
     @Override
+    // 브랜치 입장: 브랜치 존재 및 회의 참여자 여부를 검증한다.
     public void join(Long branchId, Long userId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -113,6 +117,7 @@ public class BranchServiceImpl implements BranchService {
 
     @Override
     @Transactional
+    // 브랜치 채택: 진행 중 브랜치를 ACCEPTED로 전환한다.
     public void accept(Long branchId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -126,6 +131,7 @@ public class BranchServiceImpl implements BranchService {
 
     @Override
     @Transactional
+    // 브랜치 기각: 진행 중 브랜치를 REJECTED로 전환한다.
     public void reject(Long branchId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
