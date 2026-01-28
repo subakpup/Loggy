@@ -13,6 +13,7 @@ public class BranchChatStatsRepository {
     @PersistenceContext
     private EntityManager em;
 
+    // 브랜치별 commitCount 집계 (채팅 테이블에서 1회 집계)
     public List<BranchCommitStats> findCommitStatsByBranchIds(List<Long> branchIds) {
         if (branchIds == null || branchIds.isEmpty()) {
             return List.of();
@@ -36,5 +37,6 @@ public class BranchChatStatsRepository {
                 .collect(Collectors.toList());
     }
 
+    // commitCount: DB에 영구 저장된 커밋 채팅 수 (chat_type IS NOT NULL)
     public record BranchCommitStats(Long branchId, Long commitCount) {}
 }

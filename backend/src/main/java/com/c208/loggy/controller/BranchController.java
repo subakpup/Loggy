@@ -27,6 +27,9 @@ public class BranchController {
         return 1L; // TODO: Security Context에서 추출
     }
 
+    /**
+     * 브랜치 생성: 안건 기준으로 브랜치를 생성한다.
+     */
     @PostMapping("/issues/{issueId}/branches")
     @Operation(summary = "브랜치 생성", description = "BRANCH-01")
     public ResponseEntity<ApiResponseDto<BranchResponse>> createBranch(
@@ -36,6 +39,9 @@ public class BranchController {
                 .body(ApiResponseDto.success(branchService.create(issueId, getCurrentUserId(), request)));
     }
 
+    /**
+     * 브랜치 목록 조회: 안건 내 브랜치 리스트를 반환한다.
+     */
     @GetMapping("/issues/{issueId}/branches")
     @Operation(summary = "브랜치 목록 조회", description = "BRANCH-02")
     public ResponseEntity<ApiResponseDto<Map<String, List<BranchListResponse>>>> getBranches(
@@ -44,12 +50,18 @@ public class BranchController {
                 ApiResponseDto.success(Map.of("branches", branchService.findByIssueId(issueId))));
     }
 
+    /**
+     * 브랜치 상세 조회: 브랜치 정보와 커밋 수를 반환한다.
+     */
     @GetMapping("/branches/{branchId}")
     @Operation(summary = "브랜치 상세 조회", description = "BRANCH-03")
     public ResponseEntity<ApiResponseDto<BranchDetailResponse>> getBranch(@PathVariable Long branchId) {
         return ResponseEntity.ok(ApiResponseDto.success(branchService.findById(branchId)));
     }
 
+    /**
+     * 브랜치 입장: 브랜치 접근 권한을 검증한다.
+     */
     @PostMapping("/branches/{branchId}/join")
     @Operation(summary = "브랜치 입장", description = "BRANCH-05")
     public ResponseEntity<ApiResponseDto<Map<String, String>>> joinBranch(@PathVariable Long branchId) {
