@@ -69,6 +69,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         //보류/미해결
         String unSolved = renderUnSolved(issueList);
 
+
         String markdown = """
                 # 📝 회의록: %s
                 
@@ -112,7 +113,6 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         log.info("markdown raw:\n{}", markdown);
         log.info("contains literal \\n? {}", markdown.contains("\\n"));
         return new MeetingRecordDraftResponse(markdown);
-
     }
 
     @Override
