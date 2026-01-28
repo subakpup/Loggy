@@ -18,6 +18,9 @@ public enum ErrorCode {
     AUTH_EMAIL_NOT_VERIFIED("AUTH-400-3", HttpStatus.BAD_REQUEST, "이메일 인증이 완료되지 않았습니다."),
     AUTH_EMAIL_SEND_FAILED("AUTH-500-1", HttpStatus.INTERNAL_SERVER_ERROR, "이메일 발송에 실패했습니다."),
     AUTH_SEND_LIMIT_EXCEEDED("AUTH-429-1", HttpStatus.TOO_MANY_REQUESTS, "이메일 발송 횟수를 초과했습니다. 1시간 후 다시 시도해주세요."),
+    AUTH_LOGIN_FAILED("AUTH-401-1", HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),  // 로그인 실패 (이메일 미존재 or 비밀번호 불일치)
+    AUTH_TOKEN_EXPIRED("AUTH-401-2", HttpStatus.UNAUTHORIZED, "토큰이 만료되었습니다."),                  // JWT 만료 시
+    AUTH_TOKEN_INVALID("AUTH-401-3", HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),               // JWT 위변조 시
 
     //USER
 
@@ -39,7 +42,11 @@ public enum ErrorCode {
     REF_CHAT_NOT_FOUND("CHAT-404-1", HttpStatus.NOT_FOUND, "참조하는 채팅을 찾을 수 없습니다."),
 
     //ISSUE
-    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다.");
+    ISSUE_RECORD_NOT_FOUND("ISSUE-404-1", HttpStatus.NOT_FOUND, "해당 결정문을 찾을 수 없습니다."),
+    ISSUE_NOT_FOUND("ISSUE-404-2", HttpStatus.NOT_FOUND, "안건을 찾을 수 없습니다."),
+    ISSUE_PARENT_NOT_FOUND("ISSUE-404-3", HttpStatus.NOT_FOUND, "상위 안건을 찾을 수 없습니다."),
+    ISSUE_NOT_MAINTAINER("ISSUE-403-1", HttpStatus.FORBIDDEN, "안건의 결정권자만 수행할 수 있습니다."),
+    ISSUE_NOT_CLOSED("ISSUE-400-1", HttpStatus.BAD_REQUEST, "종료되지 않은 안건은 재오픈할 수 없습니다.");
 
     //필요한거 추가해서 쓰기
 
