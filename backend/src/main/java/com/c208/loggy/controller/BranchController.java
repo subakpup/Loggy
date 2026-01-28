@@ -1,0 +1,59 @@
+package com.c208.loggy.controller;
+
+import com.c208.loggy.dto.ApiResponseDto;
+import com.c208.loggy.dto.request.BranchCreateRequest;
+import com.c208.loggy.dto.response.*;
+import com.c208.loggy.service.BranchService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Map;
+
+@RestController
+@RequiredArgsConstructor
+@RequestMapping("/api/v1")
+@Tag(name = "Branch", description = "브랜치 관리 API - 담당: 임찬혁")
+public class BranchController {
+
+    private final BranchService branchService;
+
+    private Long getCurrentUserId() {
+        return 1L; // TODO: Security Context에서 추출
+    }
+
+    @PostMapping("/issues/{issueId}/branches")
+    @Operation(summary = "브랜치 생성", description = "BRANCH-01")
+    public ResponseEntity<ApiResponseDto<BranchResponse>> createBranch(
+            @PathVariable Long issueId,
+            @RequestBody @Valid BranchCreateRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponseDto.success(branchService.create(issueId, getCurrentUserId(), request)));
+    }
+
+    @GetMapping("/issues/{issueId}/branches")
+    @Operation(summary = "브랜치 목록 조회", description = "BRANCH-02")
+    public ResponseEntity<ApiResponseDto<Map<String, List<BranchListResponse>>>> getBranches(
+            @PathVariable Long issueId) {
+        return ResponseEntity.ok(
+                ApiResponseDto.success(Map.of("branches", branchService.findByIssueId(issueId))));
+    }
+
+    @GetMapping("/branches/{branchId}")
+    @Operation(summary = "브랜치 상세 조회", description = "BRANCH-03")
+    public ResponseEntity<ApiResponseDto<BranchDetailResponse>> getBranch(@PathVariable Long branchId) {
+        return ResponseEntity.ok(ApiResponseDto.success(branchService.findById(branchId)));
+    }
+
+    @PostMapping("/branches/{branchId}/join")
+    @Operation(summary = "브랜치 입장", description = "BRANCH-05")
+    public ResponseEntity<ApiResponseDto<Map<String, String>>> joinBranch(@PathVariable Long branchId) {
+        branchService.join(branchId, getCurrentUserId());
+        return ResponseEntity.ok(ApiResponseDto.success(Map.of("message", "브랜치에 입장했습니다")));
+    }
+}
