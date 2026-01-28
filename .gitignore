@@ -49,6 +49,13 @@ application-secret.yml
 application-prod.yml
 application-dev.yml
 
+# AI Server Config
+ai/.env*
+!ai/.env.example 
+ai/.venv
+ai/**/__pycache__/
+ai/**/*.pyc
+
 ### 6. Docker & Others ###
 docker-data/
 HELP.md
