@@ -14,7 +14,7 @@ import java.util.Optional;
 // PK 타입이 null 이어야 상태를 확인해서 여기에 쓰임 (null Insert, null아니면 Update)
 public interface UserRepository extends JpaRepository<User, Long> {
 
-    /** 이메일로 사용자 조회 (로그인 시 사용) */
+    /** 이메일로 사용자 조회 (로그인 시 이메일로 User를 찾아 비밀번호 검증에 사용) */
     Optional<User> findByEmail(String email);
 
     /** 이메일 존재 여부 확인 (중복 체크 시 사용) */

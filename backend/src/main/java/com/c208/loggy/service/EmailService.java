@@ -50,7 +50,6 @@ public class EmailService {
             log.info("인증 코드 이메일 발송 완료: {}", to);
         } catch (MessagingException e) {
             log.error("이메일 발송 실패: {}", to, e);
-            throw new CustomException(ErrorCode.AUTH_EMAIL_SEND_FAILED);
         }
     }
 

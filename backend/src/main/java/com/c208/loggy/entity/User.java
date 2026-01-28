@@ -29,13 +29,12 @@ public class User {
     private String email;
 
     @Column(name = "password_hash", nullable = false)
-    private String passwordHash;
+    private String passwordHash;  // BCrypt로 해시된 비밀번호 (로그인 시 passwordEncoder.matches()로 검증)
 
     @Column(name = "display_name", nullable = false, length = 80)
     private String displayName;
 
     @Enumerated(EnumType.STRING)
-
     @Column(nullable = false)
     private UserStatus status = UserStatus.OFFLINE;
 
@@ -56,5 +55,9 @@ public class User {
         this.passwordHash = passwordHash;
         this.displayName = displayName;
         this.status = UserStatus.OFFLINE;
+    }
+
+    public void goOnline() {
+        this.status = UserStatus.ONLINE;
     }
 }
