@@ -42,10 +42,13 @@ public enum ErrorCode {
 
     //MEETINGRECORD
     MEETINGRECORD_NOT_FOUND("MEETINGRECORD-404-1", HttpStatus.NOT_FOUND,"해당 회의록을 찾을 수 없습니다."),
-    MEETINGRECORD_DUPLICATED("MEETINGRECORD-409-1", HttpStatus.CONFLICT,"해당 회의록을 찾을 수 없습니다.");
+    MEETINGRECORD_DUPLICATED("MEETINGRECORD-409-1", HttpStatus.CONFLICT,"해당 회의록을 찾을 수 없습니다."),
+    ISSUE_NOT_FOUND("ISSUE-404-2", HttpStatus.NOT_FOUND, "안건을 찾을 수 없습니다."),
+    ISSUE_PARENT_NOT_FOUND("ISSUE-404-3", HttpStatus.NOT_FOUND, "상위 안건을 찾을 수 없습니다."),
+    ISSUE_NOT_MAINTAINER("ISSUE-403-1", HttpStatus.FORBIDDEN, "안건의 결정권자만 수행할 수 있습니다."),
+    ISSUE_NOT_CLOSED("ISSUE-400-1", HttpStatus.BAD_REQUEST, "종료되지 않은 안건은 재오픈할 수 없습니다.");
 
     //필요한거 추가해서 쓰기
-
 
 
     private final String code; //에러코드
