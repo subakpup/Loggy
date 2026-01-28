@@ -23,7 +23,7 @@ public enum ErrorCode {
     AUTH_TOKEN_INVALID("AUTH-401-3", HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),               // JWT 위변조 시
 
     //USER
-
+    USER_NOT_FOUND("USER-404-1", HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     //MEETING
     MEETING_NOT_FOUND("MEETING-404-1", HttpStatus.NOT_FOUND, "회의를 찾을 수 없습니다."),
     MEETING_NOT_MEMBER("MEETING-403-1", HttpStatus.FORBIDDEN, "회의 참여자가 아닙니다."),

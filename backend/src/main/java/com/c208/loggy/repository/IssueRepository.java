@@ -19,4 +19,6 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
 
     // 회의별 상태별 안건 수 조회
     int countByMeetingIdAndStatus(Long meetingId, IssueStatus status);
+
+    boolean existsById(Long issueId);
 }

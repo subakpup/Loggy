@@ -8,6 +8,7 @@ import com.c208.loggy.entity.DecisionRecord;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.DecisionRecordRepository;
 import com.c208.loggy.repository.IssueRepository;
+import com.c208.loggy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -22,22 +23,27 @@ public class IssueServiceImpl implements IssueService {
 
     private final DecisionRecordRepository decisionRecordRepository;
     private final IssueRepository issueRepository;
+    private final UserRepository userRepository;
 
     // DR-08: 결정문 조회 (타 담당자 구현 유지)
     @Override
     public DecisionRecordResponseDto getDecisionRecord(Long issueId) {
+
+
+        //issue 가져오기
+        Issue issue = issueRepository.findById(issueId).orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
         DecisionRecord decisionRecord = decisionRecordRepository.findByIssueId(issueId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND));
 
         return DecisionRecordResponseDto.builder()
                 .id(decisionRecord.getId())
-                .issueName("금요일 배포 진행 여부")
-                .routes(List.of("8팀", "백엔드"))
-                .decider("함지수")
-                .decisionOpinion(List.of("금요일18:00배포진행", "배포시 db포함"))
-                .decisionReason("이유가 충분하고 합리적입니다.")
-                .prReason(List.of("QA통과", "마이그레이션 분리로 리스크 감소"))
-                .todos(List.of("월요일 아침에 서버 상태 확인", "부하테스트 한번 더 하기"))
+                .issueName(issue.getIssueName())
+                .routes(decisionRecord.getIssueRoute())
+                .decider(userRepository.findById(issue.getMaintainer()).orElseThrow(()->new CustomException(ErrorCode.USER_NOT_FOUND)).getDisplayName())
+                .decisionOpinion(decisionRecord.getAcceptedBranches())
+                .decisionReason(decisionRecord.getReviewComment())
+                .prReason(decisionRecord.getPrReason())
+                .todos(decisionRecord.getTodos())
                 .aiCommitSummary(decisionRecord.getAiCommitSummary())
                 .createdAt(decisionRecord.getCreatedAt())
                 .build();
