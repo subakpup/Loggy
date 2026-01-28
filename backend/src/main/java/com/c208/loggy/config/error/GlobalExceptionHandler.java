@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     //커스텀 에러 처리
+    @ExceptionHandler(CustomException.class)
     public ResponseEntity<ApiResponseDto<?>> handlerCustomException(CustomException ex){
         ErrorCode errorCode = ex.getErrorCode();
         return ResponseEntity

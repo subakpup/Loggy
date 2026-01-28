@@ -9,15 +9,39 @@ import org.springframework.http.HttpStatus;
 public enum ErrorCode {
 
     //COMMON
-    COMMON_INTERNAL_ERROR("COMMON-500-1",HttpStatus.INTERNAL_SERVER_ERROR,"예상치 못한 서버 오류가 발생하였습니다."),
+    COMMON_INTERNAL_ERROR("COMMON-500-1", HttpStatus.INTERNAL_SERVER_ERROR, "예상치 못한 서버 오류가 발생하였습니다."),
+
     //AUTH
+    AUTH_EMAIL_DUPLICATED("AUTH-409-1", HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
+    AUTH_INVALID_CODE("AUTH-400-1", HttpStatus.BAD_REQUEST, "잘못된 인증 코드입니다."),
+    AUTH_CODE_EXPIRED("AUTH-400-2", HttpStatus.BAD_REQUEST, "인증 코드가 만료되었습니다."),
+    AUTH_EMAIL_NOT_VERIFIED("AUTH-400-3", HttpStatus.BAD_REQUEST, "이메일 인증이 완료되지 않았습니다."),
+    AUTH_EMAIL_SEND_FAILED("AUTH-500-1", HttpStatus.INTERNAL_SERVER_ERROR, "이메일 발송에 실패했습니다."),
+    AUTH_SEND_LIMIT_EXCEEDED("AUTH-429-1", HttpStatus.TOO_MANY_REQUESTS, "이메일 발송 횟수를 초과했습니다. 1시간 후 다시 시도해주세요."),
 
     //USER
 
+    //MEETING
+    MEETING_NOT_FOUND("MEETING-404-1", HttpStatus.NOT_FOUND, "회의를 찾을 수 없습니다."),
+    MEETING_NOT_MEMBER("MEETING-403-1", HttpStatus.FORBIDDEN, "회의 참여자가 아닙니다."),
+    MEETING_NOT_OWNER("MEETING-403-2", HttpStatus.FORBIDDEN, "회의 소유자만 수행할 수 있습니다."),
+    MEETING_ALREADY_STARTED("MEETING-400-1", HttpStatus.BAD_REQUEST, "이미 시작된 회의입니다."),
+    MEETING_ALREADY_FINISHED("MEETING-400-2", HttpStatus.BAD_REQUEST, "이미 종료된 회의입니다."),
+    MEETING_NOT_STARTED("MEETING-400-3", HttpStatus.BAD_REQUEST, "아직 시작되지 않은 회의입니다."),
+
+    //CHAT
+    INVALID_CHAT_SCOPE("CHAT-400-1", HttpStatus.BAD_REQUEST, "MEETING 스코프에서는 커밋할 수 없습니다."),
+    ANSWER_REQUIRES_REF("CHAT-400-2", HttpStatus.BAD_REQUEST, "ANSWER는 refChatId가 필요합니다."),
+    INVALID_REF_CHAT("CHAT-400-3", HttpStatus.BAD_REQUEST, "답글은 QUESTION 타입에만 가능합니다."),
+    INVALID_ANSWER_TARGET("CHAT-400-4", HttpStatus.BAD_REQUEST, "ANSWER는 QUESTION에만 답글할 수 있습니다."),
+    CROSS_SCOPE_REF_NOT_ALLOWED("CHAT-400-6", HttpStatus.BAD_REQUEST, "다른 채팅방의 메시지를 참조할 수 없습니다."),
+    NOT_MEETING_MEMBER("CHAT-403-1", HttpStatus.FORBIDDEN, "해당 회의의 참여자가 아닙니다."),
+    REF_CHAT_NOT_FOUND("CHAT-404-1", HttpStatus.NOT_FOUND, "참조하는 채팅을 찾을 수 없습니다."),
+
     //ISSUE
     ISSUE_RECORD_NOT_FOUND("ISSUE-404-1",HttpStatus.NOT_FOUND,"해당 결정문을 찾을 수 없습니다.");
-    //필요한거 추가해서 쓰기
 
+    //필요한거 추가해서 쓰기
 
 
     private final String code; //에러코드
