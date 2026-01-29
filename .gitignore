@@ -31,10 +31,18 @@ dist/
 package-lock.json
 yarn.lock
 
+# pnpm
+pnpm-debug.log*
+.pnpm-store/
+
+# TypeScript
+*.tsbuildinfo
+
 ### 4. Logs ###
 logs/
 *.log
 npm-debug.log*
+pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
@@ -52,3 +60,11 @@ application-dev.yml
 ### 6. Docker & Others ###
 docker-data/
 HELP.md
+
+# Testing (Jest / Vitest)
+coverage/
+__snapshots__/
+
+# Misc
+.eslintcache
+.stylelintcache
