@@ -28,8 +28,8 @@ public class User {
     @Column(nullable = false, unique = true)
     private String email;
 
-    @Column(name = "password_hash")
-    private String passwordHash;  // BCrypt로 해시된 비밀번호 (로그인 시 passwordEncoder.matches()로 검증, OAuth 전용 유저는 null)
+    @Column(name = "password_hash", nullable = false)
+    private String passwordHash;  // BCrypt로 해시된 비밀번호 (로그인 시 passwordEncoder.matches()로 검증)
 
     @Column(name = "display_name", nullable = false, length = 80)
     private String displayName;
@@ -59,17 +59,5 @@ public class User {
 
     public void goOnline() {
         this.status = UserStatus.ONLINE;
-    }
-
-    public void goOffline() {
-        this.status = UserStatus.OFFLINE;
-    }
-
-    public void updatePassword(String newPasswordHash) {
-        this.passwordHash = newPasswordHash;
-    }
-
-    public void updateStatus(UserStatus newStatus) {
-        this.status = newStatus;
     }
 }
