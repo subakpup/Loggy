@@ -24,10 +24,6 @@ public class MeetingRecords {
     @Column(name="id")
     private Long id;
 
-    //TODO:나중에 meeting 만들어지면 그걸로 바꾸기
-//    @OneToOne(fetch = FetchType.LAZY)
-//    @JoinColumn(name = "meeting_id",nullable = false, unique=true)
-//    private Meeting meeting;
 
     @Column(name="meeting_id",nullable = false)
     private Long meetingId;
