@@ -13,4 +13,9 @@ public interface MeetingRepository extends JpaRepository<Meeting, Long> {
 
     @Query("SELECT m FROM Meeting m LEFT JOIN FETCH m.members WHERE m.id = :meetingId")
     Optional<Meeting> findByIdWithMembers(@Param("meetingId") Long meetingId);
+
+    Optional<Meeting> findById(Long meetingId);
+
+    boolean existsById(Long meetingId);
+
 }
