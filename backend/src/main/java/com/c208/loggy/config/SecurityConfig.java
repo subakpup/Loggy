@@ -62,6 +62,9 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // 그 외 모든 요청은 JWT 인증 필요
+                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers("/api/v1/teams/**").permitAll()
+                        // 나머지는 인증 필요
                         .anyRequest().authenticated()
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치

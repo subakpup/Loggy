@@ -4,6 +4,7 @@ import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.service.ChatService;
 import com.c208.loggy.type.ChatScopeType;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
@@ -12,6 +13,7 @@ import java.util.List;
 @RestController
 @RequestMapping("/api/v1/chats")
 @RequiredArgsConstructor
+@Tag(name = "Chat", description = "채팅 API")
 public class ChatController {
 
     private final ChatService chatService;
