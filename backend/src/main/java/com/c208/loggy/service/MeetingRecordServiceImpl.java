@@ -6,6 +6,7 @@ import com.c208.loggy.dto.request.MeetingRecordRequest;
 import com.c208.loggy.dto.response.MeetingRecordDraftResponse;
 import com.c208.loggy.entity.DecisionRecord;
 import com.c208.loggy.entity.MeetingRecords;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.Meeting;
 import com.c208.loggy.entity.meeting.MeetingMember;
@@ -21,7 +22,10 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
+
+import static java.util.stream.Collectors.toMap;
 
 @Service
 @RequiredArgsConstructor
@@ -40,20 +44,35 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     @Override
-    public MeetingRecordDraftResponse getDraft(Long meetingId) {
-
-
+    public MeetingRecordDraftResponse getDraft(Long meetingId,Long userId) {
         //meetingId가 유효한지 확인
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
+
         //Meeting 가져오기
         Meeting meeting = meetingRepository.findById(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
         //Meeting 끝났는지 확인
         if(meeting.getStatus() != MeetingStatus.FINISHED){
             throw new CustomException(ErrorCode.MEETING_NOT_FINISHED);
         }
+        //해당 user가 회의생성자(기록자)인지 확인하기
+        if(!meeting.getOwner().equals(userId))
+            throw new CustomException(ErrorCode.MEETING_NOT_OWNER);
+
         //Meeting에 속한 issue들 가져오기
         List<Issue> issueList = issueRepository.findByMeetingIdOrderByCreatedAtDesc(meetingId);
+        //CLOSED issueId만 뽑기
+        List<Issue> closedIssues = issueList.stream()
+                .filter(i -> i.getStatus() == IssueStatus.CLOSED)
+                .toList();
+        List<Long> closedIssueIds = closedIssues.stream()
+                .map(Issue::getId)
+                .toList();
+        //DecisionRecordMap 만들기
+        Map<Long, DecisionRecord> recordMap = decisionRecordRepository
+                .findAllByIssueIdIn(closedIssueIds)
+                .stream()
+                .collect(Collectors.toMap(DecisionRecord::getIssueId, r -> r));
 
         //content 조립
         //회의 참여자
@@ -61,11 +80,11 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         //회의장
         String ownerName = userRepository.findById(meeting.getOwner()).orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND)).getDisplayName();
         //최종결정 요약
-        String decisionList = renderDecisions(issueList);
+        String decisionList = renderDecisions(closedIssues,recordMap);
         //투두리스트(안건별)
-        String todoList = renderTodoLists(issueList);
+        String todoList = renderTodoLists(closedIssues,recordMap);
         //결정문(안건별)
-        String decisionRecords = renderDecisionRecords(issueList);
+        String decisionRecords = renderDecisionRecords(closedIssues,recordMap);
         //보류/미해결
         String unSolved = renderUnSolved(issueList);
 
@@ -110,29 +129,34 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                 decisionRecords,
                 unSolved
         );
-        log.info("markdown raw:\n{}", markdown);
-        log.info("contains literal \\n? {}", markdown.contains("\\n"));
         return new MeetingRecordDraftResponse(markdown);
     }
 
     @Override
-    public MeetingRecords getMeetingRecords(Long meetingId) {
+    public MeetingRecords getMeetingRecords(Long meetingId,Long userId) {
         //meetingId가 유효한지 확인
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
+        //user가 meeting에 포함된 인원인지 확인하기
+        if(!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId,userId))
+            throw new CustomException(ErrorCode.NOT_MEETING_MEMBER);
         return meetingRecordRepository.findByMeetingId(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETINGRECORD_NOT_FOUND));
 
     }
 
     @Transactional
     @Override
-    public MeetingRecords saveMeetingRecords(Long meetingId, MeetingRecordRequest meetingRecordRequest) {
+    public MeetingRecords saveMeetingRecords(Long meetingId, MeetingRecordRequest meetingRecordRequest,Long userId) {
 
         //meetingId가 유효한지 확인
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
+        //Meeting 가져오기
+        Meeting meeting = meetingRepository.findById(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
 
-
+        //해당 user가 회의생성자(기록자)인지 확인하기
+        if(!meeting.getOwner().equals(userId))
+            throw new CustomException(ErrorCode.MEETING_NOT_OWNER);
         //회의록 entity 생성
         MeetingRecords meetingRecords = new MeetingRecords(
                 meetingId,
@@ -152,80 +176,92 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
     private String renderMeetingMembers(List<MeetingMember> members) {
         if (members.isEmpty()) return "- 없음 \n\n";
 
+        //멤버들에 해당하는 userId 목록 뽑기
+        List<Long> userIds = members.stream()
+                .map(MeetingMember::getUserId)
+                .toList();
+
+        //유저 한번에 가져오기 findAllById(userIds) 이용 -> N+1문제 해결
+        Map<Long,String> userMap =
+                userRepository.findAllById(userIds).stream()
+                        .collect(toMap(User::getId, User::getDisplayName));
+        //원래 멤버 순서대로 이름을 뽑아서 문자열로 합치기
         return members.stream()
-                .map(m -> userRepository.findById(m.getUserId()).orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND)).getDisplayName())
+                .map(m->userMap.get(m.getUserId()))
                 .collect(Collectors.joining(", "));
+
     }
 
-    //최종결정 요약 문자열 생성
-    private String renderDecisions(List<Issue> issueList) {
-        if (issueList.isEmpty()) return "- 없음 \n\n";
 
-        return issueList.stream()
-                .filter(issue -> issue.getStatus() == IssueStatus.CLOSED)
+    private String renderDecisions(List<Issue> closedIssues, Map<Long, DecisionRecord> recordMap) {
+        if (closedIssues.isEmpty()) return "- 없음\n\n";
+
+        return closedIssues.stream()
                 .map(issue -> {
-                    DecisionRecord record = decisionRecordRepository.findByIssueId(issue.getId())
-                            .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND));
+                    DecisionRecord record = recordMap.get(issue.getId());
+                    if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
+
+                    // branches를 보기 좋게
                     return Arrays.stream(record.getAcceptedBranches())
-                            .map(branch -> " - " + branch)
-                            .collect(Collectors.joining("\n\n"));
-                })
-                .collect(Collectors.joining("\n\n"));
+                            .map(branch -> "- " + branch)
+                            .collect(Collectors.joining("\n"));
 
+                })
+                .collect(Collectors.joining("\n\n")) + "\n\n";
     }
 
-    //투두리스트(안건별) 문자열 생성
-    private String renderTodoLists(List<Issue> issueList) {
-        if (issueList.isEmpty()) return "- 없음 \n\n";
 
-        return issueList.stream()
-                .filter(issue -> issue.getStatus() == IssueStatus.CLOSED)
+    private String renderTodoLists(List<Issue> closedIssues, Map<Long, DecisionRecord> recordMap) {
+        if (closedIssues.isEmpty()) return "- 없음\n\n";
+
+        return closedIssues.stream()
                 .map(issue -> {
-                    DecisionRecord record = decisionRecordRepository.findByIssueId(issue.getId())
-                            .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND));
+                    DecisionRecord record = recordMap.get(issue.getId());
+                    if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
+
                     String todos = Arrays.stream(record.getTodos())
-                            .map(todo -> "[ ] " + todo)
-                            .collect(Collectors.joining("\n\n"));
-                    return "### [안건] " + issue.getIssueName() + "\n\n" + todos;
-                })
-                .collect(Collectors.joining("\n\n"));
+                            .map(todo -> "- [ ] " + todo)
+                            .collect(Collectors.joining("\n"));
 
+                    if (todos.isBlank()) todos = "- 없음";
+
+                    return "### [안건] " + issue.getIssueName() + "\n" + todos;
+                })
+                .collect(Collectors.joining("\n\n")) + "\n\n";
     }
 
-    //결정문(안건별) 문자열 생성
-    private String renderDecisionRecords(List<Issue> issueList) {
-        if (issueList.isEmpty()) return "- 없음 \n\n";
+    private String renderDecisionRecords(List<Issue> closedIssues, Map<Long, DecisionRecord> recordMap) {
+        if (closedIssues.isEmpty()) return "- 없음\n\n";
 
-        return issueList.stream()
-                .filter(issue -> issue.getStatus() == IssueStatus.CLOSED)
+        return closedIssues.stream()
                 .map(issue -> {
-                    DecisionRecord record = decisionRecordRepository.findByIssueId(issue.getId())
-                            .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND));
-                    //채택의견
-                    String renderedAcceptedBranches = Arrays.stream(record.getAcceptedBranches())
-                            .map(branch -> "  - " + branch)
-                            .collect(Collectors.joining("\n\n"));
-                    //제안 근거
-                    String renderedPrReason = Arrays.stream(record.getPrReason())
-                            .map(reason -> "  - " + reason)
-                            .collect(Collectors.joining("\n\n"));
-                    ;
-                    //추후 할일
-                    String renderedTodos = Arrays.stream(record.getTodos())
-                            .map(todo -> "  - " + todo)
-                            .collect(Collectors.joining("\n\n"));
-                    ;
+                    DecisionRecord record = recordMap.get(issue.getId());
+                    if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
 
-                    String renderedRecord = "- 경로: " + record.getIssueRoute() + "\n\n" +
-                            "- 결정자: " + record.getIssueMaintainer() + "\n\n" +
-                            "- 결정 의견: " + "\n\n" + renderedAcceptedBranches + "\n\n" +
-                            "- 결정 이유: " + "\n\n" + record.getReviewComment() + "\n\n" +
-                            "- 제안 근거: " + "\n\n" + renderedPrReason + "\n\n" +
-                            "- 추후 할 일: " + "\n\n" + renderedTodos + "\n\n" +
-                            "- 회의 내용 요약: " + "\n\n" + record.getAiCommitSummary();
+                    String accepted = Arrays.stream(record.getAcceptedBranches())
+                            .map(b -> "- " + b)
+                            .collect(Collectors.joining("\n"));
+
+                    String prReason = Arrays.stream(record.getPrReason())
+                            .map(r -> "- " + r)
+                            .collect(Collectors.joining("\n"));
+
+                    String todos = Arrays.stream(record.getTodos())
+                            .map(t -> "- " + t)
+                            .collect(Collectors.joining("\n"));
+
+                    String renderedRecord =
+                            "- **경로**: " + record.getIssueRoute() + "\n" +
+                                    "- **결정자**: " + record.getIssueMaintainer() + "\n\n" +
+                                    "**결정 의견**\n" + (accepted.isBlank() ? "- 없음" : accepted) + "\n\n" +
+                                    "- **결정 이유**: " + (record.getReviewComment() == null ? "" : record.getReviewComment()) + "\n\n" +
+                                    "**제안 근거**\n" + (prReason.isBlank() ? "- 없음" : prReason) + "\n\n" +
+                                    "**추후 할 일**\n" + (todos.isBlank() ? "- 없음" : todos) + "\n\n" +
+                                    "**회의 내용 요약**\n" + (record.getAiCommitSummary() == null ? "" : record.getAiCommitSummary());
+
                     return "### 안건: " + issue.getIssueName() + "\n\n" + renderedRecord;
                 })
-                .collect(Collectors.joining("\n\n"));
+                .collect(Collectors.joining("\n\n")) + "\n\n";
     }
 
     //보류/미해결 문자열 생성
