@@ -15,32 +15,36 @@ import java.util.stream.Collectors;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
-    //커스텀 에러 처리
+    // 커스텀 에러 처리
     @ExceptionHandler(CustomException.class)
-    public ResponseEntity<ApiResponseDto<?>> handlerCustomException(CustomException ex){
+    public ResponseEntity<ApiResponseDto<?>> handlerCustomException(CustomException ex) {
         ErrorCode errorCode = ex.getErrorCode();
         return ResponseEntity
                 .status(errorCode.getHttpStatus())
                 .body(ApiResponseDto.error(ex));
     }
 
-    //Validation 에러 처리 (@Valid 검증 실패 시)
+    // @Valid 검증 실패 처리
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiResponseDto<?>> handleValidationException(MethodArgumentNotValidException ex) {
-        String message = ex.getBindingResult().getFieldErrors().stream()
-                .map(error -> error.getField() + ": " + error.getDefaultMessage())
-                .collect(Collectors.joining(", "));
+        String errorMessage = ex.getBindingResult()
+                .getFieldErrors()
+                .stream()
+                .findFirst()
+                .map(error -> error.getDefaultMessage())
+                .orElse("입력값이 올바르지 않습니다.");
 
-        log.warn("Validation failed: {}", message);
+        log.warn("Validation failed: {}", errorMessage);
+
         return ResponseEntity
                 .status(HttpStatus.BAD_REQUEST)
-                .body(new ApiResponseDto<>(false, null, message, null));
+                .body(new ApiResponseDto<>(false, null, errorMessage, "COMMON-400-1"));
     }
 
-    //예기치못한 에러 처리 (나중에 세분화해서 처리할 것)
+    // 예기치못한 에러 처리
     @ExceptionHandler(Exception.class)
-    public ResponseEntity<ApiResponseDto<?>> handleUnHandled(Exception ex){
-        log.error("Unhandled exception occurred",ex);
+    public ResponseEntity<ApiResponseDto<?>> handleUnHandled(Exception ex) {
+        log.error("Unhandled exception occurred", ex);
         return ResponseEntity
                 .status(HttpStatus.INTERNAL_SERVER_ERROR)
                 .body(ApiResponseDto.error(ErrorCode.COMMON_INTERNAL_ERROR));
