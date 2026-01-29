@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -64,19 +65,27 @@ public class IssueServiceImpl implements IssueService {
     // 회의별 최상위 안건을 조회하고 하위 안건을 트리로 구성
     @Override
     public List<IssueListResponse> findByMeetingId(Long meetingId) {
-        List<Issue> rootIssues = issueRepository.findByMeetingIdAndParentIssueIsNullOrderByCreatedAtDesc(meetingId);
+        List<Issue> allIssues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(meetingId);
+        if (allIssues.isEmpty()) {
+            return List.of();
+        }
 
-        return rootIssues.stream()
-                .map(issue -> IssueListResponse.from(issue, 0, getSubIssuesRecursive(issue.getId())))
+        Map<Long, List<Issue>> childrenMap = allIssues.stream()
+                .filter(issue -> issue.getParentIssue() != null)
+                .collect(Collectors.groupingBy(Issue::getParentIssue));
+
+        return allIssues.stream()
+                .filter(issue -> issue.getParentIssue() == null)
+                .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
+                .map(issue -> IssueListResponse.from(issue, 0, buildSubTree(childrenMap, issue.getId())))
                 .collect(Collectors.toList());
-
     }
 
-    // 하위 안건 재귀 조회 (방식 B)
-    private List<IssueListResponse> getSubIssuesRecursive(Long parentIssueId) {
-        List<Issue> subIssues = issueRepository.findByParentIssueOrderByCreatedAtAsc(parentIssueId);
-        return subIssues.stream()
-                .map(sub -> IssueListResponse.from(sub, 0, getSubIssuesRecursive(sub.getId())))
+    // 하위 안건 트리 구성 (N+1 방지: 메모리에서 연결)
+    private List<IssueListResponse> buildSubTree(Map<Long, List<Issue>> childrenMap, Long parentIssueId) {
+        List<Issue> children = childrenMap.getOrDefault(parentIssueId, List.of());
+        return children.stream()
+                .map(child -> IssueListResponse.from(child, 0, buildSubTree(childrenMap, child.getId())))
                 .collect(Collectors.toList());
     }
 
@@ -85,8 +94,12 @@ public class IssueServiceImpl implements IssueService {
     public IssueDetailResponse findById(Long issueId) {
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+        List<Issue> allIssues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(issue.getMeetingId());
+        Map<Long, List<Issue>> childrenMap = allIssues.stream()
+                .filter(i -> i.getParentIssue() != null)
+                .collect(Collectors.groupingBy(Issue::getParentIssue));
 
-        List<IssueListResponse> subIssues = getSubIssuesRecursive(issueId);
+        List<IssueListResponse> subIssues = buildSubTree(childrenMap, issueId);
 
         return IssueDetailResponse.builder()
                 .id(issue.getId())
