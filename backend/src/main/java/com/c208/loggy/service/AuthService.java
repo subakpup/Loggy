@@ -3,14 +3,15 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.config.security.jwt.JwtTokenProvider;
-import com.c208.loggy.dto.request.*;
-import com.c208.loggy.dto.response.*;
-import com.c208.loggy.entity.AuthIdentity;
+import com.c208.loggy.dto.request.LoginRequestDto;
+import com.c208.loggy.dto.request.SignupRequestDto;
+import com.c208.loggy.dto.response.EmailCheckResponseDto;
+import com.c208.loggy.dto.response.LoginResponseDto;
+import com.c208.loggy.dto.response.SendCodeResponseDto;
+import com.c208.loggy.dto.response.SignupResponseDto;
+import com.c208.loggy.dto.response.VerifyCodeResponseDto;
 import com.c208.loggy.entity.User;
-import com.c208.loggy.repository.AuthIdentityRepository;
 import com.c208.loggy.repository.UserRepository;
-import com.c208.loggy.type.OAuthProvider;
-import com.c208.loggy.type.UserStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -18,7 +19,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -32,16 +32,13 @@ import java.util.concurrent.TimeUnit;
 @Slf4j
 public class AuthService {
     private final UserRepository userRepository;
-    private final AuthIdentityRepository authIdentityRepository;
     private final PasswordEncoder passwordEncoder;
     private final EmailService emailService;
     private final EmailVerificationService emailVerificationService;
-    private final GoogleOAuthService googleOAuthService;
     private final JwtTokenProvider jwtTokenProvider;          // JWT 토큰 생성/검증
     private final RedisTemplate<String, Object> redisTemplate; // RefreshToken Redis 저장용
 
     private static final int CODE_EXPIRATION_SECONDS = 300; // 인증 코드 유효 시간 (5분)
-    private static final int PASSWORD_RESET_EXPIRATION_SECONDS = 1800; // 비밀번호 재설정 토큰 유효 시간 (30분)
 
     /**
      * 이메일 중복 확인
@@ -185,13 +182,7 @@ public class AuthService {
                     return new CustomException(ErrorCode.AUTH_LOGIN_FAILED);
                 });
 
-        // 2. 소셜 전용 계정 차단 (passwordHash가 null이면 소셜 로그인만 가능)
-        if (user.getPasswordHash() == null) {
-            log.warn("소셜 전용 계정 이메일 로그인 시도: userId={}", user.getId());
-            throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
-        }
-
-        // 3. 비밀번호 검증 (BCrypt: 입력 평문 vs DB 해시값 비교)
+        // 2. 비밀번호 검증 (BCrypt: 입력 평문 vs DB 해시값 비교)
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             log.warn("로그인 실패 - 비밀번호 불일치: userId={}", user.getId());
             throw new CustomException(ErrorCode.AUTH_LOGIN_FAILED);
@@ -216,244 +207,5 @@ public class AuthService {
 
         log.info("로그인 성공: userId={}, email={}", user.getId(), user.getEmail());
         return LoginResponseDto.of(accessToken, refreshToken, user);
-    }
-
-    /**
-     * 소셜 로그인
-     * 1. Google ID Token 검증 → email, providerUserId 추출
-     * 2. AuthIdentity 조회 (provider + providerUserId)
-     * 3. 있으면 → 해당 User로 로그인
-     * 4. 없으면 + 동일 email User 존재 → AuthIdentity 연결 후 로그인
-     * 5. 둘 다 없으면 → User 생성(passwordHash=null) + AuthIdentity 생성 후 로그인
-     * 6. JWT 발급, RefreshToken Redis 저장
-     */
-    @Transactional
-    public LoginResponseDto socialLogin(SocialLoginRequestDto request) {
-        OAuthProvider provider = OAuthProvider.valueOf(request.getProvider().toUpperCase());
-
-        // 1. Google ID Token 검증
-        GoogleOAuthService.GoogleUserInfo googleUser = googleOAuthService.verifyIdToken(request.getIdToken());
-        String email = googleUser.getEmail();
-        String providerUserId = googleUser.getProviderUserId();
-
-        // 2. AuthIdentity 조회
-        User user = authIdentityRepository.findByProviderAndProviderUserId(provider, providerUserId)
-                .map(AuthIdentity::getUser)
-                .orElseGet(() -> {
-                    // 3. 동일 email User 존재 여부 확인
-                    User existingUser = userRepository.findByEmail(email).orElse(null);
-
-                    if (existingUser == null) {
-                        // 4. 신규 User 생성 (passwordHash=null, displayName=이메일 앞부분)
-                        String displayName = email.split("@")[0];
-                        existingUser = userRepository.save(
-                                User.builder()
-                                        .email(email)
-                                        .passwordHash(null)
-                                        .displayName(displayName)
-                                        .build()
-                        );
-                        log.info("소셜 로그인 신규 사용자 생성: userId={}, email={}", existingUser.getId(), email);
-                    }
-
-                    // 5. AuthIdentity 생성 및 연결
-                    authIdentityRepository.save(
-                            AuthIdentity.builder()
-                                    .user(existingUser)
-                                    .provider(provider)
-                                    .providerUserId(providerUserId)
-                                    .build()
-                    );
-                    log.info("AuthIdentity 연결: userId={}, provider={}, providerUserId={}", existingUser.getId(), provider, providerUserId);
-
-                    return existingUser;
-                });
-
-        // 6. 온라인 상태 변경
-        user.goOnline();
-
-        // 7. JWT 토큰 생성
-        String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
-        String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
-
-        // 8. RefreshToken Redis 저장
-        String redisKey = "refresh:" + user.getId();
-        redisTemplate.opsForValue().set(
-                redisKey,
-                refreshToken,
-                jwtTokenProvider.getRefreshTokenExpiration(),
-                TimeUnit.MILLISECONDS
-        );
-
-        log.info("소셜 로그인 성공: userId={}, email={}, provider={}", user.getId(), user.getEmail(), provider);
-        return LoginResponseDto.of(accessToken, refreshToken, user);
-    }
-
-    /**
-     * AUTH-07: 로그아웃
-     * - Redis에서 RefreshToken 삭제
-     * - User 상태를 OFFLINE으로 변경
-     */
-    @Transactional
-    public void logout(Long userId) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        // Redis에서 RefreshToken 삭제
-        String redisKey = "refresh:" + userId;
-        redisTemplate.delete(redisKey);
-
-        // 상태를 OFFLINE으로 변경
-        user.goOffline();
-
-        log.info("로그아웃 완료: userId={}", userId);
-    }
-
-    /**
-     * AUTH-08: 토큰 갱신
-     * - RefreshToken JWT 검증 → userId 추출 → Redis 저장값과 비교 → 새 AccessToken 발급
-     */
-    public RefreshTokenResponseDto refresh(RefreshTokenRequestDto request) {
-        String refreshToken = request.getRefreshToken();
-
-        // 1. RefreshToken JWT 검증
-        if (!jwtTokenProvider.validateToken(refreshToken)) {
-            throw new CustomException(ErrorCode.AUTH_TOKEN_INVALID);
-        }
-
-        // 2. userId 추출
-        Long userId = jwtTokenProvider.getUserIdFromToken(refreshToken);
-
-        // 3. Redis에 저장된 RefreshToken 조회
-        String redisKey = "refresh:" + userId;
-        Object storedToken = redisTemplate.opsForValue().get(redisKey);
-
-        if (storedToken == null) {
-            throw new CustomException(ErrorCode.AUTH_REFRESH_TOKEN_NOT_FOUND);
-        }
-
-        // 4. Redis 저장값과 비교
-        if (!refreshToken.equals(storedToken.toString())) {
-            throw new CustomException(ErrorCode.AUTH_REFRESH_TOKEN_MISMATCH);
-        }
-
-        // 5. User 조회 후 새 AccessToken 발급
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        String newAccessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
-
-        log.info("토큰 갱신 완료: userId={}", userId);
-        return RefreshTokenResponseDto.of(newAccessToken);
-    }
-
-    /**
-     * AUTH-09: 비밀번호 찾기 요청
-     * - 이메일로 User 조회 → 소셜 전용 계정 차단 → UUID 토큰 생성 → Redis 저장 → 이메일 발송
-     */
-    @Transactional(readOnly = true)
-    public PasswordResetResponseDto requestPasswordReset(PasswordResetRequestDto request) {
-        String email = request.getEmail();
-
-        // 1. 이메일로 사용자 조회
-        User user = userRepository.findByEmail(email)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_PASSWORD_RESET_USER_NOT_FOUND));
-
-        // 2. 소셜 전용 계정 차단
-        if (user.getPasswordHash() == null) {
-            throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
-        }
-
-        // 3. UUID 토큰 생성 → Redis 저장
-        String token = UUID.randomUUID().toString();
-        String redisKey = "password:reset:" + token;
-        redisTemplate.opsForValue().set(
-                redisKey,
-                user.getId().toString(),
-                PASSWORD_RESET_EXPIRATION_SECONDS,
-                TimeUnit.SECONDS
-        );
-
-        // 4. 이메일로 재설정 링크 발송
-        emailService.sendPasswordResetLink(email, token);
-
-        log.info("비밀번호 재설정 요청 완료: email={}", email);
-        return PasswordResetResponseDto.of(PASSWORD_RESET_EXPIRATION_SECONDS);
-    }
-
-    /**
-     * AUTH-10: 비밀번호 재설정
-     * - Redis에서 토큰 조회 → userId 추출 → 비밀번호 변경 → 토큰 삭제 → RefreshToken 삭제
-     */
-    @Transactional
-    public void resetPassword(PasswordResetDto request) {
-        String token = request.getToken();
-        String redisKey = "password:reset:" + token;
-
-        // 1. Redis에서 토큰 조회
-        Object storedUserId = redisTemplate.opsForValue().get(redisKey);
-        if (storedUserId == null) {
-            throw new CustomException(ErrorCode.AUTH_PASSWORD_RESET_TOKEN_INVALID);
-        }
-
-        // 2. userId 추출 및 User 조회
-        Long userId = Long.parseLong(storedUserId.toString());
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        // 3. 새 비밀번호 해싱 및 업데이트
-        String encodedPassword = passwordEncoder.encode(request.getNewPassword());
-        user.updatePassword(encodedPassword);
-
-        // 4. Redis 토큰 삭제 (재사용 방지)
-        redisTemplate.delete(redisKey);
-
-        // 5. RefreshToken 삭제 (전체 기기 로그아웃)
-        redisTemplate.delete("refresh:" + userId);
-
-        log.info("비밀번호 재설정 완료: userId={}", userId);
-    }
-
-    /**
-     * AUTH-11: 비밀번호 변경
-     * - 현재 비밀번호 검증 → 새 비밀번호 해싱 후 업데이트 → RefreshToken 삭제
-     */
-    @Transactional
-    public void changePassword(Long userId, PasswordChangeRequestDto request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        // 1. 소셜 전용 계정 차단
-        if (user.getPasswordHash() == null) {
-            throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
-        }
-
-        // 2. 현재 비밀번호 검증
-        if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
-            throw new CustomException(ErrorCode.AUTH_PASSWORD_INCORRECT);
-        }
-
-        // 3. 새 비밀번호 해싱 및 업데이트
-        String encodedPassword = passwordEncoder.encode(request.getNewPassword());
-        user.updatePassword(encodedPassword);
-
-        // 4. RefreshToken 삭제 (전체 기기 재로그인)
-        redisTemplate.delete("refresh:" + userId);
-
-        log.info("비밀번호 변경 완료: userId={}", userId);
-    }
-
-    /**
-     * AUTH-12: 사용자 상태 변경
-     */
-    @Transactional
-    public UserStatusResponseDto changeStatus(Long userId, UserStatusChangeRequestDto request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        user.updateStatus(request.getStatus());
-
-        log.info("상태 변경 완료: userId={}, status={}", userId, request.getStatus());
-        return UserStatusResponseDto.of(user.getStatus());
     }
 }
