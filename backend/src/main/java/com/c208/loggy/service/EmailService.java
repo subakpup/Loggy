@@ -27,6 +27,7 @@ public class EmailService {
     @Value("${spring.mail.username}")
     private String fromEmail;
 
+    // 프론트엔드가 개발 후 프론트 서버가 구동해야함
     @Value("${app.frontend-url}")
     private String frontendUrl;
 
