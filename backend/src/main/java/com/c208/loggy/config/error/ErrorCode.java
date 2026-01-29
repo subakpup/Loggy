@@ -10,7 +10,6 @@ public enum ErrorCode {
 
     //COMMON
     COMMON_INTERNAL_ERROR("COMMON-500-1", HttpStatus.INTERNAL_SERVER_ERROR, "예상치 못한 서버 오류가 발생하였습니다."),
-    COMMON_INVALID_INPUT("COMMON-400-1", HttpStatus.BAD_REQUEST, "입력값이 올바르지 않습니다."),
 
     //AUTH
     AUTH_EMAIL_DUPLICATED("AUTH-409-1", HttpStatus.CONFLICT, "이미 가입된 이메일입니다."),
@@ -22,10 +21,8 @@ public enum ErrorCode {
     AUTH_LOGIN_FAILED("AUTH-401-1", HttpStatus.UNAUTHORIZED, "이메일 또는 비밀번호가 올바르지 않습니다."),  // 로그인 실패 (이메일 미존재 or 비밀번호 불일치)
     AUTH_TOKEN_EXPIRED("AUTH-401-2", HttpStatus.UNAUTHORIZED, "토큰이 만료되었습니다."),                  // JWT 만료 시
     AUTH_TOKEN_INVALID("AUTH-401-3", HttpStatus.UNAUTHORIZED, "유효하지 않은 토큰입니다."),               // JWT 위변조 시
-    AUTH_UNAUTHORIZED("AUTH-401-4", HttpStatus.UNAUTHORIZED, "인증이 필요합니다."),
 
     //USER
-    USER_NOT_FOUND("USER-404-1", HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
 
     //MEETING
     MEETING_NOT_FOUND("MEETING-404-1", HttpStatus.NOT_FOUND, "회의를 찾을 수 없습니다."),
@@ -59,28 +56,7 @@ public enum ErrorCode {
     ISSUE_NOT_FOUND("ISSUE-404-2", HttpStatus.NOT_FOUND, "안건을 찾을 수 없습니다."),
     ISSUE_PARENT_NOT_FOUND("ISSUE-404-3", HttpStatus.NOT_FOUND, "상위 안건을 찾을 수 없습니다."),
     ISSUE_NOT_MAINTAINER("ISSUE-403-1", HttpStatus.FORBIDDEN, "안건의 결정권자만 수행할 수 있습니다."),
-    ISSUE_NOT_CLOSED("ISSUE-400-1", HttpStatus.BAD_REQUEST, "종료되지 않은 안건은 재오픈할 수 없습니다."),
-
-    //BRANCH
-    BRANCH_NOT_FOUND("BRANCH-404-1", HttpStatus.NOT_FOUND, "브랜치를 찾을 수 없습니다."),
-    BRANCH_NAME_DUPLICATE("BRANCH-400-1", HttpStatus.BAD_REQUEST, "동일한 이름의 브랜치가 이미 존재합니다."),
-    BRANCH_ALREADY_CLOSED("BRANCH-400-2", HttpStatus.BAD_REQUEST, "이미 종료된 브랜치입니다."),
-
-    //TEAM
-    TEAM_NOT_FOUND("TEAM-404-1", HttpStatus.NOT_FOUND, "팀을 찾을 수 없습니다."),
-    TEAM_NOT_MEMBER("TEAM-403-1", HttpStatus.FORBIDDEN, "팀 멤버가 아닙니다."),
-    TEAM_NOT_LEADER("TEAM-403-2", HttpStatus.FORBIDDEN, "팀 리더만 수행할 수 있습니다."),
-    TEAM_ALREADY_MEMBER("TEAM-409-1", HttpStatus.CONFLICT, "이미 팀 멤버입니다."),
-    TEAM_LEADER_CANNOT_LEAVE("TEAM-400-1", HttpStatus.BAD_REQUEST, "팀 리더는 탈퇴할 수 없습니다. 리더를 위임하세요."),
-    TEAM_CANNOT_REMOVE_SELF("TEAM-400-2", HttpStatus.BAD_REQUEST, "자기 자신은 추방할 수 없습니다."),
-
-    //INVITE
-    INVITE_NOT_FOUND("INVITE-404-1", HttpStatus.NOT_FOUND, "초대를 찾을 수 없습니다."),
-    INVITE_ALREADY_EXISTS("INVITE-409-1", HttpStatus.CONFLICT, "이미 초대가 존재합니다."),
-    INVITE_NOT_TARGET_USER("INVITE-403-1", HttpStatus.FORBIDDEN, "초대 대상자가 아닙니다."),
-    INVITE_ALREADY_RESPONDED("INVITE-400-1", HttpStatus.BAD_REQUEST, "이미 응답한 초대입니다."),
-    INVITE_EXPIRED("INVITE-400-2", HttpStatus.BAD_REQUEST, "만료된 초대입니다."),
-    INVITE_NOT_INVITER("INVITE-403-2", HttpStatus.FORBIDDEN, "초대자만 취소할 수 있습니다.");
+    ISSUE_NOT_CLOSED("ISSUE-400-1", HttpStatus.BAD_REQUEST, "종료되지 않은 안건은 재오픈할 수 없습니다.");
 
     //필요한거 추가해서 쓰기
 
