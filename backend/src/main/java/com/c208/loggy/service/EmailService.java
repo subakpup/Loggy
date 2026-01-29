@@ -27,6 +27,9 @@ public class EmailService {
     @Value("${spring.mail.username}")
     private String fromEmail;
 
+    @Value("${app.frontend-url}")
+    private String frontendUrl;
+
     /**
      * 인증 코드 이메일 발송
      * - 비동기(@Async)로 처리되어 호출 즉시 반환
@@ -54,6 +57,28 @@ public class EmailService {
     }
 
     /**
+     * 비밀번호 재설정 링크 이메일 발송
+     * - 비동기(@Async)로 처리
+     */
+    @Async
+    public void sendPasswordResetLink(String to, String token) {
+        try {
+            MimeMessage message = mailSender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(message, true, "UTF-8");
+
+            helper.setFrom(fromEmail);
+            helper.setTo(to);
+            helper.setSubject("[Loggy] 비밀번호 재설정");
+            helper.setText(buildPasswordResetHtml(token), true);
+
+            mailSender.send(message);
+            log.info("비밀번호 재설정 이메일 발송 완료: {}", to);
+        } catch (MessagingException e) {
+            log.error("비밀번호 재설정 이메일 발송 실패: {}", to, e);
+        }
+    }
+
+    /**
      * HTML 형식의 이메일 본문 생성
      * - 인증 코드를 강조 표시하는 스타일 적용
      */
@@ -77,5 +102,28 @@ public class EmailService {
                 </body>
                 </html>
                 """.formatted(code);
+    }
+
+    private String buildPasswordResetHtml(String token) {
+        String resetLink = frontendUrl + "/reset-password?token=" + token;
+        return """
+                <!DOCTYPE html>
+                <html>
+                <head>
+                    <meta charset="UTF-8">
+                </head>
+                <body style="font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif; padding: 20px;">
+                    <div style="max-width: 500px; margin: 0 auto; padding: 30px; border: 1px solid #e0e0e0; border-radius: 10px;">
+                        <h2 style="color: #333; margin-bottom: 20px;">Loggy 비밀번호 재설정</h2>
+                        <p style="color: #666; font-size: 14px;">비밀번호 재설정을 요청하셨습니다. 아래 버튼을 클릭하여 새 비밀번호를 설정해주세요.</p>
+                        <div style="text-align: center; margin: 30px 0;">
+                            <a href="%s" style="display: inline-block; padding: 12px 32px; background-color: #4A90D9; color: #ffffff; text-decoration: none; border-radius: 6px; font-size: 16px; font-weight: bold;">비밀번호 재설정</a>
+                        </div>
+                        <p style="color: #999; font-size: 12px;">이 링크는 30분간 유효합니다.</p>
+                        <p style="color: #999; font-size: 12px;">본인이 요청하지 않은 경우, 이 이메일을 무시해주세요.</p>
+                    </div>
+                </body>
+                </html>
+                """.formatted(resetLink);
     }
 }
