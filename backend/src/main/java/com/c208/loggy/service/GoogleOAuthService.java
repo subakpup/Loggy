@@ -58,11 +58,6 @@ public class GoogleOAuthService {
             String email = payload.getEmail();   // Google 계정 이메일
             String sub = payload.getSubject();   // Google 고유 사용자 ID (AuthIdentity.providerUserId로 저장)
 
-            if (email == null || email.isBlank()) {
-                log.warn("Google ID Token에 이메일 정보 없음: sub={}", sub);
-                throw new CustomException(ErrorCode.AUTH_SOCIAL_EMAIL_NOT_PROVIDED);
-            }
-
             log.info("Google ID Token 검증 성공: email={}, sub={}", email, sub);
             return new GoogleUserInfo(email, sub);
 
