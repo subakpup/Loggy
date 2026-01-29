@@ -62,8 +62,21 @@ public class MeetingServiceImpl implements MeetingService {
      */
     @Override
     public List<MeetingListResponse> findByTeamId(Long teamId) {
-        return meetingRepository.findByTeamIdOrderByCreatedAtDesc(teamId).stream()
-                .map(m -> MeetingListResponse.from(m, meetingMemberRepository.countByMeetingId(m.getId())))
+        List<Meeting> meetings = meetingRepository.findByTeamIdOrderByCreatedAtDesc(teamId);
+        if (meetings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> meetingIds = meetings.stream().map(Meeting::getId).toList();
+        Map<Long, Long> counts = meetingMemberRepository.countByMeetingIdIn(meetingIds).stream()
+                .collect(Collectors.toMap(
+                        MeetingMemberRepository.MeetingMemberCountView::getMeetingId,
+                        MeetingMemberRepository.MeetingMemberCountView::getMemberCount));
+
+        return meetings.stream()
+                .map(m -> MeetingListResponse.from(
+                        m,
+                        counts.getOrDefault(m.getId(), 0L).intValue()))
                 .collect(Collectors.toList());
     }
 
