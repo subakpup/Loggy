@@ -5,7 +5,6 @@ import lombok.Builder;
 import lombok.Getter;
 
 import java.time.LocalDateTime;
-import java.util.List;
 
 @Builder
 @Getter
@@ -13,12 +12,12 @@ import java.util.List;
 public class DecisionRecordResponseDto {
     private Long id;
     private String issueName;
-    private List<String> routes;
+    private String routes;
     private String decider;
-    private List<String> decisionOpinion;
+    private String[] decisionOpinion;
     private String decisionReason;
-    private List<String> prReason;
-    private List<String> todos;
+    private String[] prReason;
+    private String[] todos;
     private String aiCommitSummary;
     private LocalDateTime createdAt;
 
