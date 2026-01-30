@@ -150,7 +150,7 @@ public class AuthController {
      * AUTH-09: 비밀번호 찾기 요청 API
      * - 이메일로 비밀번호 재설정 링크 발송
      */
-    @PostMapping("/password/request-reset")
+    @PostMapping("/password/forgot")
     @Operation(summary = "비밀번호 찾기 요청", description = "이메일로 비밀번호 재설정 링크를 발송합니다.")
     public ResponseEntity<ApiResponseDto<PasswordResetResponseDto>> requestPasswordReset(
             @Valid @RequestBody PasswordResetRequestDto request) {
@@ -176,7 +176,7 @@ public class AuthController {
      * AUTH-11: 비밀번호 변경 API
      * - 현재 비밀번호 확인 후 새 비밀번호로 변경
      */
-    @PostMapping("/password/change")
+    @PutMapping("/password")
     @Operation(summary = "비밀번호 변경", description = "현재 비밀번호를 확인한 후 새 비밀번호로 변경합니다.")
     public ResponseEntity<ApiResponseDto<Void>> changePassword(
             @AuthenticationPrincipal CustomUserDetails userDetails,
