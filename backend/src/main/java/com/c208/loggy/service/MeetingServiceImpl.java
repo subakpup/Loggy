@@ -2,14 +2,17 @@ package com.c208.loggy.service;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
-import com.c208.loggy.entity.meeting.*;
-import com.c208.loggy.repository.*;
-import com.c208.loggy.type.*;
 import com.c208.loggy.dto.request.MeetingCreateRequest;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.User;
+import com.c208.loggy.entity.meeting.*;
+import com.c208.loggy.entity.team.TeamMember;
+import com.c208.loggy.repository.*;
+import com.c208.loggy.type.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -20,6 +23,10 @@ public class MeetingServiceImpl implements MeetingService {
 
     private final MeetingRepository meetingRepository;
     private final MeetingMemberRepository meetingMemberRepository;
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final UserRepository userRepository;
+    private final IssueRepository issueRepository;
 
     /**
      * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
@@ -27,6 +34,27 @@ public class MeetingServiceImpl implements MeetingService {
     @Override
     @Transactional
     public MeetingResponse create(Long teamId, Long userId, MeetingCreateRequest request) {
+        // 팀 존재 확인
+        teamRepository.findById(teamId)
+                .orElseThrow(() -> new CustomException(ErrorCode.TEAM_NOT_FOUND));
+
+        // 요청자가 팀 멤버인지 검증
+        validateTeamMember(teamId, userId);
+
+        // 참여자 검증 (참여자가 팀 멤버인지)
+        List<Long> participantIds = request.getParticipantIds();
+        if (participantIds == null) {
+            participantIds = List.of();
+        }
+        if (!participantIds.isEmpty()) {
+            Set<Long> teamUserIds = teamMemberRepository.findByTeamId(teamId).stream()
+                    .map(TeamMember::getUserId)
+                    .collect(Collectors.toSet());
+            if (!teamUserIds.containsAll(participantIds)) {
+                throw new CustomException(ErrorCode.TEAM_NOT_MEMBER);
+            }
+        }
+
         Meeting meeting = Meeting.builder()
                 .teamId(teamId)
                 .owner(userId)
@@ -43,7 +71,7 @@ public class MeetingServiceImpl implements MeetingService {
         meetingMemberRepository.save(owner);
 
         // 참여자들을 MEMBER로 추가
-        for (Long participantId : request.getParticipantIds()) {
+        for (Long participantId : participantIds) {
             if (!participantId.equals(userId)) {
                 MeetingMember member = MeetingMember.builder()
                         .meetingId(meeting.getId())
@@ -61,7 +89,9 @@ public class MeetingServiceImpl implements MeetingService {
      * 팀 기준 회의 목록을 최신순으로 조회한다.
      */
     @Override
-    public List<MeetingListResponse> findByTeamId(Long teamId) {
+    public List<MeetingListResponse> findByTeamId(Long teamId, Long userId) {
+        validateTeamMember(teamId, userId);
+
         List<Meeting> meetings = meetingRepository.findByTeamIdOrderByCreatedAtDesc(teamId);
         if (meetings.isEmpty()) {
             return List.of();
@@ -84,18 +114,27 @@ public class MeetingServiceImpl implements MeetingService {
      * 회의 상세 정보를 조회하고 참여자 응답을 구성한다.
      */
     @Override
-    public MeetingDetailResponse findById(Long meetingId) {
+    public MeetingDetailResponse findById(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
         Meeting meeting = meetingRepository.findByIdWithMembers(meetingId)
                 .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
 
+        List<Long> userIds = meeting.getMembers().stream().map(MeetingMember::getUserId).toList();
+        Map<Long, User> userMap = userRepository.findByIdIn(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
         List<MeetingMemberResponse> memberResponses = meeting.getMembers().stream()
-                .map(m -> MeetingMemberResponse.builder()
-                        .userId(m.getUserId())
-                        .displayName("User" + m.getUserId()) // TODO: UserService 연동
-                        .role(m.getRole().name())
-                        .status("ONLINE")
-                        .build())
-                .collect(Collectors.toList());
+                .map(m -> {
+                    User user = userMap.get(m.getUserId());
+                    return MeetingMemberResponse.builder()
+                            .userId(m.getUserId())
+                            .displayName(user != null ? user.getDisplayName() : "Unknown")
+                            .status(user != null ? user.getStatus().name() : "OFFLINE")
+                            .role(m.getRole().name())
+                            .build();
+                })
+                .toList();
 
         return MeetingDetailResponse.builder()
                 .id(meeting.getId())
@@ -114,9 +153,7 @@ public class MeetingServiceImpl implements MeetingService {
      */
     @Override
     public void join(Long meetingId, Long userId) {
-        if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
-            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
-        }
+        validateMeetingMember(meetingId, userId);
     }
 
     /**
@@ -150,13 +187,20 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     /**
-     * 회의 내 이슈 현황 요약을 반환한다. (Issue 연동 전 임시)
+     * 회의 내 이슈 현황 요약을 반환한다.
      */
     @Override
-    public MeetingStatusResponse getStatus(Long meetingId) {
-        // TODO: IssueRepository 연동 후 구현
+    public MeetingStatusResponse getStatus(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
+        int open = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.OPEN);
+        int inReview = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.IN_REVIEW);
+        int closed = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.CLOSED);
+
         return MeetingStatusResponse.builder()
-                .openIssues(0).inReviewIssues(0).closedIssues(0)
+                .openIssues(open)
+                .inReviewIssues(inReview)
+                .closedIssues(closed)
                 .build();
     }
 
@@ -164,15 +208,43 @@ public class MeetingServiceImpl implements MeetingService {
      * 회의 참여자 목록을 조회한다.
      */
     @Override
-    public List<MeetingMemberResponse> getMembers(Long meetingId) {
-        return meetingMemberRepository.findByMeetingId(meetingId).stream()
-                .map(m -> MeetingMemberResponse.builder()
-                        .userId(m.getUserId())
-                        .displayName("User" + m.getUserId())
-                        .role(m.getRole().name())
-                        .status("ONLINE")
-                        .build())
-                .collect(Collectors.toList());
+    public List<MeetingMemberResponse> getMembers(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
+        List<MeetingMember> members = meetingMemberRepository.findByMeetingId(meetingId);
+        List<Long> userIds = members.stream().map(MeetingMember::getUserId).toList();
+        Map<Long, User> userMap = userRepository.findByIdIn(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
+        return members.stream()
+                .map(m -> {
+                    User user = userMap.get(m.getUserId());
+                    return MeetingMemberResponse.builder()
+                            .userId(m.getUserId())
+                            .displayName(user != null ? user.getDisplayName() : "Unknown")
+                            .status(user != null ? user.getStatus().name() : "OFFLINE")
+                            .role(m.getRole().name())
+                            .build();
+                })
+                .toList();
+    }
+
+    /**
+     * 팀 멤버 여부를 검증한다.
+     */
+    private void validateTeamMember(Long teamId, Long userId) {
+        if (!teamMemberRepository.existsByTeamIdAndUserId(teamId, userId)) {
+            throw new CustomException(ErrorCode.TEAM_NOT_MEMBER);
+        }
+    }
+
+    /**
+     * 회의 멤버 여부를 검증한다.
+     */
+    private void validateMeetingMember(Long meetingId, Long userId) {
+        if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
+            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
+        }
     }
 
     /**
