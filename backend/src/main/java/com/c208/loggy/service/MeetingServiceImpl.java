@@ -1,0 +1,270 @@
+package com.c208.loggy.service;
+
+import com.c208.loggy.config.error.ErrorCode;
+import com.c208.loggy.config.error.exception.CustomException;
+import com.c208.loggy.dto.request.MeetingCreateRequest;
+import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.User;
+import com.c208.loggy.entity.meeting.*;
+import com.c208.loggy.entity.team.TeamMember;
+import com.c208.loggy.repository.*;
+import com.c208.loggy.type.*;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class MeetingServiceImpl implements MeetingService {
+
+    private final MeetingRepository meetingRepository;
+    private final MeetingMemberRepository meetingMemberRepository;
+    private final TeamRepository teamRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    private final UserRepository userRepository;
+    private final IssueRepository issueRepository;
+
+    /**
+     * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
+     */
+    @Override
+    @Transactional
+    public MeetingResponse create(Long teamId, Long userId, MeetingCreateRequest request) {
+        // 팀 존재 확인
+        teamRepository.findById(teamId)
+                .orElseThrow(() -> new CustomException(ErrorCode.TEAM_NOT_FOUND));
+
+        // 요청자가 팀 멤버인지 검증
+        validateTeamMember(teamId, userId);
+
+        // 참여자 검증 (참여자가 팀 멤버인지)
+        List<Long> participantIds = request.getParticipantIds();
+        if (participantIds == null) {
+            participantIds = List.of();
+        }
+        if (!participantIds.isEmpty()) {
+            Set<Long> teamUserIds = teamMemberRepository.findByTeamId(teamId).stream()
+                    .map(TeamMember::getUserId)
+                    .collect(Collectors.toSet());
+            if (!teamUserIds.containsAll(participantIds)) {
+                throw new CustomException(ErrorCode.TEAM_NOT_MEMBER);
+            }
+        }
+
+        Meeting meeting = Meeting.builder()
+                .teamId(teamId)
+                .owner(userId)
+                .name(request.getName())
+                .build();
+        meetingRepository.save(meeting);
+
+        // 생성자를 OWNER로 추가
+        MeetingMember owner = MeetingMember.builder()
+                .meetingId(meeting.getId())
+                .userId(userId)
+                .role(MeetingMemberRole.OWNER)
+                .build();
+        meetingMemberRepository.save(owner);
+
+        // 참여자들을 MEMBER로 추가
+        for (Long participantId : participantIds) {
+            if (!participantId.equals(userId)) {
+                MeetingMember member = MeetingMember.builder()
+                        .meetingId(meeting.getId())
+                        .userId(participantId)
+                        .role(MeetingMemberRole.MEMBER)
+                        .build();
+                meetingMemberRepository.save(member);
+            }
+        }
+
+        return MeetingResponse.from(meeting);
+    }
+
+    /**
+     * 팀 기준 회의 목록을 최신순으로 조회한다.
+     */
+    @Override
+    public List<MeetingListResponse> findByTeamId(Long teamId, Long userId) {
+        validateTeamMember(teamId, userId);
+
+        List<Meeting> meetings = meetingRepository.findByTeamIdOrderByCreatedAtDesc(teamId);
+        if (meetings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> meetingIds = meetings.stream().map(Meeting::getId).toList();
+        Map<Long, Long> counts = meetingMemberRepository.countByMeetingIdIn(meetingIds).stream()
+                .collect(Collectors.toMap(
+                        MeetingMemberRepository.MeetingMemberCountView::getMeetingId,
+                        MeetingMemberRepository.MeetingMemberCountView::getMemberCount));
+
+        return meetings.stream()
+                .map(m -> MeetingListResponse.from(
+                        m,
+                        counts.getOrDefault(m.getId(), 0L).intValue()))
+                .collect(Collectors.toList());
+    }
+
+    /**
+     * 회의 상세 정보를 조회하고 참여자 응답을 구성한다.
+     */
+    @Override
+    public MeetingDetailResponse findById(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
+        Meeting meeting = meetingRepository.findByIdWithMembers(meetingId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+
+        List<Long> userIds = meeting.getMembers().stream().map(MeetingMember::getUserId).toList();
+        Map<Long, User> userMap = userRepository.findByIdIn(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
+        List<MeetingMemberResponse> memberResponses = meeting.getMembers().stream()
+                .map(m -> {
+                    User user = userMap.get(m.getUserId());
+                    return MeetingMemberResponse.builder()
+                            .userId(m.getUserId())
+                            .displayName(user != null ? user.getDisplayName() : "Unknown")
+                            .status(user != null ? user.getStatus().name() : "OFFLINE")
+                            .role(m.getRole().name())
+                            .build();
+                })
+                .toList();
+
+        return MeetingDetailResponse.builder()
+                .id(meeting.getId())
+                .ownerId(meeting.getOwner())
+                .name(meeting.getName())
+                .status(meeting.getStatus().name())
+                .createdAt(meeting.getCreatedAt())
+                .startedAt(meeting.getStartedAt())
+                .finishedAt(meeting.getFinishedAt())
+                .members(memberResponses)
+                .build();
+    }
+
+    /**
+     * 사용자 회의 참여 여부를 검증한다.
+     */
+    @Override
+    public void join(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+    }
+
+    /**
+     * Owner 권한으로 회의를 시작 상태로 전환한다.
+     */
+    @Override
+    @Transactional
+    public void start(Long meetingId, Long userId) {
+        Meeting meeting = getMeetingWithOwnerCheck(meetingId, userId);
+        if (meeting.getStatus() != MeetingStatus.CREATED) {
+            throw new CustomException(ErrorCode.MEETING_ALREADY_STARTED);
+        }
+        meeting.start();
+    }
+
+    /**
+     * Owner 권한으로 회의를 종료하고 종료 응답을 반환한다.
+     */
+    @Override
+    @Transactional
+    public MeetingResponse end(Long meetingId, Long userId) {
+        Meeting meeting = getMeetingWithOwnerCheck(meetingId, userId);
+        if (meeting.getStatus() == MeetingStatus.FINISHED) {
+            throw new CustomException(ErrorCode.MEETING_ALREADY_FINISHED);
+        }
+        if (meeting.getStatus() == MeetingStatus.CREATED) {
+            throw new CustomException(ErrorCode.MEETING_NOT_STARTED);
+        }
+        meeting.end();
+        return MeetingResponse.from(meeting);
+    }
+
+    /**
+     * 회의 내 이슈 현황 요약을 반환한다.
+     */
+    @Override
+    public MeetingStatusResponse getStatus(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
+        int open = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.OPEN);
+        int inReview = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.IN_REVIEW);
+        int closed = issueRepository.countByMeetingIdAndStatus(meetingId, IssueStatus.CLOSED);
+
+        return MeetingStatusResponse.builder()
+                .openIssues(open)
+                .inReviewIssues(inReview)
+                .closedIssues(closed)
+                .build();
+    }
+
+    /**
+     * 회의 참여자 목록을 조회한다.
+     */
+    @Override
+    public List<MeetingMemberResponse> getMembers(Long meetingId, Long userId) {
+        validateMeetingMember(meetingId, userId);
+
+        List<MeetingMember> members = meetingMemberRepository.findByMeetingId(meetingId);
+        List<Long> userIds = members.stream().map(MeetingMember::getUserId).toList();
+        Map<Long, User> userMap = userRepository.findByIdIn(userIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
+        return members.stream()
+                .map(m -> {
+                    User user = userMap.get(m.getUserId());
+                    return MeetingMemberResponse.builder()
+                            .userId(m.getUserId())
+                            .displayName(user != null ? user.getDisplayName() : "Unknown")
+                            .status(user != null ? user.getStatus().name() : "OFFLINE")
+                            .role(m.getRole().name())
+                            .build();
+                })
+                .toList();
+    }
+
+    /**
+     * 팀 멤버 여부를 검증한다.
+     */
+    private void validateTeamMember(Long teamId, Long userId) {
+        if (!teamMemberRepository.existsByTeamIdAndUserId(teamId, userId)) {
+            throw new CustomException(ErrorCode.TEAM_NOT_MEMBER);
+        }
+    }
+
+    /**
+     * 회의 멤버 여부를 검증한다.
+     */
+    private void validateMeetingMember(Long meetingId, Long userId) {
+        if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
+            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
+        }
+    }
+
+    /**
+     * 회의와 사용자 권한을 조회하고 Owner 여부를 확인한다.
+     */
+    private Meeting getMeetingWithOwnerCheck(Long meetingId, Long userId) {
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+        if (meeting.getOwner() != null) {
+            if (!meeting.getOwner().equals(userId)) {
+                throw new CustomException(ErrorCode.MEETING_NOT_OWNER);
+            }
+            return meeting;
+        }
+
+        MeetingMember member = meetingMemberRepository.findByMeetingIdAndUserId(meetingId, userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_MEMBER));
+        if (!member.isOwner()) {
+            throw new CustomException(ErrorCode.MEETING_NOT_OWNER);
+        }
+        return meeting;
+    }
+}

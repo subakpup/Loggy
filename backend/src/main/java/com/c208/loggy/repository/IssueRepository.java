@@ -13,6 +13,7 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
 
     // 회의의 모든 안건 조회
     List<Issue> findByMeetingIdOrderByCreatedAtDesc(Long meetingId);
+    List<Issue> findByMeetingIdOrderByCreatedAtAsc(Long meetingId);
 
     // 특정 안건의 하위 안건 조회
     List<Issue> findByParentIssueOrderByCreatedAtAsc(Long parentIssueId);
