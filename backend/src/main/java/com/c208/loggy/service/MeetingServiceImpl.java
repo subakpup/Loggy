@@ -3,6 +3,7 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.MeetingCreateRequest;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.dto.response.*;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.meeting.*;
@@ -27,6 +28,7 @@ public class MeetingServiceImpl implements MeetingService {
     private final TeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final IssueRepository issueRepository;
+    private final NotificationService notificationService;
 
     /**
      * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
@@ -81,6 +83,8 @@ public class MeetingServiceImpl implements MeetingService {
                 meetingMemberRepository.save(member);
             }
         }
+
+        sendMeetingInvites(meeting, userId, participantIds);
 
         return MeetingResponse.from(meeting);
     }
@@ -167,6 +171,7 @@ public class MeetingServiceImpl implements MeetingService {
             throw new CustomException(ErrorCode.MEETING_ALREADY_STARTED);
         }
         meeting.start();
+        notifyMeetingStarted(meeting, userId);
     }
 
     /**
@@ -184,6 +189,58 @@ public class MeetingServiceImpl implements MeetingService {
         }
         meeting.end();
         return MeetingResponse.from(meeting);
+    }
+
+    /**
+     * 회의 초대 알림을 전송한다. (MEETING_INVITE)
+     */
+    private void sendMeetingInvites(Meeting meeting, Long ownerId, List<Long> participantIds) {
+        if (participantIds == null || participantIds.isEmpty()) {
+            return;
+        }
+        participantIds.stream()
+                .filter(Objects::nonNull)
+                .filter(id -> !id.equals(ownerId))
+                .distinct()
+                .forEach(targetUserId -> notificationService.create(
+                        NotificationCreateCommand.builder()
+                                .userId(targetUserId)
+                                .type(NotificationType.MEETING_INVITE)
+                                .title("회의 초대")
+                                .body("회의에 초대되었습니다: " + meeting.getName())
+                                .refType(NotificationRefType.REPO)
+                                .refId(meeting.getId())
+                                .refDetailId(null)
+                                .build()
+                ));
+    }
+
+    /**
+     * 회의 시작 알림을 전송한다. (MEETING_START)
+     */
+    private void notifyMeetingStarted(Meeting meeting, Long starterId) {
+        List<Long> memberIds = meetingMemberRepository.findByMeetingId(meeting.getId()).stream()
+                .map(MeetingMember::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .filter(id -> !id.equals(starterId))
+                .toList();
+        if (memberIds.isEmpty()) {
+            return;
+        }
+        for (Long targetUserId : memberIds) {
+            notificationService.create(
+                    NotificationCreateCommand.builder()
+                            .userId(targetUserId)
+                            .type(NotificationType.MEETING_START)
+                            .title("회의 시작")
+                            .body("회의가 시작되었습니다: " + meeting.getName())
+                            .refType(NotificationRefType.REPO)
+                            .refId(meeting.getId())
+                            .refDetailId(null)
+                            .build()
+            );
+        }
     }
 
     /**
