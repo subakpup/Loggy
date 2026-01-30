@@ -66,7 +66,7 @@ public class SecurityConfig {
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/social/**",
                                 "/api/v1/auth/refresh",
-                                "/api/v1/auth/password/request-reset",
+                                "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset"
                         ).permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
