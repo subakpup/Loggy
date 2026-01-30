@@ -1,5 +1,6 @@
 package com.c208.loggy.controller;
 
+import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.BranchCreateRequest;
 import com.c208.loggy.dto.response.*;
@@ -10,6 +11,7 @@ import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -23,10 +25,6 @@ public class BranchController {
 
     private final BranchService branchService;
 
-    private Long getCurrentUserId() {
-        return 1L; // TODO: Security Context에서 추출
-    }
-
     /**
      * 브랜치 생성: 안건 기준으로 브랜치를 생성한다.
      */
@@ -34,9 +32,11 @@ public class BranchController {
     @Operation(summary = "브랜치 생성", description = "BRANCH-01")
     public ResponseEntity<ApiResponseDto<BranchResponse>> createBranch(
             @PathVariable Long issueId,
-            @RequestBody @Valid BranchCreateRequest request) {
+            @RequestBody @Valid BranchCreateRequest request,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponseDto.success(branchService.create(issueId, getCurrentUserId(), request)));
+                .body(ApiResponseDto.success(branchService.create(issueId, userId, request)));
     }
 
     /**
@@ -45,9 +45,11 @@ public class BranchController {
     @GetMapping("/issues/{issueId}/branches")
     @Operation(summary = "브랜치 목록 조회", description = "BRANCH-02")
     public ResponseEntity<ApiResponseDto<Map<String, List<BranchListResponse>>>> getBranches(
-            @PathVariable Long issueId) {
+            @PathVariable Long issueId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
         return ResponseEntity.ok(
-                ApiResponseDto.success(Map.of("branches", branchService.findByIssueId(issueId))));
+                ApiResponseDto.success(Map.of("branches", branchService.findByIssueId(issueId, userId))));
     }
 
     /**
@@ -55,8 +57,11 @@ public class BranchController {
      */
     @GetMapping("/branches/{branchId}")
     @Operation(summary = "브랜치 상세 조회", description = "BRANCH-03")
-    public ResponseEntity<ApiResponseDto<BranchDetailResponse>> getBranch(@PathVariable Long branchId) {
-        return ResponseEntity.ok(ApiResponseDto.success(branchService.findById(branchId)));
+    public ResponseEntity<ApiResponseDto<BranchDetailResponse>> getBranch(
+            @PathVariable Long branchId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        return ResponseEntity.ok(ApiResponseDto.success(branchService.findById(branchId, userId)));
     }
 
     /**
@@ -64,8 +69,11 @@ public class BranchController {
      */
     @PostMapping("/branches/{branchId}/join")
     @Operation(summary = "브랜치 입장", description = "BRANCH-05")
-    public ResponseEntity<ApiResponseDto<Map<String, String>>> joinBranch(@PathVariable Long branchId) {
-        branchService.join(branchId, getCurrentUserId());
+    public ResponseEntity<ApiResponseDto<Map<String, String>>> joinBranch(
+            @PathVariable Long branchId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        branchService.join(branchId, userId);
         return ResponseEntity.ok(ApiResponseDto.success(Map.of("message", "브랜치에 입장했습니다")));
     }
 }

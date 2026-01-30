@@ -4,6 +4,7 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.BranchCreateRequest;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.*;
@@ -25,17 +26,18 @@ public class BranchServiceImpl implements BranchService {
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
     private final BranchChatStatsRepository branchChatStatsRepository;
+    private final UserRepository userRepository;
 
+    /**
+     * 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
+     */
     @Override
     @Transactional
-    // 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
     public BranchResponse create(Long issueId, Long userId, BranchCreateRequest request) {
         Issue issue = issueRepository.findById(issueId)
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
 
-        if (!meetingMemberRepository.existsByMeetingIdAndUserId(issue.getMeetingId(), userId)) {
-            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
-        }
+        validateMeetingMember(issue.getMeetingId(), userId);
 
         if (branchRepository.existsByIssueIdAndName(issueId, request.getName())) {
             throw new CustomException(ErrorCode.BRANCH_NAME_DUPLICATE);
@@ -52,9 +54,15 @@ public class BranchServiceImpl implements BranchService {
         return BranchResponse.from(branch);
     }
 
+    /**
+     * 브랜치 목록 조회: 브랜치 리스트와 commitCount를 반환한다.
+     */
     @Override
-    // 브랜치 목록 조회: 브랜치 리스트와 commitCount를 반환한다.
-    public List<BranchListResponse> findByIssueId(Long issueId) {
+    public List<BranchListResponse> findByIssueId(Long issueId, Long userId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+        validateMeetingMember(issue.getMeetingId(), userId);
+
         List<Branch> branches = branchRepository.findByIssueIdOrderByCreatedAtAsc(issueId);
         if (branches.isEmpty()) {
             return List.of();
@@ -65,26 +73,53 @@ public class BranchServiceImpl implements BranchService {
                 .stream()
                 .collect(Collectors.toMap(BranchCommitStats::branchId, s -> s));
 
+        // User 정보 조회
+        List<Long> creatorIds = branches.stream()
+                .map(Branch::getCreatedBy)
+                .distinct()
+                .toList();
+        Map<Long, User> userMap = userRepository.findByIdIn(creatorIds).stream()
+                .collect(Collectors.toMap(User::getId, u -> u));
+
         return branches.stream()
                 .map(branch -> {
                     BranchCommitStats stats = statsMap.get(branch.getId());
                     long commitCount = stats != null ? stats.commitCount() : 0L;
-                    return BranchListResponse.from(branch, (int) commitCount);
+                    User creator = userMap.get(branch.getCreatedBy());
+                    return BranchListResponse.builder()
+                            .id(branch.getId())
+                            .name(branch.getName())
+                            .status(branch.getStatus().name())
+                            .createdBy(CreatorResponse.builder()
+                                    .id(branch.getCreatedBy())
+                                    .displayName(creator != null ? creator.getDisplayName() : "Unknown")
+                                    .build())
+                            .commitCount((int) commitCount)
+                            .build();
                 })
                 .collect(Collectors.toList());
     }
 
+    /**
+     * 브랜치 상세 조회: 브랜치 정보와 commitCount를 반환한다.
+     */
     @Override
-    // 브랜치 상세 조회: 브랜치 정보와 commitCount를 반환한다.
-    public BranchDetailResponse findById(Long branchId) {
+    public BranchDetailResponse findById(Long branchId, Long userId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
+
+        Issue issue = issueRepository.findById(branch.getIssueId())
+                .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+        validateMeetingMember(issue.getMeetingId(), userId);
 
         BranchCommitStats stats = branchChatStatsRepository.findCommitStatsByBranchIds(List.of(branchId))
                 .stream()
                 .findFirst()
                 .orElse(null);
         long commitCount = stats != null ? stats.commitCount() : 0L;
+
+        // User 정보 조회
+        User creator = userRepository.findById(branch.getCreatedBy()).orElse(null);
 
         return BranchDetailResponse.builder()
                 .id(branch.getId())
@@ -94,15 +129,17 @@ public class BranchServiceImpl implements BranchService {
                 .status(branch.getStatus().name())
                 .createdBy(CreatorResponse.builder()
                         .id(branch.getCreatedBy())
-                        .displayName("User" + branch.getCreatedBy())
+                        .displayName(creator != null ? creator.getDisplayName() : "Unknown")
                         .build())
                 .createdAt(branch.getCreatedAt())
                 .commitCount((int) commitCount)
                 .build();
     }
 
+    /**
+     * 브랜치 입장: 브랜치 존재 및 회의 참여자 여부를 검증한다.
+     */
     @Override
-    // 브랜치 입장: 브랜치 존재 및 회의 참여자 여부를 검증한다.
     public void join(Long branchId, Long userId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -110,14 +147,14 @@ public class BranchServiceImpl implements BranchService {
         Issue issue = issueRepository.findById(branch.getIssueId())
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
 
-        if (!meetingMemberRepository.existsByMeetingIdAndUserId(issue.getMeetingId(), userId)) {
-            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
-        }
+        validateMeetingMember(issue.getMeetingId(), userId);
     }
 
+    /**
+     * 브랜치 채택: 진행 중 브랜치를 ACCEPTED로 전환한다.
+     */
     @Override
     @Transactional
-    // 브랜치 채택: 진행 중 브랜치를 ACCEPTED로 전환한다.
     public void accept(Long branchId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -129,9 +166,11 @@ public class BranchServiceImpl implements BranchService {
         branch.accept();
     }
 
+    /**
+     * 브랜치 기각: 진행 중 브랜치를 REJECTED로 전환한다.
+     */
     @Override
     @Transactional
-    // 브랜치 기각: 진행 중 브랜치를 REJECTED로 전환한다.
     public void reject(Long branchId) {
         Branch branch = branchRepository.findById(branchId)
                 .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
@@ -141,5 +180,14 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.reject();
+    }
+
+    /**
+     * 회의 멤버 여부를 검증한다.
+     */
+    private void validateMeetingMember(Long meetingId, Long userId) {
+        if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
+            throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
+        }
     }
 }
