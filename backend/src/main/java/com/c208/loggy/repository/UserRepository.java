@@ -1,8 +1,13 @@
 package com.c208.loggy.repository;
 
 import com.c208.loggy.entity.User;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -20,17 +25,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     /** 이메일 존재 여부 확인 (중복 체크 시 사용) */
     boolean existsByEmail(String email);
 
-    /** 제공 CRUD 메서드
-     * save()
-     * findById() : findBy + Email (email) -> WHERE Email = email?
-     * findAll()
-     * delete()
-     * count()
-     *
-     * +
-     * findByEmail(String email)
-     * existsByEmail(String email)
-     * deleteByEmail(String email)
-     * countByEmail(String email)
-     */
+    /** 이메일 또는 닉네임으로 사용자 검색 (팀 초대용) */
+    @Query("SELECT u FROM User u WHERE u.email LIKE %:keyword% OR u.displayName LIKE %:keyword%")
+    Page<User> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
+
+    /** 여러 userId로 사용자 조회 */
+    List<User> findByIdIn(List<Long> ids);
 }

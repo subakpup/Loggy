@@ -59,9 +59,21 @@ public class SecurityConfig {
                 // URL별 접근 권한 설정
                 .authorizeHttpRequests(auth -> auth
                         // 인증 없이 접근 가능한 URL (로그인, 회원가입, 이메일 인증 등)
-                        .requestMatchers("/api/v1/auth/**").permitAll()
+                        .requestMatchers(
+                                "/api/v1/auth/check-email",
+                                "/api/v1/auth/email/**",
+                                "/api/v1/auth/signup",
+                                "/api/v1/auth/login",
+                                "/api/v1/auth/social/**",
+                                "/api/v1/auth/refresh",
+                                "/api/v1/auth/password/request-reset",
+                                "/api/v1/auth/password/reset"
+                        ).permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                         // 그 외 모든 요청은 JWT 인증 필요
+                        .requestMatchers("/ws/**").permitAll()
+                        .requestMatchers("/api/v1/teams/**").permitAll()
+                        // 나머지는 인증 필요
                         .anyRequest().authenticated()
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
