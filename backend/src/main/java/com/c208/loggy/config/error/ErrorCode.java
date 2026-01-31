@@ -75,6 +75,10 @@ public enum ErrorCode {
     BRANCH_NAME_DUPLICATE("BRANCH-400-1", HttpStatus.BAD_REQUEST, "동일한 이름의 브랜치가 이미 존재합니다."),
     BRANCH_ALREADY_CLOSED("BRANCH-400-2", HttpStatus.BAD_REQUEST, "이미 종료된 브랜치입니다."),
 
+    //NOTIFICATION
+    NOTIFICATION_NOT_FOUND("NOTI-404-1", HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
+    NOTIFICATION_ACCESS_DENIED("NOTI-403-1", HttpStatus.FORBIDDEN, "해당 알림에 접근 권한이 없습니다."),
+
     //TEAM
     TEAM_NOT_FOUND("TEAM-404-1", HttpStatus.NOT_FOUND, "팀을 찾을 수 없습니다."),
     TEAM_NOT_MEMBER("TEAM-403-1", HttpStatus.FORBIDDEN, "팀 멤버가 아닙니다."),

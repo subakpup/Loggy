@@ -7,16 +7,20 @@ import com.c208.loggy.dto.response.*;
 import com.c208.loggy.entity.DecisionRecord;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.issue.Issue;
+import com.c208.loggy.entity.meeting.MeetingMember;
 import com.c208.loggy.repository.DecisionRecordRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
 import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 @RequiredArgsConstructor
@@ -28,6 +32,7 @@ public class IssueServiceImpl implements IssueService {
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     /**
      * DR-08: 결정문 조회 (타 담당자 구현 유지)
@@ -210,6 +215,33 @@ public class IssueServiceImpl implements IssueService {
         }
 
         issue.reopen();
+        notifyIssueReopened(issue, userId);
+    }
+
+    /**
+     * 안건 재오픈 알림을 전송한다. (REOPEN)
+     */
+    private void notifyIssueReopened(Issue issue, Long actorId) {
+        List<Long> memberIds = meetingMemberRepository.findByMeetingId(issue.getMeetingId()).stream()
+                .map(MeetingMember::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .filter(id -> !id.equals(actorId))
+                .toList();
+        if (memberIds.isEmpty()) {
+            return;
+        }
+        for (Long targetUserId : memberIds) {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(targetUserId)
+                    .type(NotificationType.REOPEN)
+                    .title("안건 재오픈")
+                    .body("안건이 재오픈되었습니다: " + issue.getIssueName())
+                    .refType(NotificationRefType.REPO)
+                    .refId(issue.getMeetingId())
+                    .refDetailId(issue.getId())
+                    .build());
+        }
     }
 
     /**
