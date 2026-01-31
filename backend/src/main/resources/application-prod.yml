@@ -65,3 +65,7 @@ google:
     client-id: ${CLIENT_ID}
 
 
+springdoc:
+  cache:
+    disabled: true
+
