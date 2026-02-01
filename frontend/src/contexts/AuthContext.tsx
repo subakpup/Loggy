@@ -1,0 +1,112 @@
+import React, { createContext, useContext, useState, useEffect } from 'react';
+import { login as loginApi, logout as logoutApi, signup as signupApi } from '../api/auth';
+import type { LoginRequestDto, SignupRequestDto } from '../api/auth';
+
+interface User {
+    id: number;
+    email: string;
+    name: string;
+    avatarUrl?: string; // Optional for now
+}
+
+interface AuthContextType {
+    user: User | null;
+    isAuthenticated: boolean;
+    isLoading: boolean;
+    login: (data: LoginRequestDto) => Promise<void>;
+    signup: (data: SignupRequestDto) => Promise<void>;
+    logout: () => Promise<void>;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
+export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const [user, setUser] = useState<User | null>(null);
+    const [isAuthenticated, setIsAuthenticated] = useState(false);
+    const [isLoading, setIsLoading] = useState(true);
+
+    // Check for existing token on mount and restore user session if possible
+    useEffect(() => {
+        const initAuth = async () => {
+            const token = localStorage.getItem('accessToken');
+            if (token) {
+                // Ideally, we should validate the token or fetch user profile here.
+                // For MVP, if token exists, we assume logged in.
+
+                const storedUser = localStorage.getItem('user');
+                if (storedUser) {
+                    try {
+                        setUser(JSON.parse(storedUser));
+                        setIsAuthenticated(true);
+                    } catch (e) {
+                        console.error("Failed to parse stored user", e);
+                        localStorage.removeItem('user');
+                    }
+                } else {
+                    // Token exists but no user info? Maybe decode token or fetch (if API exists)
+                    // For now, let's set authenticated so protected routes work, but user might be empty.
+                    setIsAuthenticated(true);
+                }
+            }
+            setIsLoading(false);
+        };
+        initAuth();
+    }, []);
+
+    const login = async (data: LoginRequestDto) => {
+        try {
+            const result = await loginApi(data);
+
+            // Store Tokens
+            localStorage.setItem('accessToken', result.accessToken);
+            localStorage.setItem('refreshToken', result.refreshToken);
+
+            // Set User State using actual backend response
+            const user: User = {
+                id: result.user.id,
+                email: data.email,
+                name: result.user.displayName,
+            };
+
+            setUser(user);
+            localStorage.setItem('user', JSON.stringify(user));
+            setIsAuthenticated(true);
+
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    const signup = async (data: SignupRequestDto) => {
+        try {
+            await signupApi(data);
+            // Auto login after signup? Or require explicit login?
+            // Usually explicit login.
+        } catch (error) {
+            throw error;
+        }
+    };
+
+    const logout = async () => {
+        await logoutApi();
+        localStorage.removeItem('accessToken');
+        localStorage.removeItem('refreshToken');
+        localStorage.removeItem('user');
+        setUser(null);
+        setIsAuthenticated(false);
+    };
+
+    return (
+        <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, signup, logout }}>
+            {children}
+        </AuthContext.Provider>
+    );
+};
+
+export const useAuth = () => {
+    const context = useContext(AuthContext);
+    if (context === undefined) {
+        throw new Error('useAuth must be used within an AuthProvider');
+    }
+    return context;
+};
