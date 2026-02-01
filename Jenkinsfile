@@ -187,12 +187,46 @@ pipeline {
       }
     }
     //(프론트 변경 있을 때) pnpm으로 frontend 빌드
+//     stage('Build frontend dist (pnpm)') {
+//       when { expression { env.IS_ROLLBACK != "true" && env.FRONT_CHANGED == "true" } }
+//       steps {
+//         sh '''
+//           set -e
+//           cd frontend
+//
+//           docker run --rm \
+//             -u $(id -u):$(id -g) \
+//             -v "$PWD":/work \
+//             -w /work \
+//             node:20-bullseye \
+//             bash -lc "corepack enable && corepack prepare pnpm@latest --activate && pnpm install && pnpm build"
+//
+//           ls -al dist | head -n 20
+//         '''
+//       }
+//     }
     stage('Build frontend dist (pnpm)') {
       when { expression { env.IS_ROLLBACK != "true" && env.FRONT_CHANGED == "true" } }
       steps {
         sh '''
           set -e
+          echo "== host (jenkins container) workspace =="
+          pwd
+          ls -al
+          ls -al frontend | head -n 50
+          ls -al frontend/package.json || true
+
           cd frontend
+          echo "== host (jenkins container) in frontend =="
+          pwd
+          ls -al | head -n 50
+          ls -al package.json || true
+
+          docker run --rm \
+            -v "$PWD":/work \
+            -w /work \
+            node:20-bullseye \
+            bash -lc "echo '== inside node container ==' && pwd && ls -al | head -n 50 && ls -al package.json || true"
 
           docker run --rm \
             -u $(id -u):$(id -g) \
