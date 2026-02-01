@@ -3,6 +3,7 @@ package com.c208.loggy.controller;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.service.ChatService;
+import com.c208.loggy.config.util.SecurityUtil;
 import com.c208.loggy.type.ChatScopeType;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +18,7 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chatService;
+    private final SecurityUtil securityUtil;
 
     /**
      * 채팅 내역 조회 (무한 스크롤)
@@ -42,12 +44,8 @@ public class ChatController {
     @PostMapping
     public ApiResponseDto<ChatMessageDto> sendMessage(
             @RequestBody ChatMessageDto message
-            // TODO: JWT 완료 후 추가
-            // , @AuthenticationPrincipal UserDetails userDetails
     ) {
-        // TODO: JWT 완료 후 활성화
-        // Long userId = Long.parseLong(userDetails.getUsername());
-        Long userId = message.getUserId();
+        Long userId = securityUtil.getCurrentUserIdOrThrow();
 
         ChatMessageDto validatedMessage = ChatMessageDto.builder()
                 .scopeType(message.getScopeType())
