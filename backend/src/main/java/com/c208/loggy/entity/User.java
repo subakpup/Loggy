@@ -72,4 +72,9 @@ public class User {
     public void updateStatus(UserStatus newStatus) {
         this.status = newStatus;
     }
+
+    /** 사용자 닉네임(displayName) 변경 — PUT /api/v1/users/me 에서 사용 */
+    public void updateDisplayName(String newDisplayName) {
+        this.displayName = newDisplayName;
+    }
 }
