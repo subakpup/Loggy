@@ -32,6 +32,7 @@ public class SwaggerConfig {
                         .title("Loggy swagger")
                         .description("Loggy REST API")
                         .version("1.0.0"))
-                .addServersItem(new Server().url("https://i14c208.p.ssafy.io").description("Loggy Production Server"));
+                .addServersItem(new Server().url("https://i14c208.p.ssafy.io").description("Loggy Production Server"))
+                .addServersItem(new Server().url("http://localhost:8080").description("Loggy Local Server"));
     }
 }
