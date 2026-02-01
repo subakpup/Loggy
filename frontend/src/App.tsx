@@ -1,24 +1,73 @@
-import React from 'react';
-import MainPage from './MainPage';
-import TeamPage from './TeamPage';
-import MeetingPage from './MeetingPage';
-import IssuePage from './IssuePage';
-import PullRequestPage from './PullRequestPage';
-import DecisionPage from './DecisionPage';
-import WelcomePage from './WelcomePage';
-import LoginPage from './LoginPage';
-import SignupPage from './SignupPage';
-import DirectMessage from './DirectMessage';
-import DirectMessagePage from './DirectMessagePage';
-import MyPage from './MyPage';
-import SearchPage from './SearchPage';
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+// Pages
+import {
+  Welcome,
+  Login,
+  Signup,
+  Main,
+  Team,
+  Meeting,
+  Issue,
+  Branch,
+  PullRequest,
+  Decision,
+  DirectMessage,
+  MyPage,
+  Search,
+} from './pages';
+// Components
+import { DirectMessagePopup } from './components/chat';
+import { ProtectedRoute } from './components/common';
+import { AuthProvider } from './contexts/AuthContext';
+import { TeamProvider } from './contexts/TeamContext';
+// Hooks
+import { useAuth } from './hooks';
+
+function AppContent() {
+  const { isAuthenticated } = useAuth();
+  const location = useLocation();
+  const isDmPage = location.pathname.startsWith('/dm');
+
+  return (
+    <>
+      <Routes>
+        <Route path="/" element={<Welcome />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+
+        {/* Protected Routes */}
+        <Route path="/main" element={<ProtectedRoute><Main /></ProtectedRoute>} />
+        <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
+        <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
+
+        <Route path="/team/:teamId" element={<ProtectedRoute><Team /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId" element={<ProtectedRoute><Meeting /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId" element={<ProtectedRoute><Issue /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/branch/:branchId" element={<ProtectedRoute><Branch /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/pr/:prId" element={<ProtectedRoute><PullRequest /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/decision/:decisionId" element={<ProtectedRoute><Decision /></ProtectedRoute>} />
+
+        <Route path="/dm" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
+        <Route path="/dm/:friendId" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
+
+        {/* Catch-all: Redirect unknown routes to Main (which redirects to Login if not auth) */}
+        <Route path="*" element={<Navigate to="/main" replace />} />
+      </Routes>
+
+      {isAuthenticated && !isDmPage && <DirectMessagePopup />}
+    </>
+  );
+}
 
 function App() {
   return (
-    <>
-      <IssuePage />       {/* 현재 메인 화면 */}
-      <DirectMessage />   {/* 2. 항상 떠 있는 DM 버튼 */}
-    </>
+    <BrowserRouter>
+      <AuthProvider>
+        <TeamProvider>
+          <AppContent />
+        </TeamProvider>
+      </AuthProvider>
+    </BrowserRouter>
   );
 }
 
