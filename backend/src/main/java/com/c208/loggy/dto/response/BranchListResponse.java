@@ -10,6 +10,7 @@ public class BranchListResponse {
     private Long id;
     private String name;
     private String status;
+    private String description;
     private CreatorResponse createdBy;
     private int commitCount;
 
@@ -18,6 +19,7 @@ public class BranchListResponse {
                 .id(branch.getId())
                 .name(branch.getName())
                 .status(branch.getStatus().name())
+                .description(branch.getDescription())
                 .createdBy(CreatorResponse.builder()
                         .id(branch.getCreatedBy())
                         .displayName("User" + branch.getCreatedBy())
