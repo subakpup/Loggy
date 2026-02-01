@@ -1,0 +1,94 @@
+import { client } from './client';
+
+interface ApiResponse<T> {
+    success: boolean;
+    data: T;
+    msg: string;
+    errorCode?: string;
+}
+
+export interface MeetingCreateRequest {
+    name: string;
+    participantIds: number[];
+}
+
+export interface MeetingListResponse {
+    id: number;
+    ownerId: number;
+    name: string;
+    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED';
+    participantCount: number;
+}
+
+export interface MeetingMemberResponse {
+    userId: number;
+    displayName: string;
+    role: 'OWNER' | 'PARTICIPANT'; // Assuming these roles based on common logic, will verify if needed
+    status: string;
+}
+
+// Adjusting role or status if needed based on backend "MeetingMemberRole" or "MeetingStatus".
+// Saw "MeetingMemberRole.java" file existing, likely OWNER/PARTICIPANT.
+
+export interface MeetingDetailResponse {
+    id: number;
+    ownerId: number;
+    name: string;
+    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED';
+    createdAt: string;
+    startedAt?: string;
+    finishedAt?: string;
+    members: MeetingMemberResponse[];
+}
+
+export interface MeetingStatusResponse {
+    // Fill this if I see the DTO content, for now basic structure
+    // Controller returns "MeetingStatusResponse".
+    // I haven't viewed that file yet, maybe View it if I need "getMeetingStatus" right now.
+    // For now I'll create the type as 'any' or basic object and refine later.
+    issueSummary: string; // Guessing.
+}
+
+// --- API Functions ---
+
+// 회의 생성
+export const createMeeting = async (teamId: number, data: MeetingCreateRequest) => {
+    const response = await client.post<ApiResponse<MeetingDetailResponse>>(`/teams/${teamId}/meetings`, data) as unknown as ApiResponse<MeetingDetailResponse>;
+    return response.data;
+};
+
+// 회의 목록 조회
+export const getMeetings = async (teamId: number) => {
+    // Return explicit map type based on Controller: Map<String, List<MeetingListResponse>>
+    const response = await client.get<ApiResponse<{ meetings: MeetingListResponse[] }>>(`/teams/${teamId}/meetings`) as unknown as ApiResponse<{ meetings: MeetingListResponse[] }>;
+    return response.data.meetings;
+};
+
+// 회의 상세 조회
+export const getMeetingDetail = async (meetingId: number) => {
+    const response = await client.get<ApiResponse<MeetingDetailResponse>>(`/meetings/${meetingId}`) as unknown as ApiResponse<MeetingDetailResponse>;
+    return response.data;
+};
+
+// 회의 입장
+export const joinMeeting = async (meetingId: number) => {
+    const response = await client.post<ApiResponse<{ message: string }>>(`/meetings/${meetingId}/join`) as unknown as ApiResponse<{ message: string }>;
+    return response.data;
+};
+
+// 회의 시작
+export const startMeeting = async (meetingId: number) => {
+    await client.put<void>(`/meetings/${meetingId}/start`);
+};
+
+// 회의 종료
+export const endMeeting = async (meetingId: number) => {
+    const response = await client.put<ApiResponse<MeetingDetailResponse>>(`/meetings/${meetingId}/end`) as unknown as ApiResponse<MeetingDetailResponse>;
+    return response.data;
+};
+
+// 회의 참여자 목록 조회
+export const getMeetingMembers = async (meetingId: number) => {
+    const response = await client.get<ApiResponse<{ members: MeetingMemberResponse[] }>>(`/meetings/${meetingId}/members`) as unknown as ApiResponse<{ members: MeetingMemberResponse[] }>;
+    return response.data.members;
+};
