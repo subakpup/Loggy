@@ -1,5 +1,7 @@
 package com.c208.loggy.config.util;
 
+import com.c208.loggy.config.security.auth.CustomUserDetails;
+
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Component;
@@ -22,16 +24,8 @@ public class SecurityUtil {
 
         Object principal = authentication.getPrincipal();
 
-        if (principal instanceof Long) {
-            return Optional.of((Long) principal);
-        }
-
-        if (principal instanceof String) {
-            try {
-                return Optional.of(Long.parseLong((String) principal));
-            } catch (NumberFormatException e) {
-                return Optional.empty();
-            }
+        if (principal instanceof CustomUserDetails userDetails) {
+            return Optional.of(userDetails.getUser().getId());
         }
 
         return Optional.empty();
