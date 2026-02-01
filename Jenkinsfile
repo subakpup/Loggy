@@ -55,6 +55,8 @@ pipeline {
       when { expression { env.IS_ROLLBACK != "true" } }
       steps {
         sh '''
+          git config --global --add safe.directory /home/ubuntu/apps/S14P11C208
+
           set -e
           cd /home/ubuntu/apps/S14P11C208
 
