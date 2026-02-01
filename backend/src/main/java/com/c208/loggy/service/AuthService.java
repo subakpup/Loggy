@@ -25,6 +25,10 @@ import java.util.concurrent.TimeUnit;
  * 인증 서비스
  * - 회원가입, 이메일 중복 확인, 인증 코드 발송/검증 담당
  * - 이메일 인증 완료 후에만 회원가입 가능
+ * - 로그인/로그아웃 시 상태 자동 변경(goOnline/goOffline)은 여기서 처리
+ *
+ * Note: 사용자 상태 변경(changeStatus)은 UserService로 이동됨
+ * Note: ErrorCode.AUTH_USER_NOT_FOUND는 제거되어 USER_NOT_FOUND로 통일됨
  */
 @Service
 @RequiredArgsConstructor
@@ -297,7 +301,7 @@ public class AuthService {
     @Transactional
     public void logout(Long userId) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         // Redis에서 RefreshToken 삭제
         String redisKey = "refresh:" + userId;
@@ -339,7 +343,7 @@ public class AuthService {
 
         // 5. User 조회 후 새 AccessToken 발급
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         String newAccessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
 
@@ -399,7 +403,7 @@ public class AuthService {
         // 2. userId 추출 및 User 조회
         Long userId = Long.parseLong(storedUserId.toString());
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         // 3. 새 비밀번호 해싱 및 업데이트
         String encodedPassword = passwordEncoder.encode(request.getNewPassword());
@@ -421,7 +425,7 @@ public class AuthService {
     @Transactional
     public void changePassword(Long userId, PasswordChangeRequestDto request) {
         User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
         // 1. 소셜 전용 계정 차단
         if (user.getPasswordHash() == null) {
@@ -443,17 +447,4 @@ public class AuthService {
         log.info("비밀번호 변경 완료: userId={}", userId);
     }
 
-    /**
-     * AUTH-12: 사용자 상태 변경
-     */
-    @Transactional
-    public UserStatusResponseDto changeStatus(Long userId, UserStatusChangeRequestDto request) {
-        User user = userRepository.findById(userId)
-                .orElseThrow(() -> new CustomException(ErrorCode.AUTH_USER_NOT_FOUND));
-
-        user.updateStatus(request.getStatus());
-
-        log.info("상태 변경 완료: userId={}, status={}", userId, request.getStatus());
-        return UserStatusResponseDto.of(user.getStatus());
-    }
 }
