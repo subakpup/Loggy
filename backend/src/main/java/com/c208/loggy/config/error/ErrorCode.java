@@ -101,7 +101,12 @@ public enum ErrorCode {
     FRIEND_REQUEST_TO_SELF("FRIEND-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 친구 요청을 보낼 수 없습니다."),
     FRIEND_REQUEST_NOT_RECEIVER("FRIEND-403-1", HttpStatus.FORBIDDEN, "친구 요청의 수신자가 아닙니다."),
     FRIEND_REQUEST_NOT_SENDER("FRIEND-403-2", HttpStatus.FORBIDDEN, "친구 요청의 발신자가 아닙니다."),
-    FRIEND_NOT_FOUND("FRIEND-404-2", HttpStatus.NOT_FOUND, "친구 관계를 찾을 수 없습니다.");
+    FRIEND_NOT_FOUND("FRIEND-404-2", HttpStatus.NOT_FOUND, "친구 관계를 찾을 수 없습니다."),
+
+    //DM
+    DM_SESSION_NOT_FOUND("DM-404-1", HttpStatus.NOT_FOUND, "DM 세션을 찾을 수 없습니다."),
+    DM_SESSION_ACCESS_DENIED("DM-403-1", HttpStatus.FORBIDDEN, "해당 DM 세션에 접근 권한이 없습니다."),
+    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다.");
 
 
     private final String code; //에러코드
