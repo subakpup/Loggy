@@ -93,9 +93,16 @@ public enum ErrorCode {
     INVITE_NOT_TARGET_USER("INVITE-403-1", HttpStatus.FORBIDDEN, "초대 대상자가 아닙니다."),
     INVITE_ALREADY_RESPONDED("INVITE-400-1", HttpStatus.BAD_REQUEST, "이미 응답한 초대입니다."),
     INVITE_EXPIRED("INVITE-400-2", HttpStatus.BAD_REQUEST, "만료된 초대입니다."),
-    INVITE_NOT_INVITER("INVITE-403-2", HttpStatus.FORBIDDEN, "초대자만 취소할 수 있습니다.");
+    INVITE_NOT_INVITER("INVITE-403-2", HttpStatus.FORBIDDEN, "초대자만 취소할 수 있습니다."),
 
-    //필요한거 추가해서 쓰기
+    //FRIEND
+    FRIEND_REQUEST_NOT_FOUND("FRIEND-404-1", HttpStatus.NOT_FOUND, "친구 요청을 찾을 수 없습니다."),
+    FRIEND_REQUEST_ALREADY_EXISTS("FRIEND-409-1", HttpStatus.CONFLICT, "이미 친구 요청을 보냈습니다."),
+    FRIEND_ALREADY_EXISTS("FRIEND-409-2", HttpStatus.CONFLICT, "이미 친구입니다."),
+    FRIEND_REQUEST_TO_SELF("FRIEND-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 친구 요청을 보낼 수 없습니다."),
+    FRIEND_REQUEST_NOT_RECEIVER("FRIEND-403-1", HttpStatus.FORBIDDEN, "친구 요청의 수신자가 아닙니다."),
+    FRIEND_REQUEST_NOT_SENDER("FRIEND-403-2", HttpStatus.FORBIDDEN, "친구 요청의 발신자가 아닙니다."),
+    FRIEND_NOT_FOUND("FRIEND-404-2", HttpStatus.NOT_FOUND, "친구 관계를 찾을 수 없습니다.");
 
 
     private final String code; //에러코드
