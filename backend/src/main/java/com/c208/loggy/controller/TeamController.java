@@ -27,8 +27,7 @@ public class TeamController {
     private final SecurityUtil securityUtil;
 
     private Long getCurrentUserId() {
-        // TODO: JWT 구현 후 securityUtil.getCurrentUserIdOrThrow() 사용
-        return 1L;
+        return securityUtil.getCurrentUserIdOrThrow();
     }
 
     @PostMapping

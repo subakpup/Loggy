@@ -22,10 +22,7 @@ public class ChatWebSocketController {
      */
     @MessageMapping("/chats/message")
     public void handleMessage(ChatMessageDto message, Principal principal) {
-        // TODO: JWT 완료 후 principal에서 userID 추출
-        // Long userId = extractUserId(principal);
-        // 현재는 클라이언트가 보낸 userId 사용
-        Long userId = message.getUserId();
+        Long userId = extractUserId(principal);
 
         // userID가 검증된 메시지로 재생성
         ChatMessageDto validatedMessage = ChatMessageDto.builder()
