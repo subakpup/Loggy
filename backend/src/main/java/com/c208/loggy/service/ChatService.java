@@ -28,7 +28,8 @@ public class ChatService {
      */
     @Transactional
     public ChatMessageDto sendMessage(ChatMessageDto message) {
-        if (message.getChatType() != null && message.getScopeType() == ChatScopeType.MEETING) {
+        // MEETING scope can have ChatType (e.g., SYSTEM), but must be stored in Redis
+        if (message.getChatType() != null && message.getScopeType() == ChatScopeType.MEETING && message.getChatType() != ChatType.SYSTEM) {
             throw new CustomException(ErrorCode.INVALID_CHAT_SCOPE);
         }
 
@@ -48,8 +49,9 @@ public class ChatService {
                 .seq(nextSeq)
                 .build();
 
-        // chatType이 null이면 휘발성, 아니면 영구 저장
-        if (message.getChatType() == null) {
+        // MEETING 스코프는 무조건 Redis에 저장 (휘발성 및 시스템 메시지 포함)
+        // 그 외 스코프에서 chatType이 null이면 휘발성(Redis), 아니면 영구 저장(DB)
+        if (message.getScopeType() == ChatScopeType.MEETING || message.getChatType() == null) {
             return chatRedisService.saveMessageWithSeq(messageWithSeq);
         } else {
             return saveToDatabase(messageWithSeq);
@@ -96,21 +98,28 @@ public class ChatService {
     public List<ChatMessageDto> getChatHistoryAfterSeq(
             ChatScopeType scopeType, Long scopeId, Long lastSeq, int limit) {
 
-        // 1. DB에서 커밋된 채팅 조회 (seq > lastSeq)
-        List<ChatMessageDto> dbChats = chatRepository
-                .findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(scopeType, scopeId, lastSeq)
-                .stream()
-                .map(this::toDto)
-                .toList();
+        List<ChatMessageDto> combined;
 
-        // 2. Redis에서 휘발성 채팅 조회 (seq > lastSeq)
-        List<ChatMessageDto> redisChats = chatRedisService.getMessagesAfterSeq(scopeType, scopeId,
-                lastSeq);
+        // MEETING은 휘발성(Redis only)이므로 DB 조회 생략
+        if (scopeType == ChatScopeType.MEETING) {
+            combined = new ArrayList<>(chatRedisService.getMessagesAfterSeq(scopeType, scopeId, lastSeq));
+        } else {
+            // 1. DB에서 커밋된 채팅 조회 (seq > lastSeq)
+            List<ChatMessageDto> dbChats = chatRepository
+                    .findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(scopeType, scopeId, lastSeq)
+                    .stream()
+                    .map(this::toDto)
+                    .toList();
 
-        // 3. 통합 후 seq 기준 정렬
-        List<ChatMessageDto> combined = new ArrayList<>(dbChats);
-        combined.addAll(redisChats);
-        combined.sort(Comparator.comparing(ChatMessageDto::getSeq));
+            // 2. Redis에서 휘발성 채팅 조회 (seq > lastSeq)
+            List<ChatMessageDto> redisChats = chatRedisService.getMessagesAfterSeq(scopeType, scopeId,
+                    lastSeq);
+
+            // 3. 통합 후 seq 기준 정렬
+            combined = new ArrayList<>(dbChats);
+            combined.addAll(redisChats);
+            combined.sort(Comparator.comparing(ChatMessageDto::getSeq));
+        }
 
         // 4. limit 적용 (0이면 전체 반환)
         if (limit > 0 && combined.size() > limit) {
@@ -131,21 +140,24 @@ public class ChatService {
             throw new CustomException(ErrorCode.ANSWER_REQUIRES_REF);
         }
 
-        // 2. refChatId가 있으면 검증
+        // 2. refChatId가 있으면 검증 (refChatId는 실제로는 seq 값임)
         if (message.getRefChatId() != null) {
             // 2-1. ANSWER 타입만 refChatId 사용 가능
             if (message.getChatType() != ChatType.ANSWER) {
                 throw new CustomException(ErrorCode.INVALID_REF_CHAT);
             }
 
-            Chat refChat = chatRepository.findById(message.getRefChatId()).orElseThrow(() -> new CustomException(ErrorCode.REF_CHAT_NOT_FOUND));
+            // refChatId는 seq 값이므로 scopeType, scopeId, seq로 조회
+            Chat refChat = chatRepository.findByScopeTypeAndScopeIdAndSeq(
+                    message.getScopeType(), message.getScopeId(), message.getRefChatId()
+            ).orElseThrow(() -> new CustomException(ErrorCode.REF_CHAT_NOT_FOUND));
 
             // 2-2. 참조 대상은 QUESTION이어야 함
             if (refChat.getChatType() != ChatType.QUESTION) {
                 throw new CustomException(ErrorCode.INVALID_ANSWER_TARGET);
             }
 
-            // 2-3. 같은 Scope 내에서만 참조 가능
+            // 2-3. 같은 Scope 내에서만 참조 가능 (이미 같은 scope로 조회했으므로 검증 불필요하지만 안전을 위해 유지)
             if (!refChat.getScopeType().equals(message.getScopeType()) || !refChat.getScopeId().equals(message.getScopeId())) {
                 throw new CustomException(ErrorCode.CROSS_SCOPE_REF_NOT_ALLOWED);
             }

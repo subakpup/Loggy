@@ -17,4 +17,6 @@ public class IssueCreateRequest {
     private String detail;
 
     private Long maintainerId;  // null이면 생성자가 결정권자
+
+    private Long parentId;      // 상위 안건 ID (Optional)
 }

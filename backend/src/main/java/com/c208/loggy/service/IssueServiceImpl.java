@@ -76,6 +76,7 @@ public class IssueServiceImpl implements IssueService {
                 .maintainer(maintainerId)
                 .issueName(request.getName())
                 .issueDetail(request.getDetail())
+                .parentIssue(request.getParentId()) // 부모 이슈 ID 설정
                 .build();
 
         issueRepository.save(issue);

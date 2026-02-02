@@ -6,8 +6,8 @@ export interface User {
   avatarColor: string;
 }
 
-// 커밋 타입
-export type CommitType = 'NONE' | 'INFO' | 'OPINION' | 'QUESTION' | 'TODO';
+// 커밋 타입 (백엔드 ChatType과 동기화)
+export type CommitType = 'NONE' | 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM';
 
 // 상태 타입
 export type OnlineStatus = 'online' | 'away' | 'offline';
@@ -101,7 +101,7 @@ export interface Issue {
 export interface Meeting {
   id: number;
   name: string;
-  status: 'ACTIVE' | 'SCHEDULED' | 'ENDED';
+  status: 'ACTIVE' | 'SCHEDULED' | 'ENDED' | 'STARTED';
   ownerId?: number;
   createdAt?: string;
   // Deprecated UI fields

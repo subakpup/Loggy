@@ -7,8 +7,8 @@ interface ChatMessageDto {
     scopeId: number;
     userId: number;
     content: string;
-    chatType?: 'COMMIT' | 'SYSTEM' | null;
-    refChatId?: number;
+    chatType?: 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM' | null;
+    refChatId?: number | null;
     seq?: number;
     sendAt?: string;
 }
@@ -23,8 +23,12 @@ export const useWebSocket = (scopeType: 'MEETING' | 'ISSUE' | 'BRANCH', scopeId:
         if (!scopeId) return;
 
         // Create Client
+        const token = localStorage.getItem('accessToken');
         const client = new Client({
-            webSocketFactory: () => new SockJS('/api/v1/ws'), // Proxy path
+            webSocketFactory: () => new SockJS('/ws'),
+            connectHeaders: {
+                ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
             // debug: (str) => console.log(str),
             reconnectDelay: 5000,
             heartbeatIncoming: 4000,
@@ -68,18 +72,28 @@ export const useWebSocket = (scopeType: 'MEETING' | 'ISSUE' | 'BRANCH', scopeId:
     }, [scopeType, scopeId]);
 
     // Send Message Function
-    const sendMessage = useCallback((content: string, userId: number, type: 'COMMIT' | 'SYSTEM' | null = null) => {
+    const sendMessage = useCallback((
+        content: string,
+        userId: number,
+        type: 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM' | null = null,
+        refChatId?: number  // 답글용 참조 ID
+    ) => {
         if (clientRef.current && clientRef.current.connected) {
+            const token = localStorage.getItem('accessToken');
             const payload: ChatMessageDto = {
                 scopeType,
                 scopeId,
                 userId,
                 content,
                 chatType: type,
+                refChatId: refChatId || null,
             };
             clientRef.current.publish({
                 destination: '/pub/chats/message',
                 body: JSON.stringify(payload),
+                headers: {
+                    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+                },
             });
         } else {
             console.warn('WebSocket is not connected');
@@ -89,5 +103,15 @@ export const useWebSocket = (scopeType: 'MEETING' | 'ISSUE' | 'BRANCH', scopeId:
     // Clear messages (optional, for channel switching)
     const clearMessages = () => setMessages([]);
 
-    return { messages, sendMessage, status, clearMessages };
+    // Prepend historical messages (for infinite scroll)
+    const prependMessages = useCallback((historicalMessages: ChatMessageDto[]) => {
+        setMessages((prev) => [...historicalMessages, ...prev]);
+    }, []);
+
+    // Set initial messages (replace all)
+    const setInitialMessages = useCallback((initialMessages: ChatMessageDto[]) => {
+        setMessages(initialMessages);
+    }, []);
+
+    return { messages, sendMessage, status, clearMessages, prependMessages, setInitialMessages };
 };
