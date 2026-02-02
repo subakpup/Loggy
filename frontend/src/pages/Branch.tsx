@@ -1,11 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import { ChevronRight, Plus, Send, Settings, Circle, GitBranch, ArrowLeft, CheckSquare, HelpCircle, Info, MessageSquare, History, PenTool } from 'lucide-react';
 import type { CommitType, Message, CommitLog } from '../types';
 import { teamsSimple } from '../data/teams';
 import { branchMessagesInitial, branchCommitLogs } from '../data/messages';
 import { currentUser } from '../data/user';
+import { useTeams } from '../contexts/TeamContext';
 
 const BranchPage = () => {
+  const { teamId } = useParams();
+  const { teams } = useTeams();
+  const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
   const [messageInput, setMessageInput] = useState("");
   const [selectedTag, setSelectedTag] = useState<CommitType>('NONE');
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -85,7 +90,7 @@ const BranchPage = () => {
         {/* 2. 헤더 */}
         <header className="h-14 border-b border-[#30363d] bg-[#0d1117] flex items-center justify-between px-4 sticky top-0 z-10">
           <nav className="flex items-center text-sm text-[#8b949e] overflow-hidden whitespace-nowrap">
-            <span className="hover:text-[#58a6ff] cursor-pointer hidden xl:inline">Loggy 개발팀</span>
+            <span className="hover:text-[#58a6ff] cursor-pointer hidden xl:inline">{teamName}</span>
             <ChevronRight size={16} className="mx-2 hidden xl:block" />
             <span className="hover:text-[#58a6ff] cursor-pointer hidden md:inline">v1.0 배포 회의</span>
             <ChevronRight size={16} className="mx-2 hidden md:block" />

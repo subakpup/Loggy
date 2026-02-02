@@ -1,11 +1,16 @@
 import { useState, useRef, useEffect } from 'react';
+import { useParams } from 'react-router-dom';
 import { GitPullRequest, CheckCircle2, MessageSquare, Sparkles, User, ArrowLeft, GitMerge, ThumbsUp } from 'lucide-react';
 import { prInfo, prReviewsInitial } from '../data/pullRequests';
 import type { ReviewWithAvatar } from '../data/pullRequests';
 import { selectedBranches } from '../data/branches';
 import type { ReviewStatus, PRStatus } from '../types';
+import { useTeams } from '../contexts/TeamContext';
 
 const PullRequestPage = () => {
+   const { teamId } = useParams();
+   const { teams } = useTeams();
+   const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
    // --- 상태 관리 ---
    const [prStatus, setPrStatus] = useState<PRStatus>('OPEN');
    const [reviewInput, setReviewInput] = useState("");
@@ -55,7 +60,7 @@ const PullRequestPage = () => {
                   <ArrowLeft size={16} /> Back to Issue
                </button>
                <span className="flex items-center gap-1">
-                  <span className="text-[#c9d1d9]">Loggy 개발팀</span> / Issue #12 /
+                  <span className="text-[#c9d1d9]">{teamName}</span> / Issue #12 /
                   <span className="font-bold text-[#c9d1d9]">PR #1</span>
                </span>
             </nav>

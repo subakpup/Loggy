@@ -407,14 +407,14 @@ const TeamPage = () => {
                {activeTab === 'meetings' && (
                   <div className="max-w-5xl mx-auto space-y-4">
                      {filteredMeetings.map((meeting) => (
-                        <div key={meeting.id} onClick={() => navigate(`/team/${teamId}/meeting/${meeting.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md hover:shadow-[0_0_20px_rgba(0,0,0,0.3)] flex items-start justify-between">
+                        <div key={meeting.id} onClick={() => navigate(`/team/${teamId}/meeting/${meeting.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md hover:shadow-[0_0_20px_rgba(0,0,0,0.3)] flex items-start justify-between overflow-hidden">
                            <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-[#58a6ff] to-[#a371f7] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-top"></div>
                            <div className="flex-1">
                               <div className="flex items-center gap-3 mb-2">
                                  <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors">{meeting.name}</h3>
-                                 {meeting.status === 'ACTIVE' && (
+                                 {(meeting.status === 'ACTIVE' || meeting.status === 'STARTED') && (
                                     <span className="bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#1f6feb]/40 flex items-center gap-1 animate-pulse shadow-[0_0_10px_rgba(88,166,255,0.2)]">
-                                       <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> LIVE
+                                       <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> OPEN
                                     </span>
                                  )}
                                  {meeting.status === 'ENDED' && <span className="text-[#8b949e] text-xs px-2 py-0.5 rounded-full border border-[#30363d] bg-[#161b22]">Closed</span>}

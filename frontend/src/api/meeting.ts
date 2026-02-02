@@ -16,7 +16,7 @@ export interface MeetingListResponse {
     id: number;
     ownerId: number;
     name: string;
-    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED';
+    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED' | 'STARTED';
     participantCount: number;
 }
 
@@ -34,7 +34,7 @@ export interface MeetingDetailResponse {
     id: number;
     ownerId: number;
     name: string;
-    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED';
+    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED' | 'STARTED';
     createdAt: string;
     startedAt?: string;
     finishedAt?: string;
@@ -78,12 +78,12 @@ export const joinMeeting = async (meetingId: number) => {
 
 // 회의 시작
 export const startMeeting = async (meetingId: number) => {
-    await client.put<void>(`/meetings/${meetingId}/start`);
+    await client.put<void>(`/meetings/${meetingId}/start`, {});
 };
 
 // 회의 종료
 export const endMeeting = async (meetingId: number) => {
-    const response = await client.put<ApiResponse<MeetingDetailResponse>>(`/meetings/${meetingId}/end`) as unknown as ApiResponse<MeetingDetailResponse>;
+    const response = await client.put<ApiResponse<MeetingDetailResponse>>(`/meetings/${meetingId}/end`, {}) as unknown as ApiResponse<MeetingDetailResponse>;
     return response.data;
 };
 

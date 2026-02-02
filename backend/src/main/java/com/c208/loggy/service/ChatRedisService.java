@@ -114,14 +114,20 @@ public class ChatRedisService {
         // Redis에 seq가 없는 경우 (서버 재시작 등)
         Boolean hasKey = redisTemplate.hasKey(seqKey);
         if (hasKey == null || !hasKey) {
-            // DB에서 해당 scope의 최신 seq 조회
-            Long dbMaxSeq = chatRepository
-                    .findTopByScopeTypeAndScopeIdOrderBySeqDesc(scopeType, scopeId)
-                    .map(chat -> chat.getSeq())
-                    .orElse(0L);
+            // MEETING은 휘발성(Redis only)이므로 DB 조회 생략
+            if (scopeType != ChatScopeType.MEETING) {
+                // DB에서 해당 scope의 최신 seq 조회
+                Long dbMaxSeq = chatRepository
+                        .findTopByScopeTypeAndScopeIdOrderBySeqDesc(scopeType, scopeId)
+                        .map(chat -> chat.getSeq())
+                        .orElse(0L);
 
-            // Redis에 DB의 최신 seq로 초기화
-            redisTemplate.opsForValue().setIfAbsent(seqKey, dbMaxSeq);
+                // Redis에 DB의 최신 seq로 초기화
+                redisTemplate.opsForValue().setIfAbsent(seqKey, dbMaxSeq);
+            } else {
+                // MEETING은 0부터 시작
+                redisTemplate.opsForValue().setIfAbsent(seqKey, 0L);
+            }
         }
 
         return redisTemplate.opsForValue().increment(seqKey);
