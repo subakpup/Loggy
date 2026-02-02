@@ -27,14 +27,13 @@ public enum ErrorCode {
 
     AUTH_SOCIAL_TOKEN_INVALID("AUTH-401-5", HttpStatus.UNAUTHORIZED, "소셜 로그인 토큰 검증에 실패했습니다."),
     AUTH_SOCIAL_ONLY_ACCOUNT("AUTH-400-4", HttpStatus.BAD_REQUEST, "소셜 로그인 전용 계정입니다. 소셜 로그인을 이용해주세요."),
-    AUTH_USER_NOT_FOUND("AUTH-404-1", HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     AUTH_REFRESH_TOKEN_NOT_FOUND("AUTH-401-6", HttpStatus.UNAUTHORIZED, "리프레시 토큰을 찾을 수 없습니다."),
     AUTH_REFRESH_TOKEN_MISMATCH("AUTH-401-7", HttpStatus.UNAUTHORIZED, "리프레시 토큰이 일치하지 않습니다."),
     AUTH_PASSWORD_RESET_TOKEN_INVALID("AUTH-400-6", HttpStatus.BAD_REQUEST, "비밀번호 재설정 토큰이 유효하지 않거나 만료되었습니다."),
     AUTH_PASSWORD_RESET_USER_NOT_FOUND("AUTH-404-2", HttpStatus.NOT_FOUND, "해당 이메일로 가입된 계정이 없습니다."),
     AUTH_PASSWORD_INCORRECT("AUTH-400-7", HttpStatus.BAD_REQUEST, "현재 비밀번호가 올바르지 않습니다."),
 
-    //USER
+    //USER — 사용자 프로필/상태 관련 (AUTH_USER_NOT_FOUND를 흡수하여 통일)
     USER_NOT_FOUND("USER-404-1", HttpStatus.NOT_FOUND, "사용자를 찾을 수 없습니다."),
     //MEETING
     MEETING_NOT_FOUND("MEETING-404-1", HttpStatus.NOT_FOUND, "회의를 찾을 수 없습니다."),
@@ -75,6 +74,10 @@ public enum ErrorCode {
     BRANCH_NAME_DUPLICATE("BRANCH-400-1", HttpStatus.BAD_REQUEST, "동일한 이름의 브랜치가 이미 존재합니다."),
     BRANCH_ALREADY_CLOSED("BRANCH-400-2", HttpStatus.BAD_REQUEST, "이미 종료된 브랜치입니다."),
 
+    //NOTIFICATION
+    NOTIFICATION_NOT_FOUND("NOTI-404-1", HttpStatus.NOT_FOUND, "알림을 찾을 수 없습니다."),
+    NOTIFICATION_ACCESS_DENIED("NOTI-403-1", HttpStatus.FORBIDDEN, "해당 알림에 접근 권한이 없습니다."),
+
     //TEAM
     TEAM_NOT_FOUND("TEAM-404-1", HttpStatus.NOT_FOUND, "팀을 찾을 수 없습니다."),
     TEAM_NOT_MEMBER("TEAM-403-1", HttpStatus.FORBIDDEN, "팀 멤버가 아닙니다."),
@@ -89,9 +92,21 @@ public enum ErrorCode {
     INVITE_NOT_TARGET_USER("INVITE-403-1", HttpStatus.FORBIDDEN, "초대 대상자가 아닙니다."),
     INVITE_ALREADY_RESPONDED("INVITE-400-1", HttpStatus.BAD_REQUEST, "이미 응답한 초대입니다."),
     INVITE_EXPIRED("INVITE-400-2", HttpStatus.BAD_REQUEST, "만료된 초대입니다."),
-    INVITE_NOT_INVITER("INVITE-403-2", HttpStatus.FORBIDDEN, "초대자만 취소할 수 있습니다.");
+    INVITE_NOT_INVITER("INVITE-403-2", HttpStatus.FORBIDDEN, "초대자만 취소할 수 있습니다."),
 
-    //필요한거 추가해서 쓰기
+    //FRIEND
+    FRIEND_REQUEST_NOT_FOUND("FRIEND-404-1", HttpStatus.NOT_FOUND, "친구 요청을 찾을 수 없습니다."),
+    FRIEND_REQUEST_ALREADY_EXISTS("FRIEND-409-1", HttpStatus.CONFLICT, "이미 친구 요청을 보냈습니다."),
+    FRIEND_ALREADY_EXISTS("FRIEND-409-2", HttpStatus.CONFLICT, "이미 친구입니다."),
+    FRIEND_REQUEST_TO_SELF("FRIEND-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 친구 요청을 보낼 수 없습니다."),
+    FRIEND_REQUEST_NOT_RECEIVER("FRIEND-403-1", HttpStatus.FORBIDDEN, "친구 요청의 수신자가 아닙니다."),
+    FRIEND_REQUEST_NOT_SENDER("FRIEND-403-2", HttpStatus.FORBIDDEN, "친구 요청의 발신자가 아닙니다."),
+    FRIEND_NOT_FOUND("FRIEND-404-2", HttpStatus.NOT_FOUND, "친구 관계를 찾을 수 없습니다."),
+
+    //DM
+    DM_SESSION_NOT_FOUND("DM-404-1", HttpStatus.NOT_FOUND, "DM 세션을 찾을 수 없습니다."),
+    DM_SESSION_ACCESS_DENIED("DM-403-1", HttpStatus.FORBIDDEN, "해당 DM 세션에 접근 권한이 없습니다."),
+    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다.");
 
 
     private final String code; //에러코드
