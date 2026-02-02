@@ -1,11 +1,13 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { login as loginApi, logout as logoutApi, signup as signupApi } from '../api/auth';
+import { updateMyProfile, updateMyStatus } from '../api/user';
 import type { LoginRequestDto, SignupRequestDto } from '../api/auth';
 
 interface User {
     id: number;
     email: string;
     name: string;
+    status?: string;
     avatarUrl?: string; // Optional for now
 }
 
@@ -16,6 +18,7 @@ interface AuthContextType {
     login: (data: LoginRequestDto) => Promise<void>;
     signup: (data: SignupRequestDto) => Promise<void>;
     logout: () => Promise<void>;
+    updateUser: (updates: Partial<User>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -52,6 +55,31 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         };
         initAuth();
     }, []);
+
+    const updateUser = async (updates: Partial<User>) => {
+        if (!user) return;
+
+        try {
+            // 1. Update Profile (Name)
+            if (updates.name && updates.name !== user.name) {
+                await updateMyProfile({ displayName: updates.name });
+            }
+
+            // 2. Update Status
+            if (updates.status && updates.status !== user.status) {
+                await updateMyStatus(updates.status);
+            }
+
+            // 3. Update Local State
+            const updatedUser = { ...user, ...updates };
+            setUser(updatedUser);
+            localStorage.setItem('user', JSON.stringify(updatedUser)); // Persist change
+
+        } catch (error) {
+            console.error("Failed to update user:", error);
+            // Optionally revert local state or show error
+        }
+    };
 
     const login = async (data: LoginRequestDto) => {
         try {
@@ -97,7 +125,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, signup, logout }}>
+        <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, signup, logout, updateUser }}>
             {children}
         </AuthContext.Provider>
     );

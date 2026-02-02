@@ -12,7 +12,6 @@ import {
   PullRequest,
   Decision,
   DirectMessage,
-  MyPage,
   Search,
 } from './pages';
 // Components
@@ -20,11 +19,13 @@ import { DirectMessagePopup } from './components/chat';
 import { ProtectedRoute } from './components/common';
 import { AuthProvider } from './contexts/AuthContext';
 import { TeamProvider } from './contexts/TeamContext';
+import { UIProvider, useUI } from './contexts/UIContext';
 // Hooks
 import { useAuth } from './hooks';
 
 function AppContent() {
   const { isAuthenticated } = useAuth();
+  const { isBranchChatOpen } = useUI();
   const location = useLocation();
   const isDmPage = location.pathname.startsWith('/dm');
 
@@ -37,7 +38,6 @@ function AppContent() {
 
         {/* Protected Routes */}
         <Route path="/main" element={<ProtectedRoute><Main /></ProtectedRoute>} />
-        <Route path="/mypage" element={<ProtectedRoute><MyPage /></ProtectedRoute>} />
         <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
 
         <Route path="/team/:teamId" element={<ProtectedRoute><Team /></ProtectedRoute>} />
@@ -54,7 +54,7 @@ function AppContent() {
         <Route path="*" element={<Navigate to="/main" replace />} />
       </Routes>
 
-      {isAuthenticated && !isDmPage && <DirectMessagePopup />}
+      {isAuthenticated && !isDmPage && !isBranchChatOpen && <DirectMessagePopup />}
     </>
   );
 }
@@ -64,7 +64,9 @@ function App() {
     <BrowserRouter>
       <AuthProvider>
         <TeamProvider>
-          <AppContent />
+          <UIProvider>
+            <AppContent />
+          </UIProvider>
         </TeamProvider>
       </AuthProvider>
     </BrowserRouter>
