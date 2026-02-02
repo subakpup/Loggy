@@ -4,7 +4,7 @@ spring:
 
   profiles:
     include: secret
-    active: prod
+    active: secret
 
   mail:
     host: smtp.gmail.com
