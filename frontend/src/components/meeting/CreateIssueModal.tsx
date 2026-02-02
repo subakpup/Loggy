@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { X, FileText, ChevronDown } from 'lucide-react';
 import type { MeetingMemberResponse } from '../../api/meeting';
 import type { IssueCreateRequest, IssueListResponse, SubIssueCreateRequest } from '../../api/issue';
@@ -47,6 +47,23 @@ export const CreateIssueModal = ({
             setLoadingIssues(false);
         }
     };
+
+    // Flatten issue tree to show all issues (including sub-issues) in dropdown
+    const flattenedIssues = useMemo(() => {
+        const result: { id: number; name: string; depth: number }[] = [];
+
+        const flatten = (issueList: IssueListResponse[], depth: number) => {
+            for (const issue of issueList) {
+                result.push({ id: issue.id, name: issue.name, depth });
+                if (issue.subIssues && issue.subIssues.length > 0) {
+                    flatten(issue.subIssues, depth + 1);
+                }
+            }
+        };
+
+        flatten(issues, 0);
+        return result;
+    }, [issues]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -165,9 +182,9 @@ export const CreateIssueModal = ({
                                     className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
                                 >
                                     <option value="">None (Top-level)</option>
-                                    {issues.map((issue) => (
+                                    {flattenedIssues.map((issue) => (
                                         <option key={issue.id} value={issue.id}>
-                                            {issue.name}
+                                            {'\u00A0\u00A0'.repeat(issue.depth)}{issue.depth > 0 ? '└ ' : ''}{issue.name}
                                         </option>
                                     ))}
                                 </select>

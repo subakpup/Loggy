@@ -9,10 +9,12 @@ import com.c208.loggy.dto.response.FriendRequestResponse;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.friend.FriendRequest;
 import com.c208.loggy.entity.friend.Friendship;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.repository.FriendRequestRepository;
 import com.c208.loggy.repository.FriendshipRepository;
 import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.FriendRequestStatus;
+import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,6 +38,7 @@ public class FriendServiceImpl implements FriendService {
     private final FriendRequestRepository friendRequestRepository;
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     @Override
     @Transactional
@@ -67,10 +70,10 @@ public class FriendServiceImpl implements FriendService {
                 .findByRequestSenderIdAndRequestReceiverIdAndStatus(
                         targetUserId, senderId, FriendRequestStatus.PENDING);
         if (reverseRequest.isPresent()) {
-            acceptAndCreateFriendship(reverseRequest.get());
-
             User sender = userRepository.findById(senderId)
                     .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+            acceptAndCreateFriendship(reverseRequest.get(), sender.getDisplayName());
+
             return FriendRequestResponse.from(reverseRequest.get(), target, sender);
         }
 
@@ -84,8 +87,12 @@ public class FriendServiceImpl implements FriendService {
 
         friendRequestRepository.save(friendRequest);
 
-        // TODO: 알림 서비스 구현 후 추가 — 요청 받는 사람에게 "OOO님이 친구 요청을 보냈습니다" 알림 전송
-        // notificationService.send(targetUserId, ...);
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(targetUserId)
+                .type(NotificationType.FRIEND_REQ)
+                .title("친구 요청")
+                .body(sender.getDisplayName() + "님이 친구 요청을 보냈습니다")
+                .build());
 
         return FriendRequestResponse.from(friendRequest, sender, target);
     }
@@ -103,7 +110,9 @@ public class FriendServiceImpl implements FriendService {
         }
 
         if (request.getAccept()) {
-            acceptAndCreateFriendship(friendRequest);
+            User receiver = userRepository.findById(receiverId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+            acceptAndCreateFriendship(friendRequest, receiver.getDisplayName());
         } else {
             friendRequest.reject();
         }
@@ -175,7 +184,7 @@ public class FriendServiceImpl implements FriendService {
     }
 
     /** 친구 요청을 수락하고 friendship 레코드를 생성하는 공통 메서드 (sendRequest 자동 수락, respondRequest 수락 시 공용) */
-    private void acceptAndCreateFriendship(FriendRequest friendRequest) {
+    private void acceptAndCreateFriendship(FriendRequest friendRequest, String acceptorDisplayName) {
         friendRequest.accept();
         Friendship friendship = Friendship.builder()
                 .userId(friendRequest.getRequestSenderId())
@@ -183,8 +192,12 @@ public class FriendServiceImpl implements FriendService {
                 .build();
         friendshipRepository.save(friendship);
 
-        // TODO: 알림 서비스 구현 후 추가 — 요청 보낸 사람에게 "OOO님이 친구 요청을 수락했습니다" 알림 전송
-        // notificationService.send(friendRequest.getRequestSenderId(), ...);
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(friendRequest.getRequestSenderId())
+                .type(NotificationType.FRIEND_REQ)
+                .title("친구 요청 수락")
+                .body(acceptorDisplayName + "님이 친구 요청을 수락했습니다")
+                .build());
     }
 
     /** 두 사용자 간 친구 관계 존재 여부 확인 (ID 정렬 후 조회) */

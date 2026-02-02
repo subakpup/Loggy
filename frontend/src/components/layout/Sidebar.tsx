@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutGrid, MessageSquare, Search, User, Settings } from 'lucide-react';
 import { SidebarTeamList } from './SidebarTeamList';
+import { UserSettingsMenu } from '../common';
 import { friendsWithStatus } from '../../data/friends';
 import { useAuth } from '../../contexts/AuthContext';
 
@@ -14,6 +15,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
     const location = useLocation();
     const { user } = useAuth();
     const isOverviewActive = location.pathname === '/main';
+    const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
 
     return (
         <aside className="w-72 flex flex-col border-r border-[#30363d] bg-[#161b22]/60 backdrop-blur-xl z-10 relative">
@@ -70,8 +72,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
             </div>
 
             {/* Profile Area */}
-            <div className="p-4 border-t border-[#30363d]/50 bg-[#0d1117]/30">
-                <button onClick={() => navigate('/mypage')} className="flex items-center gap-3 w-full hover:bg-[#30363d]/50 p-2 rounded-md transition-colors">
+            <div className="p-4 border-t border-[#30363d]/50 bg-[#0d1117]/30 relative">
+                <UserSettingsMenu isOpen={isUserMenuOpen} onClose={() => setIsUserMenuOpen(false)} />
+                <button
+                    onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                    className={`flex items-center gap-3 w-full hover:bg-[#30363d]/50 p-2 rounded-md transition-colors ${isUserMenuOpen ? 'bg-[#30363d]/50' : ''}`}
+                >
                     <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px]">
                         <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
                             <span className="font-bold text-white text-xs">{user?.name?.substring(0, 2).toUpperCase() || 'U'}</span>
@@ -81,7 +87,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                         <div className="text-sm font-bold text-white">{user?.name || 'User'}</div>
                         <div className="text-xs text-[#8b949e]">{user?.email || ''}</div>
                     </div>
-                    <Settings size={16} className="text-[#8b949e]" />
+                    <Settings size={16} className={`text-[#8b949e] transition-transform ${isUserMenuOpen ? 'rotate-90 text-white' : ''}`} />
                 </button>
             </div>
         </aside>

@@ -2,23 +2,23 @@ package com.c208.loggy.controller;
 
 import com.c208.loggy.config.util.SecurityUtil;
 import com.c208.loggy.dto.ApiResponseDto;
+import com.c208.loggy.dto.request.UserProfileUpdateRequest;
+import com.c208.loggy.dto.request.UserStatusChangeRequestDto;
 import com.c208.loggy.dto.response.CursorResponse;
+import com.c208.loggy.dto.response.UserProfileResponse;
 import com.c208.loggy.dto.response.UserSearchResponse;
-import com.c208.loggy.entity.User;
-import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.dto.response.UserStatusResponseDto;
+import com.c208.loggy.service.UserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-import java.util.List;
-import java.util.stream.Collectors;
-
 /**
  * 사용자 관련 REST 컨트롤러
- * 친구 추가를 위한 사용자 검색 기능을 제공한다.
+ * 사용자 검색, 프로필 조회/수정, 상태 변경 기능을 제공한다.
  */
 @RestController
 @RequestMapping("/api/v1/users")
@@ -26,7 +26,7 @@ import java.util.stream.Collectors;
 @Tag(name = "User", description = "사용자 API")
 public class UserController {
 
-    private final UserRepository userRepository;
+    private final UserService userService;
     private final SecurityUtil securityUtil;
 
     /**
@@ -44,14 +44,47 @@ public class UserController {
             @RequestParam String q,
             @RequestParam(required = false, defaultValue = "0") Long lastId,
             @RequestParam(defaultValue = "20") int size) {
-        List<User> users = userRepository.searchByKeywordWithCursor(q, lastId, PageRequest.of(0, size + 1));
+        CursorResponse<UserSearchResponse> response = userService.searchUsers(q, lastId, size);
+        return ResponseEntity.ok(ApiResponseDto.success(response));
+    }
 
-        boolean hasNext = users.size() > size;
-        List<UserSearchResponse> content = users.stream()
-                .limit(size)
-                .map(UserSearchResponse::from)
-                .collect(Collectors.toList());
+    /**
+     * 내 프로필 조회 API
+     * - JWT 인증된 사용자의 프로필 정보(id, email, displayName, status)를 반환
+     */
+    @GetMapping("/me")
+    @Operation(summary = "내 프로필 조회", description = "현재 로그인한 사용자의 프로필 정보를 조회합니다.")
+    public ResponseEntity<ApiResponseDto<UserProfileResponse>> getMyProfile() {
+        Long userId = securityUtil.getCurrentUserIdOrThrow();
+        UserProfileResponse response = userService.getMyProfile(userId);
+        return ResponseEntity.ok(ApiResponseDto.success(response));
+    }
 
-        return ResponseEntity.ok(ApiResponseDto.success(CursorResponse.of(content, hasNext)));
+    /**
+     * 프로필 수정 API
+     * - displayName 변경 (최대 80자, 빈 값 불가)
+     */
+    @PutMapping("/me")
+    @Operation(summary = "프로필 수정", description = "사용자의 프로필 정보를 수정합니다.")
+    public ResponseEntity<ApiResponseDto<UserProfileResponse>> updateMyProfile(
+            @Valid @RequestBody UserProfileUpdateRequest request) {
+        Long userId = securityUtil.getCurrentUserIdOrThrow();
+        UserProfileResponse response = userService.updateMyProfile(userId, request);
+        return ResponseEntity.ok(ApiResponseDto.success(response));
+    }
+
+    /**
+     * 사용자 상태 변경 API
+     * - AuthController POST /auth/status 에서 이동됨 (리팩토링)
+     * - 사용자가 직접 상태를 변경 (ONLINE/OFFLINE/MEETING/EMPTY)
+     * - 로그인/로그아웃 시 자동 상태 변경(goOnline/goOffline)은 AuthService에서 처리
+     */
+    @PutMapping("/me/status")
+    @Operation(summary = "상태 변경", description = "사용자 상태를 변경합니다. (ONLINE/OFFLINE/MEETING/EMPTY)")
+    public ResponseEntity<ApiResponseDto<UserStatusResponseDto>> changeStatus(
+            @Valid @RequestBody UserStatusChangeRequestDto request) {
+        Long userId = securityUtil.getCurrentUserIdOrThrow();
+        UserStatusResponseDto response = userService.changeStatus(userId, request);
+        return ResponseEntity.ok(ApiResponseDto.success(response));
     }
 }

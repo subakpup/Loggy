@@ -11,6 +11,7 @@ import java.util.Optional;
 public interface MeetingMemberRepository extends JpaRepository<MeetingMember, MeetingMemberId> {
 
     List<MeetingMember> findByMeetingId(Long meetingId);
+    List<MeetingMember> findByUserId(Long userId);
     Optional<MeetingMember> findByMeetingIdAndUserId(Long meetingId, Long userId);
     boolean existsByMeetingIdAndUserId(Long meetingId, Long userId);
     int countByMeetingId(Long meetingId);

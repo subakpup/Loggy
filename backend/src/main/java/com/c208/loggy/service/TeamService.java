@@ -13,8 +13,11 @@ import com.c208.loggy.repository.TeamMemberRepository;
 import com.c208.loggy.repository.TeamRepository;
 import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.InviteStatus;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import com.c208.loggy.type.TeamMemberRole;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -34,6 +38,7 @@ public class TeamService {
     private final TeamMemberRepository teamMemberRepository;
     private final TeamInviteRepository teamInviteRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     /**
      * 팀 생성 - 생성자를 Leader로 등록
@@ -176,6 +181,20 @@ public class TeamService {
                 .build();
         teamInviteRepository.save(invite);
 
+        try {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(targetUserId)
+                    .type(NotificationType.TEAM_INVITE)
+                    .title("팀 초대")
+                    .body(inviter.getDisplayName() + "님이 " + team.getName() + " 팀에 초대했습니다.")
+                    .refType(NotificationRefType.TEAM)
+                    .refId(teamId)
+                    .refDetailId(invite.getId())
+                    .build());
+        } catch (Exception ignored) {
+            // 알림 실패는 초대 생성에 영향을 주지 않음 (best-effort)
+        }
+
         return TeamInviteResponse.from(invite, team.getName(),
                 inviter.getDisplayName(), targetUser.getDisplayName());
     }
@@ -261,6 +280,20 @@ public class TeamService {
         }
 
         invite.cancel();
+
+        // 관련 알림 삭제 (best-effort)
+        try {
+            notificationService.deleteByTypeAndRef(
+                    NotificationType.TEAM_INVITE,
+                    NotificationRefType.TEAM,
+                    teamId,
+                    inviteId
+            );
+        } catch (Exception e) {
+            // 알림 삭제 실패가 초대 취소에 영향을 주지 않음 (best-effort)
+            log.warn("Failed to delete invite notification. teamId={}, inviteId={}, userId={}",
+                    teamId, inviteId, userId, e);
+        }
     }
 
     /**

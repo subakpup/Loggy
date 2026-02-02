@@ -93,7 +93,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     /**
-     * 팀 기준 회의 목록을 최신순으로 조회한다.
+     * 팀 기준 회의 목록을 최신순으로 조회한다. (사용자가 멤버인 회의만)
      */
     @Override
     public List<MeetingListResponse> findByTeamId(Long teamId, Long userId) {
@@ -104,13 +104,26 @@ public class MeetingServiceImpl implements MeetingService {
             return List.of();
         }
 
-        List<Long> meetingIds = meetings.stream().map(Meeting::getId).toList();
+        // Filter to only meetings where user is a member
+        Set<Long> userMeetingIds = meetingMemberRepository.findByUserId(userId).stream()
+                .map(mm -> mm.getMeetingId())
+                .collect(Collectors.toSet());
+        
+        List<Meeting> userMeetings = meetings.stream()
+                .filter(m -> userMeetingIds.contains(m.getId()))
+                .toList();
+        
+        if (userMeetings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> meetingIds = userMeetings.stream().map(Meeting::getId).toList();
         Map<Long, Long> counts = meetingMemberRepository.countByMeetingIdIn(meetingIds).stream()
                 .collect(Collectors.toMap(
                         MeetingMemberRepository.MeetingMemberCountView::getMeetingId,
                         MeetingMemberRepository.MeetingMemberCountView::getMemberCount));
 
-        return meetings.stream()
+        return userMeetings.stream()
                 .map(m -> MeetingListResponse.from(
                         m,
                         counts.getOrDefault(m.getId(), 0L).intValue()))

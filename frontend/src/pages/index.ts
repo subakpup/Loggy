@@ -9,5 +9,4 @@ export { default as Branch } from './Branch';
 export { default as PullRequest } from './PullRequest';
 export { default as Decision } from './Decision';
 export { default as DirectMessage } from './DirectMessage';
-export { default as MyPage } from './MyPage';
 export { default as Search } from './Search';

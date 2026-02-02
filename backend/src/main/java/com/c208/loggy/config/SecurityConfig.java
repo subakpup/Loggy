@@ -4,6 +4,7 @@ import com.c208.loggy.config.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.config.annotation.authentication.configuration.AuthenticationConfiguration;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -13,7 +14,10 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.http.HttpStatus;
+
 
 /**
  * Spring Security 설정
@@ -59,9 +63,11 @@ public class SecurityConfig {
                 // URL별 접근 권한 설정
                 .authorizeHttpRequests(auth -> auth
                         // 인증 없이 접근 가능한 URL (로그인, 회원가입, 이메일 인증 등)
+                        .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/check-email",
-                                "/api/v1/auth/email/**",
+                                "/api/v1/auth/email/send-code", //명시적으로 추가
+                                "/api/v1/auth/email/verify-code", //명시적으로 추가
                                 "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/social/**",
@@ -69,12 +75,16 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/forgot",
                                 "/api/v1/auth/password/reset"
                         ).permitAll()
-                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
+                        .requestMatchers("/swagger-ui/**", "/v3/api-docs/**","/swagger-ui.html").permitAll()
                         // 그 외 모든 요청은 JWT 인증 필요
                         .requestMatchers("/ws/**").permitAll()
                         .requestMatchers("/api/v1/teams/**").permitAll()
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
+                )
+                // 인증되지 않은 요청에 대해 401 응답 반환 (기본값은 403)
+                .exceptionHandling(exception ->
+                        exception.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
                 // → 매 요청마다 JWT를 먼저 확인하여 SecurityContext에 인증 정보 세팅

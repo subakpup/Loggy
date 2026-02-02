@@ -20,6 +20,10 @@ import org.springframework.web.bind.annotation.*;
  * - 이메일 중복 확인
  * - 인증 코드 발송/확인
  * - 회원가입
+ * - 로그인/로그아웃, 토큰 갱신
+ * - 비밀번호 찾기/재설정/변경
+ *
+ * Note: 사용자 상태 변경 API(POST /status)는 UserController(PUT /me/status)로 이동됨
  */
 @RestController
 @RequestMapping("/api/v1/auth")
@@ -184,19 +188,5 @@ public class AuthController {
 
         authService.changePassword(userDetails.getUser().getId(), request);
         return ResponseEntity.ok(ApiResponseDto.successMsg("비밀번호가 변경되었습니다"));
-    }
-
-    /**
-     * AUTH-12: 사용자 상태 변경 API
-     * - 사용자 상태를 변경 (ONLINE/OFFLINE/MEETING/EMPTY)
-     */
-    @PostMapping("/status")
-    @Operation(summary = "상태 변경", description = "사용자 상태를 변경합니다. (ONLINE/OFFLINE/MEETING/EMPTY)")
-    public ResponseEntity<ApiResponseDto<UserStatusResponseDto>> changeStatus(
-            @AuthenticationPrincipal CustomUserDetails userDetails,
-            @Valid @RequestBody UserStatusChangeRequestDto request) {
-
-        UserStatusResponseDto response = authService.changeStatus(userDetails.getUser().getId(), request);
-        return ResponseEntity.ok(ApiResponseDto.success(response));
     }
 }
