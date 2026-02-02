@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Bell, User as UserIcon, Plus, Search, Settings, MessageSquare, UserPlus, Trash2 } from 'lucide-react';
 import type { Notification, NotiType } from '../types';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
+import { useNotifications } from '../hooks/useNotifications';
 import {
    getNotifications,
    markNotificationAsRead,
@@ -60,7 +61,6 @@ const TeamPage = () => {
    const [members, setMembers] = useState<TeamMemberResponse[]>([]);
    const [teamName, setTeamName] = useState("");
    const [myRole, setMyRole] = useState<string>("");
-   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
    const [selectedNewLeaderId, setSelectedNewLeaderId] = useState<number | null>(null);
    const [pendingInvites, setPendingInvites] = useState<TeamInviteResponse[]>([]);
 
@@ -156,6 +156,20 @@ const TeamPage = () => {
 
       fetchNotifications();
    }, []);
+
+   // Real-time notification subscription
+   const handleNewNotification = useCallback((notification: NotificationDto) => {
+      const newNoti: Notification = {
+         id: notification.id,
+         type: mapNotificationType(notification.type),
+         content: notification.body || notification.title,
+         time: formatRelativeTime(notification.createdAt),
+         read: notification.isRead
+      };
+      setNotifications(prev => [newNoti, ...prev]);
+   }, []);
+
+   useNotifications(user?.id, handleNewNotification);
 
 
    // --- Handlers ---
@@ -519,24 +533,6 @@ const TeamPage = () => {
 
                {activeTab === 'settings' && (
                   <div className="max-w-3xl mx-auto space-y-8">
-                     {/* Personal Settings (Visible to All) */}
-                     <div className="space-y-4">
-                        <h3 className="text-lg font-bold text-white border-b border-[#30363d] pb-2">Personal Settings</h3>
-
-                        {/* Notification Toggle */}
-                        <div className="flex items-center justify-between py-2">
-                           <div>
-                              <div className="font-bold text-[#c9d1d9]">Notifications</div>
-                              <div className="text-sm text-[#8b949e]">Receive alerts for new meetings and messages.</div>
-                           </div>
-                           <button
-                              onClick={() => setNotificationsEnabled(!notificationsEnabled)}
-                              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${notificationsEnabled ? 'bg-[#238636]' : 'bg-[#30363d]'}`}
-                           >
-                              <span className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${notificationsEnabled ? 'translate-x-6' : 'translate-x-1'}`} />
-                           </button>
-                        </div>
-                     </div>
 
                      {/* Admin Settings (Leader Only) */}
                      {isLeader && (

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Plus, Search, GitPullRequest, Monitor, LayoutGrid, Zap, Users } from 'lucide-react';
 import type { Notification, NotiType } from '../types';
@@ -7,6 +7,7 @@ import { Sidebar } from '../components/layout';
 import { NotificationDropdown } from '../components/common';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
+import { useNotifications } from '../hooks/useNotifications';
 import { getReceivedInvites, respondToInvite } from '../api/team';
 import {
    getNotifications,
@@ -79,13 +80,16 @@ const MainPage = () => {
 
          try {
             const notificationsData = await getNotifications(20);
-            uiNotifications = notificationsData.map((n: NotificationDto) => ({
-               id: n.id,
-               type: mapNotificationType(n.type),
-               content: n.body || n.title,
-               time: formatRelativeTime(n.createdAt),
-               read: n.isRead
-            }));
+            // Filter out TEAM_INVITE since we already get invites from getReceivedInvites
+            uiNotifications = notificationsData
+               .filter((n: NotificationDto) => n.type !== 'TEAM_INVITE')
+               .map((n: NotificationDto) => ({
+                  id: n.id,
+                  type: mapNotificationType(n.type),
+                  content: n.body || n.title,
+                  time: formatRelativeTime(n.createdAt),
+                  read: n.isRead
+               }));
          } catch (error) {
             console.error("Failed to load notifications:", error);
          }
@@ -95,6 +99,25 @@ const MainPage = () => {
 
       fetchNotifications();
    }, []);
+
+   // Real-time notification subscription
+   const handleNewNotification = useCallback((notification: NotificationDto) => {
+      // Skip TEAM_INVITE - handled by invite list
+      if (notification.type === 'TEAM_INVITE') {
+         // TODO: Could refresh invites here via getReceivedInvites
+         return;
+      }
+      const newNoti: Notification = {
+         id: notification.id,
+         type: mapNotificationType(notification.type),
+         content: notification.body || notification.title,
+         time: formatRelativeTime(notification.createdAt),
+         read: notification.isRead
+      };
+      setNotifications(prev => [newNoti, ...prev]);
+   }, []);
+
+   useNotifications(user?.id, handleNewNotification);
 
    const unreadCount = notifications.filter(n => !n.read).length;
 

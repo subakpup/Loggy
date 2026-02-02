@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect, useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X } from 'lucide-react';
 import type { CommitType } from '../types';
@@ -8,7 +8,9 @@ import { getIssueDetail, getBranches, createBranch, joinBranch, updateIssue, reo
 import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
 import { useTeams } from '../contexts/TeamContext';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useIssueEvents } from '../hooks/useIssueEvents';
 import { useAuth } from '../contexts/AuthContext';
+import { useUI } from '../contexts/UIContext';
 import { getChatHistory } from '../api/chat';
 
 const IssuePage = () => {
@@ -19,6 +21,14 @@ const IssuePage = () => {
    const { teams } = useTeams();
    const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
    const { user: currentUser } = useAuth();
+   const { setIsBranchChatOpen } = useUI();
+
+   // Cleanup: reset branch chat state when leaving page
+   useEffect(() => {
+      return () => {
+         setIsBranchChatOpen(false);
+      };
+   }, [setIsBranchChatOpen]);
 
    // State
    const [messageInput, setMessageInput] = useState("");
@@ -40,6 +50,18 @@ const IssuePage = () => {
    // Reply State (for QUESTION -> ANSWER)
    const [replyTo, setReplyTo] = useState<{ id: number; user: string; content: string } | null>(null);
    const [branchReplyTo, setBranchReplyTo] = useState<{ id: number; user: string; content: string } | null>(null);
+
+   // Real-time branch sync - refresh branches when events received
+   const refreshBranches = useCallback(async () => {
+      try {
+         const branchList = await getBranches(numericIssueId);
+         setBranches(branchList);
+      } catch (e) {
+         console.error('Failed to refresh branches', e);
+      }
+   }, [numericIssueId]);
+
+   useIssueEvents(numericIssueId, refreshBranches);
 
    // Issue 채팅용 WebSocket
    const {
@@ -88,6 +110,7 @@ const IssuePage = () => {
       fetchData();
    }, [numericIssueId, numericMeetingId]);
 
+
    // 초기 Issue 채팅 히스토리 로드
    useEffect(() => {
       if (!numericIssueId) return;
@@ -124,34 +147,46 @@ const IssuePage = () => {
 
    // WS 메시지를 UI 형식으로 변환
    const messages = useMemo(() => {
-      return wsMessages.map((msg, idx) => ({
-         id: msg.seq || idx,
-         user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`,
-         avatarColor: 'bg-[#58a6ff]',
-         content: msg.content,
-         timestamp: msg.sendAt
-            ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Now',
-         type: (msg.chatType as CommitType) || 'NONE',
-         refChatId: msg.refChatId,
-      }));
-   }, [wsMessages, currentUser]);
+      return wsMessages.map((msg, idx) => {
+         // Look up user name from meeting members
+         const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
+         const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
+
+         return {
+            id: msg.seq || idx,
+            user: senderName,
+            avatarColor: 'bg-[#58a6ff]',
+            content: msg.content,
+            timestamp: msg.sendAt
+               ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+               : 'Now',
+            type: (msg.chatType as CommitType) || 'NONE',
+            refChatId: msg.refChatId,
+         };
+      });
+   }, [wsMessages, currentUser, meetingDetail]);
 
    // 브랜치 메시지 변환
    const branchMessages = useMemo(() => {
       if (!activeBranch) return [];
-      return branchWsMessages.map((msg, idx) => ({
-         id: msg.seq || idx,
-         user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`,
-         avatarColor: 'bg-[#58a6ff]',
-         content: msg.content,
-         timestamp: msg.sendAt
-            ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-            : 'Now',
-         type: (msg.chatType as CommitType) || 'NONE',
-         refChatId: msg.refChatId,
-      }));
-   }, [branchWsMessages, currentUser, activeBranch]);
+      return branchWsMessages.map((msg, idx) => {
+         // Look up user name from meeting members
+         const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
+         const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
+
+         return {
+            id: msg.seq || idx,
+            user: senderName,
+            avatarColor: 'bg-[#58a6ff]',
+            content: msg.content,
+            timestamp: msg.sendAt
+               ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+               : 'Now',
+            type: (msg.chatType as CommitType) || 'NONE',
+            refChatId: msg.refChatId,
+         };
+      });
+   }, [branchWsMessages, currentUser, activeBranch, meetingDetail]);
 
    // Handlers
    const scrollToBottom = (ref: React.RefObject<HTMLDivElement>) => ref.current?.scrollIntoView({ behavior: "smooth" });
@@ -232,18 +267,24 @@ const IssuePage = () => {
       }
    };
 
+
    const openBranchChat = async (branch: BranchResponse) => {
       try {
          await joinBranch(branch.id);
          setActiveBranch(branch);
          setSidebarMode('CHAT');
+         setIsBranchChatOpen(true);
       } catch (error) {
          console.error("Failed to join branch:", error);
          // TODO: Handle error UI
       }
    };
 
-   const backToBranchList = () => { setSidebarMode('LIST'); setActiveBranch(null); };
+   const backToBranchList = () => {
+      setSidebarMode('LIST');
+      setActiveBranch(null);
+      setIsBranchChatOpen(false);
+   };
    const toggleBranchSelection = (id: number) => {
       setSelectedBranchIds(prev => prev.includes(id) ? prev.filter(bid => bid !== id) : [...prev, id]);
    };
