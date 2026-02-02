@@ -680,7 +680,7 @@ const MeetingPage = () => {
                         <div className="space-y-4">
                            {meetingDetail.members.map((member) => {
                               const isMe = String(member.userId) === String(currentUser?.id);
-                              const isMemberLeader = isOwner(member.role);
+                              const isMemberOwner = isOwner(member.role);
                               const isOnline = member.status === 'JOINED';
 
                               return (
@@ -697,8 +697,8 @@ const MeetingPage = () => {
 
                                     {/* Right Side: Role & Status */}
                                     <div className="ml-auto flex items-center gap-3">
-                                       {isMemberLeader ? (
-                                          <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">LEADER</span>
+                                       {isMemberOwner ? (
+                                          <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">OWNER</span>
                                        ) : (
                                           <span className="text-[10px] border border-[#30363d] bg-[#161b22] text-[#8b949e] px-2 py-0.5 rounded font-bold">MEMBER</span>
                                        )}
