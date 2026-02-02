@@ -29,6 +29,10 @@ public interface UserRepository extends JpaRepository<User, Long> {
     @Query("SELECT u FROM User u WHERE u.email LIKE %:keyword% OR u.displayName LIKE %:keyword%")
     Page<User> searchByKeyword(@Param("keyword") String keyword, Pageable pageable);
 
+    /** 커서 기반 사용자 검색 (소셜용) */
+    @Query("SELECT u FROM User u WHERE (u.email LIKE %:keyword% OR u.displayName LIKE %:keyword%) AND u.id > :lastId ORDER BY u.id ASC")
+    List<User> searchByKeywordWithCursor(@Param("keyword") String keyword, @Param("lastId") Long lastId, Pageable pageable);
+
     /** 여러 userId로 사용자 조회 */
     List<User> findByIdIn(List<Long> ids);
 }

@@ -13,6 +13,8 @@ import com.c208.loggy.repository.TeamMemberRepository;
 import com.c208.loggy.repository.TeamRepository;
 import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.InviteStatus;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import com.c208.loggy.type.TeamMemberRole;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.Page;
@@ -34,6 +36,7 @@ public class TeamService {
     private final TeamMemberRepository teamMemberRepository;
     private final TeamInviteRepository teamInviteRepository;
     private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
     /**
      * 팀 생성 - 생성자를 Leader로 등록
@@ -175,6 +178,20 @@ public class TeamService {
                 .expiresAt(LocalDateTime.now().plusDays(7))
                 .build();
         teamInviteRepository.save(invite);
+
+        try {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(targetUserId)
+                    .type(NotificationType.TEAM_INVITE)
+                    .title("팀 초대")
+                    .body(inviter.getDisplayName() + "님이 " + team.getName() + " 팀에 초대했습니다.")
+                    .refType(NotificationRefType.TEAM)
+                    .refId(teamId)
+                    .refDetailId(invite.getId())
+                    .build());
+        } catch (Exception ignored) {
+            // 알림 실패는 초대 생성에 영향을 주지 않음 (best-effort)
+        }
 
         return TeamInviteResponse.from(invite, team.getName(),
                 inviter.getDisplayName(), targetUser.getDisplayName());
