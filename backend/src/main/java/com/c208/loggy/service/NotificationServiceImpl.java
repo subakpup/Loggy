@@ -7,6 +7,8 @@ import com.c208.loggy.dto.response.NotificationReadResponse;
 import com.c208.loggy.dto.response.NotificationResponse;
 import com.c208.loggy.entity.Notification;
 import com.c208.loggy.repository.NotificationRepository;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -100,5 +102,22 @@ public class NotificationServiceImpl implements NotificationService {
             throw new CustomException(ErrorCode.NOTIFICATION_ACCESS_DENIED);
         }
         return notification;
+    }
+
+    // ============================================
+    // 타입 및 참조 정보로 알림 삭제
+    // ============================================
+    @Override
+    @Transactional
+    public int deleteByTypeAndRef(NotificationType type, NotificationRefType refType,
+                                  Long refId, Long refDetailId) {
+        return notificationRepository.deleteByTypeAndRef(type, refType, refId, refDetailId);
+    }
+
+    @Override
+    @Transactional
+    public int deleteByTypeAndRefWithNullDetail(NotificationType type, NotificationRefType refType,
+                                                Long refId) {
+        return notificationRepository.deleteByTypeAndRefWithNullDetail(type, refType, refId);
     }
 }
