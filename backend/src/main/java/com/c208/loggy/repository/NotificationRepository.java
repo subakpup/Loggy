@@ -69,4 +69,17 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
             @Param("refType") NotificationRefType refType,
             @Param("refId") Long refId
     );
+
+    @Modifying(clearAutomatically = true)
+    @Query("""
+        DELETE FROM Notification n
+        WHERE n.userId = :userId
+          AND n.type = :type
+          AND n.refDetailId = :refDetailId
+    """)
+    int deleteByUserIdAndTypeAndRefDetailId(
+            @Param("userId") Long userId,
+            @Param("type") NotificationType type,
+            @Param("refDetailId") Long refDetailId
+    );
 }

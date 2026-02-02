@@ -32,4 +32,6 @@ public interface NotificationService {
      */
     int deleteByTypeAndRefWithNullDetail(NotificationType type, NotificationRefType refType,
                                          Long refId);
+
+    int deleteByUserIdAndTypeAndRefDetailId(Long userId, NotificationType type, Long refDetailId);
 }
