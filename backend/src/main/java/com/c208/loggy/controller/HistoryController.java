@@ -3,7 +3,9 @@ package com.c208.loggy.controller;
 import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.response.GitGraphResponse;
+import com.c208.loggy.entity.MeetingRecords;
 import com.c208.loggy.service.HistoryService;
+import com.c208.loggy.service.MeetingRecordService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class HistoryController {
 
     private final HistoryService historyService;
+    private final MeetingRecordService meetingRecordService;
     //Git Graph 조회 api
     @Operation(summary = "Git Graph 조회 api",description = "회의 흐름 트리 구조 조회")
     @GetMapping("/git-graph/{meetingId}")
@@ -32,5 +35,14 @@ public class HistoryController {
         return ResponseEntity.ok(ApiResponseDto.success(data));
     }
 
+    //회의 상세조회 api
+    @Operation(summary = "회의 상세조회 api",description = "회의 클릭시 나오는 회의록 조회")
+    @GetMapping("/meeting-detail/{meetingId}")
+    public ResponseEntity<ApiResponseDto<?>> getMeetingDetails(@PathVariable Long meetingId, @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        MeetingRecords data = meetingRecordService.getMeetingRecords(meetingId,userId);
+        return ResponseEntity.ok(ApiResponseDto.success(data));
+
+    }
 
 }
