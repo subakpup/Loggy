@@ -17,6 +17,7 @@ import com.c208.loggy.type.NotificationRefType;
 import com.c208.loggy.type.NotificationType;
 import com.c208.loggy.type.TeamMemberRole;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -278,6 +280,20 @@ public class TeamService {
         }
 
         invite.cancel();
+
+        // 관련 알림 삭제 (best-effort)
+        try {
+            notificationService.deleteByTypeAndRef(
+                    NotificationType.TEAM_INVITE,
+                    NotificationRefType.TEAM,
+                    teamId,
+                    inviteId
+            );
+        } catch (Exception e) {
+            // 알림 삭제 실패가 초대 취소에 영향을 주지 않음 (best-effort)
+            log.warn("Failed to delete invite notification. teamId={}, inviteId={}, userId={}",
+                    teamId, inviteId, userId, e);
+        }
     }
 
     /**
