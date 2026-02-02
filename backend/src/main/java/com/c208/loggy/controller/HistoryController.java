@@ -3,6 +3,7 @@ package com.c208.loggy.controller;
 import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.response.GitGraphResponse;
+import com.c208.loggy.dto.response.IssueHistoryResponse;
 import com.c208.loggy.entity.MeetingRecords;
 import com.c208.loggy.service.HistoryService;
 import com.c208.loggy.service.MeetingRecordService;
@@ -44,5 +45,13 @@ public class HistoryController {
         return ResponseEntity.ok(ApiResponseDto.success(data));
 
     }
+    //이슈 상세 조회 api
+    @Operation(summary = "이슈 상세조회 api",description = "이슈 클릭시 나오는 결정문과 커밋채팅 조회")
+    @GetMapping("/issue-detail/{issueId}")
+    public ResponseEntity<ApiResponseDto<?>> getIssueDetails(@PathVariable Long issueId,@AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        IssueHistoryResponse data = historyService.getIssueHistory(issueId,userId);
+        return ResponseEntity.ok(ApiResponseDto.success(data));
 
+    }
 }

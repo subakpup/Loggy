@@ -2,14 +2,16 @@ package com.c208.loggy.service;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
+import com.c208.loggy.dto.response.DecisionRecordResponseDto;
 import com.c208.loggy.dto.response.GitGraphResponse;
+import com.c208.loggy.dto.response.IssueHistoryResponse;
+import com.c208.loggy.entity.Chat;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.Meeting;
-import com.c208.loggy.repository.BranchRepository;
-import com.c208.loggy.repository.IssueRepository;
-import com.c208.loggy.repository.MeetingRepository;
-import com.c208.loggy.repository.TeamMemberRepository;
+import com.c208.loggy.repository.*;
+import com.c208.loggy.type.ChatScopeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,6 +27,10 @@ public class HistoryServiceImpl implements HistoryService {
     private final IssueRepository issueRepository;
     private final BranchRepository branchRepository;
     private final TeamMemberRepository teamMemberRepository;
+    private final ChatRepository chatRepository;
+    private final IssueService issueService;
+    private final UserRepository userRepository;
+
     @Override
     @Transactional(readOnly = true)
     public GitGraphResponse getGitGraph(Long meetingId, Long userId) {
@@ -114,6 +120,49 @@ public class HistoryServiceImpl implements HistoryService {
         sortTreeById(roots);
 
         return new GitGraphResponse(meetingDto, roots);
+    }
+    //이슈 클릭시 나오는 이슈 상세조회
+    @Override
+    public IssueHistoryResponse getIssueHistory(Long issueId, Long userId) {
+
+        //issueId가 유효한지 확인
+        if(!issueRepository.existsById(issueId))
+            throw new CustomException(ErrorCode.ISSUE_NOT_FOUND);
+
+        //issueid로 결정문 가져오기
+        DecisionRecordResponseDto decisionRecord = issueService.getDecisionRecord(issueId,userId);
+
+        //chats 에서 계층타입과 계층 id로 커밋채팅들 가져오기
+        List<Chat> chats = chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.ISSUE,issueId);
+        //chats 에서 userId 수집
+        List<Long> userIds = chats.stream()
+                .map(Chat::getUserId)
+                .collect(Collectors.toList());
+        //user 한번에 조회
+        Map<Long, String> userNameById =
+                userRepository.findByIdIn(userIds).stream()
+                        .collect(Collectors.toMap(
+                                User::getId,
+                                User::getDisplayName
+                        ));
+        //map으로 변환
+        List<IssueHistoryResponse.CommitChat> commitChats = chats.stream()
+                .map(chat -> IssueHistoryResponse.CommitChat.builder()
+                        .id(chat.getId())
+                        .userName(
+                                userNameById.getOrDefault(chat.getUserId(), "알 수 없음")
+                        )
+                        .chatType(chat.getChatType())
+                        .content(chat.getContent())
+                        .sendAt(chat.getSendAt())
+                        .build())
+                .toList();
+
+
+        return IssueHistoryResponse.builder()
+                .decisionRecord(decisionRecord)
+                .commitChats(commitChats)
+                .build();
     }
 
     private void sortTreeById(List<GitGraphResponse.IssueNodeDto> nodes) {
