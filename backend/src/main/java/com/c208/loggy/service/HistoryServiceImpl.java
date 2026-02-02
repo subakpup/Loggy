@@ -1,0 +1,132 @@
+package com.c208.loggy.service;
+
+import com.c208.loggy.config.error.ErrorCode;
+import com.c208.loggy.config.error.exception.CustomException;
+import com.c208.loggy.dto.response.GitGraphResponse;
+import com.c208.loggy.entity.branch.Branch;
+import com.c208.loggy.entity.issue.Issue;
+import com.c208.loggy.entity.meeting.Meeting;
+import com.c208.loggy.repository.BranchRepository;
+import com.c208.loggy.repository.IssueRepository;
+import com.c208.loggy.repository.MeetingRepository;
+import com.c208.loggy.repository.TeamMemberRepository;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.util.*;
+import java.util.stream.Collectors;
+
+@Service
+@RequiredArgsConstructor
+public class HistoryServiceImpl implements HistoryService {
+
+    private final MeetingRepository meetingRepository;
+    private final IssueRepository issueRepository;
+    private final BranchRepository branchRepository;
+    private final TeamMemberRepository teamMemberRepository;
+    @Override
+    @Transactional(readOnly = true)
+    public GitGraphResponse getGitGraph(Long meetingId, Long userId) {
+        // meeting 조회
+        Meeting meeting = meetingRepository.findById(meetingId)
+                .orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+        // meeting이 속한 팀의 멤버인지 userId가지고 검사
+        if(!teamMemberRepository.existsByTeamIdAndUserId(meeting.getTeamId(),userId))
+            throw new CustomException(ErrorCode.TEAM_NOT_MEMBER_BY_MEETINGID);
+        // meetingId에 속한 issue 전체 조회
+        List<Issue> issues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(meetingId);
+
+        // issue가 하나도 없는 경우: meeting만 내려주고 issues=[]
+        GitGraphResponse.MeetingDto meetingDto =
+                new GitGraphResponse.MeetingDto(meeting.getId(), meeting.getName());
+
+        if (issues.isEmpty()) {
+            return new GitGraphResponse(meetingDto, new ArrayList<>());
+        }
+
+        // issueIds로 branch 전체 조회
+        List<Long> issueIds = issues.stream().map(Issue::getId).toList();
+        List<Branch> branches = branchRepository.findByIssueIdIn(issueIds);
+
+        // issueId -> IssueNodeDto 맵 생성 (children/branches는 빈 리스트로 시작)
+        Map<Long, GitGraphResponse.IssueNodeDto> nodeById = new HashMap<>(issues.size());
+        for (Issue issue : issues) {
+            GitGraphResponse.IssueNodeDto node = new GitGraphResponse.IssueNodeDto(
+                    issue.getId(),
+                    issue.getIssueName(),
+                    issue.getStatus(),
+                    issue.getParentIssue(),
+                    new ArrayList<>(),
+                    new ArrayList<>()
+            );
+            nodeById.put(issue.getId(), node);
+        }
+
+        // branch를 issueId 기준으로 그룹핑해서 각 노드에 부착
+        Map<Long, List<GitGraphResponse.BranchDto>> branchesByIssueId =
+                branches.stream()
+                        .collect(Collectors.groupingBy(
+                                Branch::getIssueId,
+                                Collectors.mapping(
+                                        b -> new GitGraphResponse.BranchDto(
+                                                b.getId(),
+                                                b.getName(),
+                                                b.getStatus(),
+                                                b.getCreatedAt()
+                                        ),
+                                        Collectors.toList()
+                                )
+                        ));
+
+        for (Map.Entry<Long, List<GitGraphResponse.BranchDto>> e : branchesByIssueId.entrySet()) {
+            GitGraphResponse.IssueNodeDto node = nodeById.get(e.getKey());
+            if (node != null) {
+                // node 내부 리스트에 addAll (DTO가 가진 addBranch 메서드 써도 됨)
+                for (GitGraphResponse.BranchDto bd : e.getValue()) {
+                    node.addBranch(bd);
+                }
+            }
+        }
+
+        // parentIssue 기준으로 트리 구성
+        List<GitGraphResponse.IssueNodeDto> roots = new ArrayList<>();
+
+        for (Issue issue : issues) {
+            Long issueId = issue.getId();
+            Long parentId = issue.getParentIssue();
+
+            GitGraphResponse.IssueNodeDto current = nodeById.get(issueId);
+
+            if (parentId == null) {
+                roots.add(current); // 루트
+            } else {
+                GitGraphResponse.IssueNodeDto parent = nodeById.get(parentId);
+                // 부모가 같은 meeting 내에 존재할 때만 연결 (데이터 꼬임 방지)
+                if (parent != null) parent.addChild(current);
+                else roots.add(current); // 부모를 못 찾으면 루트로 처리(안전)
+            }
+        }
+
+        //  정렬 규칙
+        // - 루트 이슈 / 자식 이슈: id 오름차순
+        // - 브랜치: createdAt 오름차순 또는 id 오름차순
+        sortTreeById(roots);
+
+        return new GitGraphResponse(meetingDto, roots);
+    }
+
+    private void sortTreeById(List<GitGraphResponse.IssueNodeDto> nodes) {
+        if (nodes == null) return;
+
+        nodes.sort(Comparator.comparing(GitGraphResponse.IssueNodeDto::getId));
+
+        for (GitGraphResponse.IssueNodeDto node : nodes) {
+            if (node.getBranches() != null) {
+                node.getBranches().sort(Comparator.comparing(GitGraphResponse.BranchDto::getId));
+            }
+            sortTreeById(node.getChildren());
+        }
+
+    }
+}
