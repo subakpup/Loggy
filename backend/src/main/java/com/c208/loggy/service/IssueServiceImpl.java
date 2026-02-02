@@ -12,9 +12,15 @@ import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.MeetingMember;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.repository.BranchRepository;
+import com.c208.loggy.repository.DecisionRecordRepository;
+import com.c208.loggy.repository.IssueRepository;
+import com.c208.loggy.repository.MeetingMemberRepository;
+import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.NotificationRefType;
 import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,6 +34,7 @@ import java.util.stream.Collectors;
 @Transactional(readOnly = true)
 public class IssueServiceImpl implements IssueService {
 
+    private final BranchRepository branchRepository;
     private final DecisionRecordRepository decisionRecordRepository;
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
@@ -35,6 +42,7 @@ public class IssueServiceImpl implements IssueService {
     private final BranchRepository branchRepository;
     private final ChatRepository chatRepository;
     private final NotificationService notificationService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     /**
      * DR-08: 결정문 조회 (타 담당자 구현 유지)
@@ -82,7 +90,12 @@ public class IssueServiceImpl implements IssueService {
                 .build();
 
         issueRepository.save(issue);
-        return IssueResponse.from(issue);
+        
+        // WebSocket broadcast to all meeting participants
+        IssueResponse response = IssueResponse.from(issue);
+        broadcastIssueEvent(meetingId, "CREATED", response);
+        
+        return response;
     }
 
     /**
@@ -97,6 +110,14 @@ public class IssueServiceImpl implements IssueService {
             return List.of();
         }
 
+        // Get branch counts for all issues in one query
+        List<Long> issueIds = allIssues.stream().map(Issue::getId).toList();
+        Map<Long, Long> branchCountMap = branchRepository.countByIssueIds(issueIds).stream()
+                .collect(Collectors.toMap(
+                        row -> (Long) row[0],
+                        row -> (Long) row[1]
+                ));
+
         Map<Long, List<Issue>> childrenMap = allIssues.stream()
                 .filter(issue -> issue.getParentIssue() != null)
                 .collect(Collectors.groupingBy(Issue::getParentIssue));
@@ -104,17 +125,23 @@ public class IssueServiceImpl implements IssueService {
         return allIssues.stream()
                 .filter(issue -> issue.getParentIssue() == null)
                 .sorted((a, b) -> b.getCreatedAt().compareTo(a.getCreatedAt()))
-                .map(issue -> IssueListResponse.from(issue, 0, buildSubTree(childrenMap, issue.getId())))
+                .map(issue -> IssueListResponse.from(
+                        issue,
+                        branchCountMap.getOrDefault(issue.getId(), 0L).intValue(),
+                        buildSubTree(childrenMap, issue.getId(), branchCountMap)))
                 .collect(Collectors.toList());
     }
 
     /**
      * 하위 안건 트리 구성 (N+1 방지: 메모리에서 연결)
      */
-    private List<IssueListResponse> buildSubTree(Map<Long, List<Issue>> childrenMap, Long parentIssueId) {
+    private List<IssueListResponse> buildSubTree(Map<Long, List<Issue>> childrenMap, Long parentIssueId, Map<Long, Long> branchCountMap) {
         List<Issue> children = childrenMap.getOrDefault(parentIssueId, List.of());
         return children.stream()
-                .map(child -> IssueListResponse.from(child, 0, buildSubTree(childrenMap, child.getId())))
+                .map(child -> IssueListResponse.from(
+                        child,
+                        branchCountMap.getOrDefault(child.getId(), 0L).intValue(),
+                        buildSubTree(childrenMap, child.getId(), branchCountMap)))
                 .collect(Collectors.toList());
     }
 
@@ -130,11 +157,20 @@ public class IssueServiceImpl implements IssueService {
 
         // 하위 안건 트리 구성
         List<Issue> allIssues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(issue.getMeetingId());
+        
+        // Get branch counts for sub-issues
+        List<Long> issueIds = allIssues.stream().map(Issue::getId).toList();
+        Map<Long, Long> branchCountMap = branchRepository.countByIssueIds(issueIds).stream()
+                .collect(Collectors.toMap(
+                        row -> (Long) row[0],
+                        row -> (Long) row[1]
+                ));
+        
         Map<Long, List<Issue>> childrenMap = allIssues.stream()
                 .filter(i -> i.getParentIssue() != null)
                 .collect(Collectors.groupingBy(Issue::getParentIssue));
 
-        List<IssueListResponse> subIssues = buildSubTree(childrenMap, issueId);
+        List<IssueListResponse> subIssues = buildSubTree(childrenMap, issueId, branchCountMap);
 
         // User 정보 조회
         List<Long> userIds = List.of(issue.getMaintainer(), issue.getCreatedBy());
@@ -214,7 +250,12 @@ public class IssueServiceImpl implements IssueService {
                 .build();
 
         issueRepository.save(subIssue);
-        return SubIssueResponse.from(subIssue);
+        
+        // WebSocket broadcast to all meeting participants
+        SubIssueResponse response = SubIssueResponse.from(subIssue);
+        broadcastIssueEvent(parentIssue.getMeetingId(), "SUB_CREATED", response);
+        
+        return response;
     }
 
     /**
@@ -297,5 +338,17 @@ public class IssueServiceImpl implements IssueService {
         }
 
         return issue;
+    }
+
+    /**
+     * WebSocket을 통해 회의 참여자들에게 Issue 이벤트를 브로드캐스트
+     */
+    private void broadcastIssueEvent(Long meetingId, String eventType, Object payload) {
+        String destination = String.format("/sub/meetings/%d/issues", meetingId);
+        Map<String, Object> message = Map.of(
+                "eventType", eventType,
+                "data", payload
+        );
+        messagingTemplate.convertAndSend(destination, message);
     }
 }

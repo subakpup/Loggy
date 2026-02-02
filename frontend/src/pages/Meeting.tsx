@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Square, Clock, Users, FileText, CheckCircle2, CircleDot, Send, GitBranch, FolderTree, Play, Plus } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
@@ -22,6 +22,7 @@ import {
 } from '../api/issue';
 import { CreateIssueModal } from '../components/meeting/CreateIssueModal';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useMeetingEvents } from '../hooks/useMeetingEvents';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
 import { getChatHistory } from '../api/chat';
@@ -44,8 +45,20 @@ const MeetingPage = () => {
    const [isCreateIssueModalOpen, setIsCreateIssueModalOpen] = useState(false);
    const [isCreatingIssue, setIsCreatingIssue] = useState(false);
 
-   // WebSocket
+   // WebSocket for chat
    const { messages: wsMessages, sendMessage, prependMessages, setInitialMessages } = useWebSocket('MEETING', numericMeetingId);
+
+   // Real-time issue sync - refresh issues when events received
+   const refreshIssues = useCallback(async () => {
+      try {
+         const updatedIssues = await getIssues(numericMeetingId);
+         setIssues(Array.isArray(updatedIssues) ? updatedIssues : []);
+      } catch (e) {
+         console.error('Failed to refresh issues', e);
+      }
+   }, [numericMeetingId]);
+
+   useMeetingEvents(numericMeetingId, refreshIssues);
 
    // Infinite Scroll State
    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
