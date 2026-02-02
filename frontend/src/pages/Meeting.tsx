@@ -1,12 +1,10 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Square, Clock, Users, FileText, CheckCircle2, CircleDot, Send, GitBranch, FolderTree, Play, Plus, Image, Paperclip, Smile } from 'lucide-react';
+import { ChevronRight, Square, Clock, Users, FileText, CheckCircle2, CircleDot, Send, GitBranch, FolderTree, Play, Plus } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Sidebar } from '../components/layout';
-import { teamMembers } from '../data/teamMembers';
-import { currentUser } from '../data/user';
 import {
    getMeetingDetail,
    startMeeting,
@@ -14,56 +12,85 @@ import {
    joinMeeting,
    type MeetingDetailResponse
 } from '../api/meeting';
+import {
+   getIssues,
+   createIssue,
+   createSubIssue,
+   type IssueListResponse,
+   type IssueCreateRequest,
+   type SubIssueCreateRequest
+} from '../api/issue';
+import { CreateIssueModal } from '../components/meeting/CreateIssueModal';
 import { useWebSocket } from '../hooks/useWebSocket';
+import { useAuth } from '../contexts/AuthContext';
+import { useTeams } from '../contexts/TeamContext';
+import { getChatHistory } from '../api/chat';
 
 
 const MeetingPage = () => {
    const navigate = useNavigate();
    const { teamId, meetingId } = useParams();
    const numericMeetingId = Number(meetingId);
+   const { user: currentUser } = useAuth();
+   const { teams } = useTeams();
+   const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
 
    // API State
    const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
+   const [issues, setIssues] = useState<IssueListResponse[]>([]);
    const [loading, setLoading] = useState(true);
 
+   // Modal State
+   const [isCreateIssueModalOpen, setIsCreateIssueModalOpen] = useState(false);
+   const [isCreatingIssue, setIsCreatingIssue] = useState(false);
+
    // WebSocket
-   const { messages: wsMessages, sendMessage } = useWebSocket('MEETING', numericMeetingId);
+   const { messages: wsMessages, sendMessage, prependMessages, setInitialMessages } = useWebSocket('MEETING', numericMeetingId);
+
+   // Infinite Scroll State
+   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+   const [hasMoreHistory, setHasMoreHistory] = useState(true);
+   const [oldestSeq, setOldestSeq] = useState<number | null>(null);
+   const chatContainerRef = useRef<HTMLDivElement>(null);
 
    // Convert WS messages to UI format
    const messages = useMemo(() => {
-      return wsMessages.map((msg, idx) => ({
-         id: msg.seq || idx, // Use sequence or index
-         user: msg.userId === currentUser.id ? currentUser.name : `User ${msg.userId}`, // Basic mapping, ideally need user map
-         content: msg.content,
-         timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString() : new Date().toLocaleTimeString(),
-         avatarColor: 'bg-blue-500', // Default
-         type: msg.chatType === 'COMMIT' ? null : null, // Todo: map types
-         refId: msg.refChatId
-      }));
-   }, [wsMessages]);
+      return wsMessages.map((msg, idx) => {
+         const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
+         const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
+         const isMe = String(msg.userId) === String(currentUser?.id);
+
+         return {
+            id: msg.seq || idx,
+            userId: msg.userId,
+            user: senderName,
+            isMe: isMe, // Helper for UI
+            content: msg.content,
+            chatType: msg.chatType,
+            sendAt: msg.sendAt ? new Date(msg.sendAt) : new Date(),
+            timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            avatarColor: 'bg-blue-500',
+         };
+      });
+   }, [wsMessages, currentUser, meetingDetail]);
 
 
    // Sidebar Tab State (Agenda vs Participants)
    const [sidebarTab, setSidebarTab] = useState<'agenda' | 'participants'>('agenda');
 
-   // Mock Issues for now (Agenda) - Will replace later if API ready
-   const issues: any[] = [];
-
    // State for "Live" timer simulation
-   const [elapsedTime, setElapsedTime] = useState(0);
+
 
    // Chat State
    const [chatInput, setChatInput] = useState("");
-   const [replyingTo, setReplyingTo] = useState<any | null>(null);
-   const [isQuestionMode, setIsQuestionMode] = useState(false);
 
    // Mention State
    const [mentionQuery, setMentionQuery] = useState<string | null>(null);
 
    const filteredMembers = useMemo(() => {
-      if (mentionQuery === null) return [];
-      return teamMembers.filter(m => m.displayName.toLowerCase().includes(mentionQuery.toLowerCase()));
-   }, [mentionQuery]);
+      if (mentionQuery === null || !meetingDetail) return [];
+      return meetingDetail.members.filter(m => m.displayName.toLowerCase().includes(mentionQuery.toLowerCase()));
+   }, [mentionQuery, meetingDetail]);
 
    const handleInput = (val: string) => {
       setChatInput(val);
@@ -90,8 +117,17 @@ const MeetingPage = () => {
          try {
             // Join First (to ensure access)
             await joinMeeting(numericMeetingId);
-            const data = await getMeetingDetail(numericMeetingId);
-            setMeetingDetail(data);
+            const meetingData = await getMeetingDetail(numericMeetingId);
+            setMeetingDetail(meetingData);
+
+            // Fetch issues separately to handle errors gracefully
+            try {
+               const issuesData = await getIssues(numericMeetingId);
+               setIssues(Array.isArray(issuesData) ? issuesData : []);
+            } catch (issueErr) {
+               console.error("Failed to load issues", issueErr);
+               setIssues([]);
+            }
          } catch (e) {
             console.error("Failed to load meeting", e);
          } finally {
@@ -101,32 +137,91 @@ const MeetingPage = () => {
       init();
    }, [numericMeetingId]);
 
+   // Load initial chat history
+   useEffect(() => {
+      if (!numericMeetingId) return;
+      const loadInitialHistory = async () => {
+         try {
+            const history = await getChatHistory('MEETING', numericMeetingId, 0, 20);
+            if (history.length > 0) {
+               setInitialMessages(history);
+               setOldestSeq(Math.min(...history.map(m => m.seq || 0)));
+               setHasMoreHistory(history.length >= 20);
+            } else {
+               setHasMoreHistory(false);
+            }
+         } catch (e) {
+            console.error("Failed to load chat history", e);
+         }
+      };
+      loadInitialHistory();
+   }, [numericMeetingId, setInitialMessages]);
+
+   // Load more history on scroll to top
+   const handleChatScroll = async () => {
+      if (!chatContainerRef.current || isLoadingHistory || !hasMoreHistory) return;
+
+      const { scrollTop } = chatContainerRef.current;
+      if (scrollTop < 50 && oldestSeq !== null) {
+         setIsLoadingHistory(true);
+         const prevScrollHeight = chatContainerRef.current.scrollHeight;
+
+         try {
+            // Fetch messages with seq < oldestSeq
+            const olderMessages = await getChatHistory('MEETING', numericMeetingId, 0, 20);
+            // Filter messages older than current oldest
+            const filtered = olderMessages.filter(m => (m.seq || 0) < oldestSeq);
+
+            if (filtered.length > 0) {
+               prependMessages(filtered);
+               setOldestSeq(Math.min(...filtered.map(m => m.seq || 0)));
+
+               // Restore scroll position
+               requestAnimationFrame(() => {
+                  if (chatContainerRef.current) {
+                     const newScrollHeight = chatContainerRef.current.scrollHeight;
+                     chatContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
+                  }
+               });
+            }
+            setHasMoreHistory(filtered.length >= 20);
+         } catch (e) {
+            console.error("Failed to load more history", e);
+         } finally {
+            setIsLoadingHistory(false);
+         }
+      }
+   };
+
 
    // removed manual messages state, using wsMessages derived
 
    const messagesEndRef = useRef<HTMLDivElement>(null);
 
-   // Timer Logic (Simple Client Side for now)
-   useEffect(() => {
-      let interval: ReturnType<typeof setInterval>;
-      if (meetingDetail?.status === 'ACTIVE') {
-         interval = setInterval(() => {
-            setElapsedTime(prev => prev + 1);
-         }, 1000);
-      }
-      return () => clearInterval(interval);
-   }, [meetingDetail?.status]);
+
+
+   // Helper for robust status check
+   const getNormalizedStatus = (status?: string) => {
+      if (!status) return 'SCHEDULED';
+      const s = status.toUpperCase();
+      if (['ACTIVE', 'OPEN', 'LIVE', 'RUNNING', 'STARTED'].includes(s)) return 'ACTIVE';
+      if (['ENDED', 'CLOSED', 'FINISHED'].includes(s)) return 'ENDED';
+      return 'SCHEDULED'; // Default to SCHEDULED for READY, PLANNED, CREATED etc.
+   };
+
+   // Helper for robust role check
+   const isOwner = (role?: string) => {
+      if (!role) return false;
+      const r = role.toUpperCase();
+      return ['OWNER', 'LEADER', 'HOST', 'CREATOR'].includes(r);
+   };
 
    // Auto-scroll chat
    useEffect(() => {
       messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
    }, [messages]);
 
-   const formatTime = (seconds: number) => {
-      const mins = Math.floor(seconds / 60);
-      const secs = seconds % 60;
-      return `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
-   };
+
 
    // Actions
    const handleStartMeeting = async () => {
@@ -134,8 +229,18 @@ const MeetingPage = () => {
          try {
             await startMeeting(numericMeetingId);
             // Optimistic update or refetch
-            setMeetingDetail(prev => prev ? { ...prev, status: 'ACTIVE' } : null);
-         } catch (e) { console.error(e); }
+            setMeetingDetail(prev => prev ? { ...prev, status: 'ACTIVE', startedAt: new Date().toISOString() } : null);
+         } catch (error: any) {
+            console.error("Failed to start meeting", error);
+            const errorMsg = error.response?.data?.msg || "Failed to start meeting";
+
+            // Check if it's "Already Started" error and update UI automatically
+            if (errorMsg.includes("이미 시작") || errorMsg.includes("already started")) {
+               setMeetingDetail(prev => prev ? { ...prev, status: 'STARTED' } : null);
+            } else {
+               alert(errorMsg);
+            }
+         }
       }
    };
 
@@ -144,28 +249,79 @@ const MeetingPage = () => {
          try {
             const result = await endMeeting(numericMeetingId);
             setMeetingDetail(result);
-         } catch (e) { console.error(e); }
+         } catch (error: any) {
+            console.error("Failed to end meeting", error);
+            const errorMsg = error.response?.data?.msg || "Failed to end meeting";
+            alert(errorMsg);
+         }
+      }
+   };
+
+   const handleCreateIssue = async (data: IssueCreateRequest) => {
+      setIsCreatingIssue(true);
+      try {
+         await createIssue(numericMeetingId, data);
+         // Refresh issues list
+         const updatedIssues = await getIssues(numericMeetingId);
+         setIssues(Array.isArray(updatedIssues) ? updatedIssues : []);
+         setIsCreateIssueModalOpen(false);
+      } catch (e) {
+         console.error("Failed to create issue", e);
+      } finally {
+         setIsCreatingIssue(false);
+      }
+   };
+
+   const handleCreateSubIssue = async (parentId: number, data: SubIssueCreateRequest) => {
+      setIsCreatingIssue(true);
+      try {
+         await createSubIssue(parentId, data);
+         const updatedIssues = await getIssues(numericMeetingId);
+         setIssues(Array.isArray(updatedIssues) ? updatedIssues : []);
+         setIsCreateIssueModalOpen(false);
+      } catch (e) {
+         console.error("Failed to create sub-issue", e);
+      } finally {
+         setIsCreatingIssue(false);
       }
    };
 
    const handleSendMessage = (e: React.FormEvent) => {
       e.preventDefault();
-      if (!chatInput.trim()) return;
+      if (!chatInput.trim() || !currentUser) return;
 
       // Send via WS
-      sendMessage(chatInput, currentUser.id, isQuestionMode ? 'SYSTEM' : null); // Simple mapping for now
+      sendMessage(chatInput, currentUser.id, null);
 
       setChatInput("");
-      setReplyingTo(null);
-      setIsQuestionMode(false);
    };
 
 
    // Derived State helpers
-   const currentStatus = meetingDetail?.status || 'SCHEDULED';
-   const isOpen = currentStatus === 'ACTIVE';
-   const isPlanned = currentStatus === 'SCHEDULED';
-   const isClosed = currentStatus === 'ENDED';
+   const normalizedStatus = getNormalizedStatus(meetingDetail?.status);
+   const currentStatus = normalizedStatus;
+   const isOpen = normalizedStatus === 'ACTIVE';
+   // isPlanned is true if it's NOT active and NOT ended
+   const isPlanned = normalizedStatus === 'SCHEDULED';
+   const isClosed = normalizedStatus === 'ENDED';
+
+   const isLeader = String(meetingDetail?.ownerId) === String(currentUser?.id);
+
+   // Calculate final duration if closed
+   const finalDuration = useMemo(() => {
+      if (isClosed && meetingDetail?.startedAt && meetingDetail?.finishedAt) {
+         const start = new Date(meetingDetail.startedAt).getTime();
+         const end = new Date(meetingDetail.finishedAt).getTime();
+         const seconds = Math.floor((end - start) / 1000);
+         const hours = Math.floor(seconds / 3600);
+         const mins = Math.floor((seconds % 3600) / 60);
+         const secs = seconds % 60;
+         return hours > 0
+            ? `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`
+            : `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+      }
+      return null;
+   }, [isClosed, meetingDetail?.startedAt, meetingDetail?.finishedAt]);
 
    // Mock `info` object for backward compatibility with render code or replace usages
    // Replacing usages is better.
@@ -173,15 +329,15 @@ const MeetingPage = () => {
    const IssueItem = ({ issue, depth = 0 }: { issue: any, depth?: number }) => {
       const isClosed = issue.status === 'CLOSED';
       return (
-         <div className="flex flex-col">
+         <div className="flex flex-col relative">
             <div
                onClick={() => navigate(`/team/${teamId}/meeting/${meetingId}/issue/${issue.id}`)}
                className={`
-                        p-3 rounded-lg border border-[#30363d] 
-                        hover:border-[#a371f7]/50 hover:bg-[#161b22]/80 
-                        transition-all cursor-pointer group flex gap-3
-                        ${depth > 0 ? 'ml-6 border-l-2 border-l-[#30363d]/50 bg-[#0d1117]/20 mt-2' : 'bg-[#0d1117]/40'}
-                    `}
+                     p-3 rounded-lg border border-[#30363d] 
+                     hover:border-[#a371f7]/50 hover:bg-[#161b22]/80 
+                     transition-all cursor-pointer group flex gap-3
+                     ${depth > 0 ? 'bg-[#0d1117]/20 border-l-4 border-l-[#30363d]' : 'bg-[#0d1117]/40'}
+                  `}
             >
                <div className="pt-0.5">
                   {isClosed ? (
@@ -199,7 +355,7 @@ const MeetingPage = () => {
                         <GitBranch size={12} className={issue.branchCount > 0 ? "text-[#a371f7]" : ""} />
                         {issue.branchCount}
                      </span>
-                     {issue.subIssues.length > 0 && (
+                     {issue.subIssues?.length > 0 && (
                         <span className="flex items-center gap-1">
                            <FolderTree size={12} /> {issue.subIssues.length}
                         </span>
@@ -208,8 +364,10 @@ const MeetingPage = () => {
                   </div>
                </div>
             </div>
+
+            {/* Sub-issues container with explicit indentation and guide line */}
             {issue.subIssues && issue.subIssues.length > 0 && (
-               <div className="flex flex-col space-y-2 mt-2">
+               <div className="flex flex-col mt-2 ml-4 pl-4 border-l-2 border-[#30363d]/30 space-y-2">
                   {issue.subIssues.map((sub: any) => (
                      <IssueItem key={sub.id} issue={sub} depth={depth + 1} />
                   ))}
@@ -243,7 +401,7 @@ const MeetingPage = () => {
                <nav className="flex items-center text-sm text-[#8b949e]">
                   <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">Main</span>
                   <ChevronRight size={16} className="mx-2" />
-                  <span onClick={() => navigate(`/team/${teamId}`)} className="hover:text-white cursor-pointer transition-colors">Team</span>
+                  <span onClick={() => navigate(`/team/${teamId}`)} className="hover:text-white cursor-pointer transition-colors">{teamName}</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span className="font-bold text-white">{meetingDetail.name}</span>
                </nav>
@@ -253,7 +411,7 @@ const MeetingPage = () => {
                   {isOpen ? (
                      <div className="flex items-center gap-2 bg-[#1f6feb]/20 text-[#58a6ff] px-3 py-1 rounded-full border border-[#1f6feb]/40 animate-pulse">
                         <span className="w-2 h-2 rounded-full bg-[#58a6ff]"></span>
-                        <span className="font-bold text-sm">OPEN {formatTime(elapsedTime)}</span>
+                        <span className="font-bold text-sm">OPEN</span>
                      </div>
                   ) : isPlanned ? (
                      <div className="flex items-center gap-2 bg-[#d29922]/20 text-[#d29922] px-3 py-1 rounded-full border border-[#d29922]/40">
@@ -269,7 +427,7 @@ const MeetingPage = () => {
 
                   {/* Action Buttons (Start/End) */}
                   <div className="flex items-center gap-3">
-                     {isPlanned && (
+                     {isLeader && isPlanned && (
                         <button
                            onClick={handleStartMeeting}
                            className="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
@@ -277,7 +435,7 @@ const MeetingPage = () => {
                            <Play size={16} fill="currentColor" /> Start Meeting
                         </button>
                      )}
-                     {isOpen && (
+                     {isLeader && isOpen && (
                         <button
                            onClick={handleEndMeeting}
                            className="bg-[#da3633] hover:bg-[#b62324] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
@@ -285,9 +443,9 @@ const MeetingPage = () => {
                            <Square size={16} fill="currentColor" /> End Meeting
                         </button>
                      )}
-                     {isClosed && (
+                     {isClosed && finalDuration && (
                         <span className="text-[#8b949e] text-sm flex items-center gap-2">
-                           {/* Duration: {info.duration} */}
+                           Duration: {finalDuration}
                         </span>
                      )}
                   </div>
@@ -302,78 +460,97 @@ const MeetingPage = () => {
                   {!isClosed ? (
                      <>
                         {/* Chat Messages */}
-                        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                           {/* Date Separator */}
-                           <div className="flex items-center gap-4 py-4">
-                              <div className="h-px bg-[#30363d] flex-1"></div>
-                              <span className="text-xs text-[#8b949e] font-medium">Today, Jan 30</span>
-                              <div className="h-px bg-[#30363d] flex-1"></div>
-                           </div>
+                        <div
+                           ref={chatContainerRef}
+                           onScroll={handleChatScroll}
+                           className="flex-1 overflow-y-auto p-6 space-y-2"
+                        >
+                           {isLoadingHistory && (
+                              <div className="text-center text-[#8b949e] text-sm py-2">Loading...</div>
+                           )}
+                           {messages.map((msg, index) => {
+                              const isMe = String(msg.userId) === String(currentUser?.id);
+                              // Find the previous NON-SYSTEM message for sender info grouping
+                              let prevMsg: typeof messages[number] | undefined = messages[index - 1];
+                              // Skip system messages when checking for consecutive messages
+                              if (prevMsg?.chatType === 'SYSTEM') {
+                                 prevMsg = index >= 2 ? messages[index - 2] : undefined;
+                              }
+                              const isNewDay = !prevMsg || prevMsg.sendAt.toDateString() !== msg.sendAt.toDateString();
 
-                           {messages.map((msg) => (
-                              <div key={msg.id} className={`flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 ${msg.user === currentUser.name ? 'flex-row-reverse' : ''}`}>
-                                 <div className={`w-8 h-8 rounded-full ${msg.avatarColor} flex items-center justify-center text-white text-xs font-bold mt-1 shadow-md shrink-0`}>
-                                    {msg.user.substring(0, 1)}
-                                 </div>
-                                 <div className={`flex flex-col max-w-[70%] ${msg.user === currentUser.name ? 'items-end' : 'items-start'}`}>
-                                    <div className="flex items-center gap-2 mb-1 px-1">
-                                       <span className="text-xs font-bold text-[#c9d1d9]">{msg.user}</span>
-                                       <span className="text-[10px] text-[#8b949e]">{msg.timestamp}</span>
-                                       {/* Type Badge */}
-                                       {msg.type === 'QUESTION' && <span className="text-[10px] bg-[#d29922]/20 text-[#d29922] border border-[#d29922]/30 px-1.5 rounded font-bold">QUESTION</span>}
-                                       {msg.type === 'ANSWER' && <span className="text-[10px] bg-[#238636]/20 text-[#3fb950] border border-[#238636]/30 px-1.5 rounded font-bold">ANSWER</span>}
-                                    </div>
-
-                                    {/* Quote the referenced question if it is an answer */}
-                                    {msg.type === 'ANSWER' && msg.refId && (
-                                       <div className="text-xs text-[#8b949e] bg-[#0d1117]/50 p-2 rounded-lg mb-1 border-l-2 border-[#30363d] w-full">
-                                          Replying to Question #{msg.refId}
+                              return (
+                                 <div key={msg.id} className="flex flex-col">
+                                    {/* Hide date separator for SYSTEM messages */}
+                                    {isNewDay && msg.chatType !== 'SYSTEM' && (
+                                       <div className="flex items-center gap-4 py-4">
+                                          <div className="h-px bg-[#30363d] flex-1"></div>
+                                          <span className="text-xs text-[#8b949e] font-medium">
+                                             {msg.sendAt.toLocaleDateString(undefined, { month: 'short', day: 'numeric', weekday: 'short' })}
+                                          </span>
+                                          <div className="h-px bg-[#30363d] flex-1"></div>
                                        </div>
                                     )}
 
-                                    <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-md w-full relative group/bubble
-                                        ${msg.user === currentUser.name
-                                          ? 'bg-[#1f6feb] text-white rounded-tr-none'
-                                          : 'bg-[#161b22] border border-[#30363d] text-[#c9d1d9] rounded-tl-none'}`}>
-                                       <ReactMarkdown
-                                          components={{
-                                             code({ node, inline, className, children, ...props }: any) {
-                                                const match = /language-(\w+)/.exec(className || '');
-                                                return !inline && match ? (
-                                                   <SyntaxHighlighter
-                                                      style={oneDark}
-                                                      language={match[1]}
-                                                      PreTag="div"
-                                                      {...props}
-                                                      customStyle={{ margin: 0, borderRadius: '0.375rem', background: '#0d1117' }}
-                                                   >
-                                                      {String(children).replace(/\n$/, '')}
-                                                   </SyntaxHighlighter>
-                                                ) : (
-                                                   <code className={`${className} bg-black/20 rounded px-1 py-0.5`} {...props}>
-                                                      {children}
-                                                   </code>
-                                                );
-                                             }
-                                          }}
-                                       >
-                                          {msg.content}
-                                       </ReactMarkdown>
+                                    {/* System Message Rendering */}
+                                    {msg.chatType === 'SYSTEM' ? (
+                                       <div className="flex justify-center my-4">
+                                          <span className="bg-[#30363d]/50 text-[#8b949e] text-xs px-4 py-1.5 rounded-full border border-[#30363d] font-medium">
+                                             {msg.content}
+                                          </span>
+                                       </div>
+                                    ) : (
+                                       <div className={`flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 mb-1 ${isMe ? 'flex-row-reverse' : ''}`}>
+                                          {(!prevMsg || prevMsg.userId !== msg.userId || isNewDay) ? (
+                                             <div className={`w-8 h-8 rounded-full ${msg.avatarColor} flex items-center justify-center text-white text-xs font-bold mt-1 shadow-md shrink-0`}>
+                                                {msg.user.substring(0, 1)}
+                                             </div>
+                                          ) : (
+                                             <div className="w-8 shrink-0" />
+                                          )}
 
-                                       {/* Reply Action: Only on Questions */}
-                                       {msg.type === 'QUESTION' && (
-                                          <button
-                                             onClick={() => setReplyingTo(msg)}
-                                             className="absolute -right-8 top-0 p-1.5 text-[#8b949e] hover:text-white bg-[#30363d] rounded-full opacity-0 group-hover/bubble:opacity-100 transition-opacity shadow-lg z-10"
-                                             title="Reply to this Question"
-                                          >
-                                             <Send size={12} className="rotate-180" />
-                                          </button>
-                                       )}
-                                    </div>
+                                          <div className={`flex flex-col max-w-[70%] ${isMe ? 'items-end' : 'items-start'}`}>
+                                             {(!prevMsg || prevMsg.userId !== msg.userId || isNewDay) && (
+                                                <div className="flex items-center gap-2 mb-1 px-1">
+                                                   <span className="text-xs font-bold text-[#c9d1d9]">{msg.user}</span>
+                                                   <span className="text-[10px] text-[#8b949e]">{msg.timestamp}</span>
+                                                </div>
+                                             )}
+
+                                             <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-md w-full relative group/bubble
+                                           ${isMe
+                                                   ? 'bg-[#1f6feb] text-white rounded-tr-none'
+                                                   : 'bg-[#161b22] border border-[#30363d] text-[#c9d1d9] rounded-tl-none'}`}>
+                                                <ReactMarkdown
+                                                   components={{
+                                                      code({ node, inline, className, children, ...props }: any) {
+                                                         const match = /language-(\w+)/.exec(className || '');
+                                                         return !inline && match ? (
+                                                            <SyntaxHighlighter
+                                                               style={oneDark}
+                                                               language={match[1]}
+                                                               PreTag="div"
+                                                               {...props}
+                                                               customStyle={{ margin: 0, borderRadius: '0.375rem', background: '#0d1117' }}
+                                                            >
+                                                               {String(children).replace(/\n$/, '')}
+                                                            </SyntaxHighlighter>
+                                                         ) : (
+                                                            <code className={`${className} bg-black/20 rounded px-1 py-0.5`} {...props}>
+                                                               {children}
+                                                            </code>
+                                                         );
+                                                      }
+                                                   }}
+                                                >
+                                                   {msg.content}
+                                                </ReactMarkdown>
+                                             </div>
+                                          </div>
+                                       </div>
+                                    )}
                                  </div>
-                              </div>
-                           ))}
+                              )
+                           })}
                            <div ref={messagesEndRef} />
                         </div>
 
@@ -398,18 +575,7 @@ const MeetingPage = () => {
                               </div>
                            )}
 
-                           {/* Reply Context Bar */}
-                           {replyingTo && (
-                              <div className="flex items-center justify-between bg-[#1f6feb]/10 border border-[#1f6feb]/30 rounded-t-xl mx-2 p-2 px-4 shadow-inner">
-                                 <div className="text-xs text-[#58a6ff] flex items-center gap-2">
-                                    <Send size={12} className="rotate-180" />
-                                    Replying to <strong>{replyingTo.user}</strong>'s Question
-                                 </div>
-                                 <button onClick={() => setReplyingTo(null)} className="text-[#8b949e] hover:text-white"><Plus size={14} className="rotate-45" /></button>
-                              </div>
-                           )}
-
-                           <div className={`bg-[#161b22] border border-[#30363d] rounded-xl p-2 shadow-lg flex flex-col gap-2 ${replyingTo ? 'rounded-t-none border-t-0' : ''}`}>
+                           <div className="bg-[#161b22] border border-[#30363d] rounded-xl p-2 shadow-lg flex flex-col gap-2">
                               <textarea
                                  value={chatInput}
                                  onChange={(e) => handleInput(e.target.value)}
@@ -426,35 +592,20 @@ const MeetingPage = () => {
                                  }}
                                  placeholder={
                                     currentStatus !== 'ACTIVE' ? "Meeting is not live." :
-                                       replyingTo ? "Write an answer..." :
-                                          isQuestionMode ? "Ask a question..." :
-                                             "Type a message... (@ to mention)"
+                                       "Type a message... (@ to mention)"
                                  }
                                  disabled={currentStatus !== 'ACTIVE'}
                                  className="w-full bg-transparent text-sm text-[#c9d1d9] placeholder-[#8b949e] p-2 focus:outline-none resize-none min-h-[44px] max-h-[120px] disabled:opacity-50 disabled:cursor-not-allowed"
                               />
                               <div className="flex justify-between items-center px-2 pb-1">
-                                 <div className="flex gap-2 text-[#8b949e]">
-                                    {/* Feature: Question Mode Toggle */}
-                                    <button
-                                       onClick={() => setIsQuestionMode(!isQuestionMode)}
-                                       className={`p-1 rounded transition-colors ${isQuestionMode ? 'text-[#d29922] bg-[#d29922]/10' : 'hover:text-white hover:bg-[#30363d]'}`}
-                                       title="Ask a Question"
-                                    >
-                                       <CircleDot size={18} />
-                                    </button>
-                                    <div className="w-px h-4 bg-[#30363d] mx-1"></div>
-                                    <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Image size={18} /></button>
-                                    <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Paperclip size={18} /></button>
-                                    <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Smile size={18} /></button>
-                                 </div>
+                                 <div></div>
                                  <button
                                     onClick={handleSendMessage}
                                     disabled={currentStatus !== 'ACTIVE' || !chatInput.trim()}
                                     className={`p-2 rounded-lg transition-all flex items-center gap-2
-                                    ${currentStatus === 'ACTIVE' && chatInput.trim() ? (replyingTo ? 'bg-[#3fb950] text-[#0d1117] hover:bg-[#56d364]' : (isQuestionMode ? 'bg-[#d29922] text-[#0d1117] hover:bg-[#eac54f]' : 'bg-[#1f6feb] text-white hover:bg-[#388bfd]')) : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
+                                     ${currentStatus === 'ACTIVE' && chatInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
                                  >
-                                    <span className="text-xs font-bold px-1">{replyingTo ? 'Answer' : (isQuestionMode ? 'Ask' : 'Send')}</span>
+                                    <span className="text-xs font-bold px-1">Send</span>
                                     <Send size={14} />
                                  </button>
                               </div>
@@ -506,68 +657,80 @@ const MeetingPage = () => {
 
                   <div className="flex-1 overflow-y-auto p-4 space-y-3 custom-scrollbar">
                      {sidebarTab === 'agenda' ? (
-                        issues.length === 0 ? (
-                           <div className="text-center py-10 text-[#8b949e] border border-dashed border-[#30363d] rounded-xl">
-                              No agenda items.
-                           </div>
-                        ) : (
-                           issues.map(issue => (
-                              <IssueItem key={issue.id} issue={issue} />
-                           ))
-                        )
+                        <div className="space-y-3">
+                           <button
+                              onClick={() => setIsCreateIssueModalOpen(true)}
+                              className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#238636] hover:bg-[#2ea043] text-white rounded-lg font-medium text-sm transition-colors"
+                           >
+                              <Plus size={16} />
+                              Create Issue
+                           </button>
+                           {issues.length === 0 ? (
+                              <div className="text-center py-10 text-[#8b949e] border border-dashed border-[#30363d] rounded-xl">
+                                 No agenda items.
+                              </div>
+                           ) : (
+                              issues.map(issue => (
+                                 <IssueItem key={issue.id} issue={issue} />
+                              ))
+                           )}
+                        </div>
                      ) : (
                         // Participants List
-                        // Participants List
                         <div className="space-y-4">
-                           {/* Import teamMembers at top of file needed? It is already used in Team.tsx, let's assume availability or add import manually if needed. Wait, I need to check imports first using view_file... actually I can add import in a separate block if missing. I'll assume current context and map teamMembers. Wait, I need to make sure teamMembers is imported in Meeting.tsx first. */
-                              // Better to use a multi-step approach: 1. Add import, 2. Replace list.
-                           }
-                           {/* Let's just do the list logic here assuming I added import. */
-                              teamMembers.map((member) => {
-                                 const isMe = member.userId === currentUser.id;
-                                 const isLeader = member.role === 'LEADER';
-                                 // Simulate Online Status (Random for others, True for Me)
-                                 const isOnline = isMe || [2, 3].includes(member.userId);
+                           {meetingDetail.members.map((member) => {
+                              const isMe = String(member.userId) === String(currentUser?.id);
+                              const isMemberLeader = isOwner(member.role);
+                              const isOnline = member.status === 'JOINED';
 
-                                 return (
-                                    <div key={member.userId} className={`flex items-center gap-3 p-3 border border-[#30363d] rounded-xl transition-colors ${isMe ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30' : 'bg-[#0d1117]/40 hover:bg-[#161b22]/80'}`}>
-                                       <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-inner ${isMe ? 'bg-[#1f6feb]' : 'bg-gradient-to-br from-blue-500 to-purple-500'}`}>
-                                          {member.displayName.substring(0, 1)}
-                                       </div>
-                                       <div>
-                                          <div className="flex items-center gap-2">
-                                             <span className={`font-bold ${isMe ? 'text-[#58a6ff]' : 'text-[#c9d1d9]'}`}>{member.displayName}</span>
-                                             {isMe && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">ME</span>}
-                                          </div>
-                                          <div className="text-xs text-[#8b949e]">{member.email}</div>
-                                       </div>
-
-                                       {/* Right Side: Role & Status */}
-                                       <div className="ml-auto flex items-center gap-3">
-                                          {isLeader ? (
-                                             <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">LEADER</span>
-                                          ) : (
-                                             <span className="text-[10px] border border-[#30363d] bg-[#161b22] text-[#8b949e] px-2 py-0.5 rounded font-bold">MEMBER</span>
-                                          )}
-
-                                          {/* Status Dot */}
-                                          <div className="relative group/status">
-                                             <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]' : 'bg-[#30363d] border border-[#8b949e]/30'}`}></div>
-                                             <span className="absolute right-0 top-4 scale-0 group-hover/status:scale-100 bg-[#161b22] border border-[#30363d] text-xs text-[#c9d1d9] px-2 py-1 rounded transition-transform whitespace-nowrap z-50">
-                                                {isOnline ? 'Online' : 'Offline'}
-                                             </span>
-                                          </div>
+                              return (
+                                 <div key={member.userId} className={`flex items-center gap-3 p-3 border border-[#30363d] rounded-xl transition-colors ${isMe ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30' : 'bg-[#0d1117]/40 hover:bg-[#161b22]/80'}`}>
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-inner ${isMe ? 'bg-[#1f6feb]' : 'bg-gradient-to-br from-blue-500 to-purple-500'}`}>
+                                       {member.displayName.substring(0, 1)}
+                                    </div>
+                                    <div>
+                                       <div className="flex items-center gap-2">
+                                          <span className={`font-bold ${isMe ? 'text-[#58a6ff]' : 'text-[#c9d1d9]'}`}>{member.displayName}</span>
+                                          {isMe && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">ME</span>}
                                        </div>
                                     </div>
-                                 );
-                              })
-                           }
+
+                                    {/* Right Side: Role & Status */}
+                                    <div className="ml-auto flex items-center gap-3">
+                                       {isMemberLeader ? (
+                                          <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">LEADER</span>
+                                       ) : (
+                                          <span className="text-[10px] border border-[#30363d] bg-[#161b22] text-[#8b949e] px-2 py-0.5 rounded font-bold">MEMBER</span>
+                                       )}
+
+                                       {/* Status Dot */}
+                                       <div className="relative group/status">
+                                          <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]' : 'bg-[#30363d] border border-[#8b949e]/30'}`}></div>
+                                          <span className="absolute right-0 top-4 scale-0 group-hover/status:scale-100 bg-[#161b22] border border-[#30363d] text-xs text-[#c9d1d9] px-2 py-1 rounded transition-transform whitespace-nowrap z-50">
+                                             {isOnline ? 'Online' : 'Offline'}
+                                          </span>
+                                       </div>
+                                    </div>
+                                 </div>
+                              );
+                           })}
                         </div>
                      )}
                   </div>
                </aside>
             </div>
          </main>
+
+         {/* Create Issue Modal */}
+         <CreateIssueModal
+            isOpen={isCreateIssueModalOpen}
+            onClose={() => setIsCreateIssueModalOpen(false)}
+            onCreate={handleCreateIssue}
+            onCreateSubIssue={handleCreateSubIssue}
+            isLoading={isCreatingIssue}
+            members={meetingDetail.members}
+            meetingId={numericMeetingId}
+         />
       </div>
    );
 };

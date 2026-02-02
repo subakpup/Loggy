@@ -3,6 +3,7 @@ package com.c208.loggy.config;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
@@ -12,6 +13,8 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @EnableWebSocketMessageBroker
 @RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
+
+    private final StompAuthChannelInterceptor stompAuthChannelInterceptor;
 
     @Value("${app.cors.allowed-origins:*}")
     private String allowedOrigins;
@@ -33,5 +36,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
         // 3. 발행(Publish) 경로: 클라이언트가 말하는 경로
         // ex) /pub/chats/message
         registry.setApplicationDestinationPrefixes("/pub");
+    }
+
+    @Override
+    public void configureClientInboundChannel(ChannelRegistration registration) {
+        // STOMP CONNECT 시 JWT 인증 처리
+        registration.interceptors(stompAuthChannelInterceptor);
     }
 }

@@ -72,7 +72,7 @@ client.interceptors.response.use(
                 // No refresh token available, just logout
                 localStorage.removeItem('accessToken');
                 localStorage.removeItem('refreshToken');
-                // window.location.href = '/login'; // Optional: Let the page handle it or force here
+                window.location.href = '/login'; // Optional: Let the page handle it or force here
             }
         }
         return Promise.reject(error);

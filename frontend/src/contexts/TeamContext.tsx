@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { getMyTeams, createTeam as createTeamApi, type TeamListResponse, type TeamCreateRequest } from '../api/team';
+import { useAuth } from './AuthContext';
 
 interface TeamContextType {
     teams: TeamListResponse[];
@@ -13,9 +14,11 @@ const TeamContext = createContext<TeamContextType | undefined>(undefined);
 export const TeamProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
     const [teams, setTeams] = useState<TeamListResponse[]>([]);
     const [loading, setLoading] = useState(true);
+    const { isAuthenticated } = useAuth();
 
     const refreshTeams = useCallback(async () => {
         try {
+            setLoading(true);
             const data = await getMyTeams();
             setTeams(data);
         } catch (error) {
@@ -41,8 +44,13 @@ export const TeamProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }, []);
 
     useEffect(() => {
-        refreshTeams();
-    }, [refreshTeams]);
+        if (isAuthenticated) {
+            refreshTeams();
+        } else {
+            setTeams([]);
+            setLoading(false);
+        }
+    }, [isAuthenticated, refreshTeams]);
 
     return (
         <TeamContext.Provider value={{ teams, loading, refreshTeams, addTeam }}>

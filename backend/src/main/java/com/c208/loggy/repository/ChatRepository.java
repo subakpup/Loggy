@@ -20,4 +20,7 @@ public interface ChatRepository extends JpaRepository<Chat, Long> {
     // 무한 스크롤
     List<Chat> findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(ChatScopeType scopeType, Long scopeId, Long seq);
 
+    // ANSWER 검증용: scopeType + scopeId + seq로 특정 채팅 조회
+    Optional<Chat> findByScopeTypeAndScopeIdAndSeq(ChatScopeType scopeType, Long scopeId, Long seq);
+
 }

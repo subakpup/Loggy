@@ -10,6 +10,7 @@ import com.c208.loggy.entity.meeting.*;
 import com.c208.loggy.entity.team.TeamMember;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.type.*;
+import com.c208.loggy.dto.redis.ChatMessageDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,8 @@ public class MeetingServiceImpl implements MeetingService {
     private final UserRepository userRepository;
     private final IssueRepository issueRepository;
     private final NotificationService notificationService;
+    private final ChatService chatService;
+    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     /**
      * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
@@ -172,6 +175,27 @@ public class MeetingServiceImpl implements MeetingService {
         }
         meeting.start();
         notifyMeetingStarted(meeting, userId);
+
+        // 시스템 메시지 전송
+        try {
+            ChatMessageDto systemMessage = ChatMessageDto.builder()
+                    .scopeType(ChatScopeType.MEETING)
+                    .scopeId(meetingId)
+                    .userId(userId) // 스타터 ID 사용 (시스템 메시지로 표시됨)
+                    .content("회의가 시작 되었습니다. (" + java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(java.time.LocalDateTime.now()) + ")")
+                    .chatType(ChatType.SYSTEM)
+                    .build();
+
+            // 1. Redis 저장
+            chatService.sendMessage(systemMessage);
+
+            // 2. WebSocket 브로드캐스트
+            messagingTemplate.convertAndSend("/sub/chats/meeting/" + meetingId, systemMessage);
+
+        } catch (Exception e) {
+            // 시스템 메시지 전송 실패해도 회의 시작은 유지
+            System.err.println("Failed to send system message: " + e.getMessage());
+        }
     }
 
     /**
