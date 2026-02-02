@@ -1,6 +1,7 @@
 package com.c208.loggy.controller;
 
 import com.c208.loggy.config.security.auth.CustomUserDetails;
+import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.*;
 import com.c208.loggy.dto.response.*;
@@ -9,10 +10,12 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.ConstraintViolationException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -28,10 +31,18 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @RequestMapping("/api/v1/auth")
 @RequiredArgsConstructor
+@Validated
 @Tag(name = "Auth", description = "인증 API")
 public class AuthController {
 
     private final AuthService authService;
+
+    @ExceptionHandler(ConstraintViolationException.class)
+    public ResponseEntity<ApiResponseDto<?>> handleConstraintViolation(ConstraintViolationException ex) {
+        return ResponseEntity
+                .status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponseDto.error(ErrorCode.COMMON_INVALID_INPUT));
+    }
 
     /**
      * 이메일 중복 확인 API
