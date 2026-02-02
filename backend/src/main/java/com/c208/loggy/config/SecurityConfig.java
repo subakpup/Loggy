@@ -14,7 +14,9 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.http.HttpStatus;
 
 
 /**
@@ -79,6 +81,10 @@ public class SecurityConfig {
                         .requestMatchers("/api/v1/teams/**").permitAll()
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
+                )
+                // 인증되지 않은 요청에 대해 401 응답 반환 (기본값은 403)
+                .exceptionHandling(exception ->
+                        exception.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
                 // → 매 요청마다 JWT를 먼저 확인하여 SecurityContext에 인증 정보 세팅
