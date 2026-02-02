@@ -120,4 +120,10 @@ public class NotificationServiceImpl implements NotificationService {
                                                 Long refId) {
         return notificationRepository.deleteByTypeAndRefWithNullDetail(type, refType, refId);
     }
+
+    @Override
+    @Transactional
+    public int deleteByUserIdAndTypeAndRefDetailId(Long userId, NotificationType type, Long refDetailId) {
+        return notificationRepository.deleteByUserIdAndTypeAndRefDetailId(userId, type, refDetailId);
+    }
 }
