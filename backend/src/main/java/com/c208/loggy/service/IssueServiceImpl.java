@@ -39,7 +39,6 @@ public class IssueServiceImpl implements IssueService {
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
     private final UserRepository userRepository;
-    private final BranchRepository branchRepository;
     private final ChatRepository chatRepository;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;

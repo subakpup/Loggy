@@ -231,6 +231,7 @@ public class BranchServiceImpl implements BranchService {
                 .refId(issue.getMeetingId())
                 .refDetailId(issue.getId())
                 .build());
+    }
 
     /**
      * 회의 멤버 여부를 검증한다.
@@ -246,8 +247,9 @@ public class BranchServiceImpl implements BranchService {
      */
     @Override
     public List<Chat> getBranchChats(Long branchId) {
-        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH,branchId);
-     
+        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH, branchId);
+    }
+
      /**
      * WebSocket을 통해 이슈 참여자들에게 Branch 이벤트를 브로드캐스트
      */

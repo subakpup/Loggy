@@ -1,6 +1,7 @@
 package com.c208.loggy.controller;
 
 import com.c208.loggy.config.security.auth.CustomUserDetails;
+import com.c208.loggy.config.util.SecurityUtil;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.*;
 import com.c208.loggy.dto.response.*;
