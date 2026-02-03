@@ -189,6 +189,9 @@ public class MeetingServiceImpl implements MeetingService {
         meeting.start();
         notifyMeetingStarted(meeting, userId);
 
+        // 회의 상태 변경 WebSocket 브로드캐스트
+        broadcastMeetingStatusChange(meeting, "STARTED");
+
         // 시스템 메시지 전송
         try {
             ChatMessageDto systemMessage = ChatMessageDto.builder()
@@ -225,7 +228,30 @@ public class MeetingServiceImpl implements MeetingService {
             throw new CustomException(ErrorCode.MEETING_NOT_STARTED);
         }
         meeting.end();
+
+        // 회의 상태 변경 WebSocket 브로드캐스트
+        broadcastMeetingStatusChange(meeting, "ENDED");
+
         return MeetingResponse.from(meeting);
+    }
+
+    /**
+     * 회의 상태 변경 WebSocket 브로드캐스트
+     */
+    private void broadcastMeetingStatusChange(Meeting meeting, String eventType) {
+        try {
+            String destination = "/sub/meetings/" + meeting.getId() + "/status";
+            MeetingStatusEventResponse response = MeetingStatusEventResponse.builder()
+                    .eventType(eventType)
+                    .meetingId(meeting.getId())
+                    .status(meeting.getStatus().name())
+                    .startedAt(meeting.getStartedAt())
+                    .finishedAt(meeting.getFinishedAt())
+                    .build();
+            messagingTemplate.convertAndSend(destination, response);
+        } catch (Exception e) {
+            System.err.println("Failed to broadcast meeting status change: " + e.getMessage());
+        }
     }
 
     /**

@@ -20,6 +20,9 @@ import { ProtectedRoute } from './components/common';
 import { AuthProvider } from './contexts/AuthContext';
 import { TeamProvider } from './contexts/TeamContext';
 import { UIProvider, useUI } from './contexts/UIContext';
+import { DmWebSocketProvider } from './contexts/DmWebSocketContext';
+import { NotificationProvider } from './contexts/NotificationContext';
+import { DmSessionProvider } from './contexts/DmSessionContext';
 // Hooks
 import { useAuth } from './hooks';
 
@@ -63,11 +66,17 @@ function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
-        <TeamProvider>
-          <UIProvider>
-            <AppContent />
-          </UIProvider>
-        </TeamProvider>
+        <DmWebSocketProvider>
+          <NotificationProvider>
+            <DmSessionProvider>
+              <TeamProvider>
+                <UIProvider>
+                  <AppContent />
+                </UIProvider>
+              </TeamProvider>
+            </DmSessionProvider>
+          </NotificationProvider>
+        </DmWebSocketProvider>
       </AuthProvider>
     </BrowserRouter>
   );

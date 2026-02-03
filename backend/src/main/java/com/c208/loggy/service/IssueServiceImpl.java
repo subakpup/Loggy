@@ -88,6 +88,11 @@ public class IssueServiceImpl implements IssueService {
         // WebSocket broadcast to all meeting participants
         IssueResponse response = IssueResponse.from(issue);
         broadcastIssueEvent(meetingId, "CREATED", response);
+
+        // Notify all meeting members about new issue
+        
+        // Notify
+        notifyIssueCreated(issue, userId);
         
         return response;
     }
@@ -220,6 +225,8 @@ public class IssueServiceImpl implements IssueService {
         SubIssueResponse response = SubIssueResponse.from(subIssue);
         broadcastIssueEvent(parentIssue.getMeetingId(), "SUB_CREATED", response);
         
+        notifyIssueCreated(subIssue, userId);
+
         return response;
     }
 
@@ -275,6 +282,32 @@ public class IssueServiceImpl implements IssueService {
                     .type(NotificationType.REOPEN)
                     .title("안건 재오픈")
                     .body("안건이 재오픈되었습니다: " + issue.getIssueName())
+                    .refType(NotificationRefType.REPO)
+                    .refId(issue.getMeetingId())
+                    .refDetailId(issue.getId())
+                    .build());
+        }
+    }
+
+    /**
+     * 안건 생성 알림을 전송한다.
+     */
+    private void notifyIssueCreated(Issue issue, Long actorId) {
+        List<Long> memberIds = meetingMemberRepository.findByMeetingId(issue.getMeetingId()).stream()
+                .map(MeetingMember::getUserId)
+                .filter(Objects::nonNull)
+                .distinct()
+                .filter(id -> !id.equals(actorId))
+                .toList();
+
+        if (memberIds.isEmpty()) return;
+
+        for (Long targetUserId : memberIds) {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(targetUserId)
+                    .type(NotificationType.MENTION)
+                    .title("새로운 안건")
+                    .body("새 안건이 등록되었습니다: " + issue.getIssueName())
                     .refType(NotificationRefType.REPO)
                     .refId(issue.getMeetingId())
                     .refDetailId(issue.getId())
