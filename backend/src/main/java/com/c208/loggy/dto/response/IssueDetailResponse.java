@@ -18,4 +18,6 @@ public class IssueDetailResponse {
     private LocalDateTime updatedAt;
     private LocalDateTime closedAt;
     private List<IssueListResponse> subIssues;
+    /** 안건에 속한 브랜치 목록 및 각 브랜치의 커밋 내역 */
+    private List<BranchCommitResponse> branches;
 }
