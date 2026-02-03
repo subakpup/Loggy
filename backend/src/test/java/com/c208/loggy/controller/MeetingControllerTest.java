@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Meeting API tests (MEET-01~08): create/list/detail/join/start/end/status/members.
 @WebMvcTest(MeetingController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -45,6 +46,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private MeetingService meetingService;
 
+    // 회의 생성: 정상 요청 성공
     @Test
     void createMeeting_success() throws Exception {
         MeetingResponse response = MeetingResponse.builder()
@@ -65,6 +67,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 생성: 이름 공백/빈값이면 400 반환
     @Test
     void createMeeting_blankName_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/teams/1/meetings")
@@ -76,6 +79,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 회의 생성: 참여자 목록 비어있음이면 400 반환
     @Test
     void createMeeting_emptyParticipants_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/teams/1/meetings")
@@ -87,6 +91,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 회의 목록 조회: 정상 요청 성공
     @Test
     void getMeetings_success() throws Exception {
         when(meetingService.findByTeamId(1L, 1L)).thenReturn(List.of());
@@ -97,6 +102,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 상세 조회: 정상 요청 성공
     @Test
     void getMeeting_success() throws Exception {
         MeetingDetailResponse response = MeetingDetailResponse.builder()
@@ -115,6 +121,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 입장: 정상 요청 성공
     @Test
     void joinMeeting_success() throws Exception {
         doNothing().when(meetingService).join(1L, 1L);
@@ -125,6 +132,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 시작: 정상 요청 성공
     @Test
     void startMeeting_success() throws Exception {
         doNothing().when(meetingService).start(1L, 1L);
@@ -134,6 +142,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(status().isOk());
     }
 
+    // 회의 종료: 정상 요청 성공
     @Test
     void endMeeting_success() throws Exception {
         MeetingResponse response = MeetingResponse.builder()
@@ -151,6 +160,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 상태 조회: 정상 요청 성공
     @Test
     void getMeetingStatus_success() throws Exception {
         when(meetingService.getStatus(1L, 1L))
@@ -166,6 +176,7 @@ class MeetingControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의 멤버 조회: 정상 요청 성공
     @Test
     void getMembers_success() throws Exception {
         when(meetingService.getMembers(1L, 1L)).thenReturn(List.of());

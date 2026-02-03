@@ -29,6 +29,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Branch API controller tests (BRANCH-01~05): create, list, detail, join.
 @WebMvcTest(BranchController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -43,6 +44,7 @@ class BranchControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private BranchService branchService;
 
+    // 브랜치 생성: 정상 요청 성공
     @Test
     void createBranch_success() throws Exception {
         BranchResponse response = BranchResponse.builder()
@@ -62,6 +64,7 @@ class BranchControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 브랜치 생성: 이름 공백/빈값이면 400 반환
     @Test
     void createBranch_blankName_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/issues/1/branches")
@@ -73,6 +76,7 @@ class BranchControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 브랜치 목록 조회: 정상 요청 성공
     @Test
     void getBranches_success() throws Exception {
         when(branchService.findByIssueId(1L, 1L)).thenReturn(List.of());
@@ -83,6 +87,7 @@ class BranchControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 브랜치 상세 조회: 정상 요청 성공
     @Test
     void getBranch_success() throws Exception {
         BranchDetailResponse response = BranchDetailResponse.builder()
@@ -101,6 +106,7 @@ class BranchControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 브랜치 참여: 정상 요청 성공
     @Test
     void joinBranch_success() throws Exception {
         doNothing().when(branchService).join(1L, 1L);
