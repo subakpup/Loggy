@@ -3,6 +3,7 @@ package com.c208.loggy.controller;
 import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.ProposalCreateRequest;
+import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
 import com.c208.loggy.service.ProposalService;
@@ -48,5 +49,17 @@ public class ProposalController {
         Long userId = userDetails.getUser().getId();
         return ResponseEntity.ok(
                 ApiResponseDto.success(proposalService.findById(proposalId, userId)));
+    }
+
+    /**
+     * PR 검토
+     */
+    @PostMapping("/proposals/{proposalId}/decision-record")
+    @Operation(summary = "PR 검토 api", description = "결정권자의 pr 검토(승인/거절)")
+    public ResponseEntity<ApiResponseDto<?>> reviewProposal(@PathVariable Long proposalId, @RequestBody ProposalReviewRequest request , @AuthenticationPrincipal CustomUserDetails userDetails){
+        Long userId = userDetails.getUser().getId();
+
+        return ResponseEntity.ok(ApiResponseDto.successMsg("pr검토가 완료되었습니다."));
+
     }
 }

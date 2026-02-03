@@ -29,7 +29,7 @@ spring:
   # 2. JPA
   jpa:
     hibernate:
-      ddl-auto: update # 개발 중엔 update, 배포 땐 validate/none
+      ddl-auto: validate # 개발 중엔 update, 배포 땐 validate/none
     properties:
       hibernate:
         format_sql: true
