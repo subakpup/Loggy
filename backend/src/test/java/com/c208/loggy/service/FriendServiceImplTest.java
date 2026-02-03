@@ -100,6 +100,7 @@ class FriendServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FRIEND_REQUEST_ALREADY_EXISTS);
     }
 
+    // 친구 요청: 정상 요청 저장 및 알림 호출
     @Test
     void sendRequest_Success_CreatesRequestAndNotification() {
         FriendRequestCreateDto request = mock(FriendRequestCreateDto.class);
@@ -129,6 +130,7 @@ class FriendServiceImplTest {
         verify(notificationService).create(any(NotificationCreateCommand.class));
     }
 
+    // 친구 요청: 역방향 PENDING 존재 시 자동 수락
     @Test
     void sendRequest_ReversePending_AcceptsAndCreatesFriendship() {
         FriendRequestCreateDto request = mock(FriendRequestCreateDto.class);
@@ -203,6 +205,7 @@ class FriendServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
     }
 
+    // 친구 요청 응답: 수락 처리
     @Test
     void respondRequest_Accept_Success() {
         FriendRequestRespondDto request = mock(FriendRequestRespondDto.class);
@@ -224,6 +227,7 @@ class FriendServiceImplTest {
         verify(notificationService).create(any(NotificationCreateCommand.class));
     }
 
+    // 친구 요청 응답: 거절 처리
     @Test
     void respondRequest_Reject_Success() {
         FriendRequestRespondDto request = mock(FriendRequestRespondDto.class);
@@ -266,6 +270,7 @@ class FriendServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FRIEND_REQUEST_NOT_SENDER);
     }
 
+    // 친구 요청 취소: 상태 CANCELED 반영
     @Test
     void cancelRequest_Success() {
         FriendRequest friendRequest = FriendRequest.builder()
@@ -283,6 +288,7 @@ class FriendServiceImplTest {
                 eq(2L), eq(NotificationType.FRIEND_REQ), eq(15L));
     }
 
+    // 받은 요청 조회: 응답 리스트 반환
     @Test
     void getReceivedRequests_ReturnsResponses() {
         FriendRequest friendRequest = FriendRequest.builder()
@@ -305,6 +311,7 @@ class FriendServiceImplTest {
         assertThat(responses.get(0).getReceiverId()).isEqualTo(1L);
     }
 
+    // 보낸 요청 조회: 응답 리스트 반환
     @Test
     void getSentRequests_ReturnsResponses() {
         FriendRequest friendRequest = FriendRequest.builder()
@@ -327,6 +334,7 @@ class FriendServiceImplTest {
         assertThat(responses.get(0).getReceiverId()).isEqualTo(2L);
     }
 
+    // 친구 목록 조회: 리스트 반환
     @Test
     void getFriends_ReturnsFriendList() {
         Friendship friendship = Friendship.builder()
@@ -354,6 +362,7 @@ class FriendServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.FRIEND_NOT_FOUND);
     }
 
+    // 친구 삭제: 관계 삭제 처리
     @Test
     void deleteFriend_Success() {
         when(friendshipRepository.existsByOrderedIds(1L, 2L)).thenReturn(true);

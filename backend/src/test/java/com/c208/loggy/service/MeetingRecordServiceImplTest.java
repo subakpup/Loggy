@@ -135,6 +135,7 @@ class MeetingRecordServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ISSUE_RECORD_NOT_FOUND);
     }
 
+    // 회의록 초안 조회: 마크다운 내용 반환
     @Test
     void getDraft_Success_ReturnsMarkdown() {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("M").build();
@@ -221,6 +222,7 @@ class MeetingRecordServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETINGRECORD_NOT_FOUND);
     }
 
+    // 회의록 조회: 저장된 기록 반환
     @Test
     void getMeetingRecords_Success() {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("M").build();
@@ -275,6 +277,7 @@ class MeetingRecordServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETINGRECORD_DUPLICATED);
     }
 
+    // 회의록 저장: 기록 저장 처리
     @Test
     void saveMeetingRecords_Success() {
         MeetingRecordRequest request = mock(MeetingRecordRequest.class);

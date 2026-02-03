@@ -79,6 +79,7 @@ class HistoryServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEAM_NOT_MEMBER_BY_MEETINGID);
     }
 
+    // GitGraph 조회: 이슈/브랜치 정렬 포함 반환
     @Test
     void getGitGraph_Success_ReturnsSortedGraph() {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("M").build();
@@ -142,6 +143,7 @@ class HistoryServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ISSUE_NOT_FOUND);
     }
 
+    // 이슈 히스토리 조회: 결정문 + 커밋 채팅 반환
     @Test
     void getIssueHistory_Success_ReturnsDecisionAndChats() {
         when(issueRepository.existsById(1L)).thenReturn(true);
@@ -185,6 +187,7 @@ class HistoryServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BRANCH_NOT_FOUND);
     }
 
+    // 브랜치 히스토리 조회: 커밋 채팅 반환
     @Test
     void getBranchHistory_Success_ReturnsCommitChats() {
         when(branchRepository.existsById(1L)).thenReturn(true);

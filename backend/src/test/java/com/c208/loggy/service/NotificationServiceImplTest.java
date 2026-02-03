@@ -81,6 +81,7 @@ class NotificationServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOTIFICATION_ACCESS_DENIED);
     }
 
+    // 알림 생성: 저장 및 publisher 호출
     @Test
     void create_Success_PersistsAndPublishes() {
         NotificationCreateCommand command = NotificationCreateCommand.builder()
@@ -100,6 +101,7 @@ class NotificationServiceImplTest {
         verify(notificationPublisher, times(1)).send(eq(1L), any(NotificationResponse.class));
     }
 
+    // 알림 목록 조회: limit clamp 적용
     @Test
     void findByUserId_Success_ClampsLimit() {
         when(notificationRepository.findByUserIdOrderByCreatedAtDesc(eq(1L), any(Pageable.class)))
@@ -112,6 +114,7 @@ class NotificationServiceImplTest {
         assertThat(captor.getValue().getPageSize()).isEqualTo(100);
     }
 
+    // 알림 읽음 처리: readAt 업데이트
     @Test
     void markAsRead_Success_UpdatesReadAt() {
         Notification notification = mockNotification(1L);
@@ -123,6 +126,7 @@ class NotificationServiceImplTest {
         assertThat(response.getReadAt()).isNotNull();
     }
 
+    // 알림 삭제: 삭제 호출
     @Test
     void delete_Success_RemovesNotification() {
         Notification notification = mockNotification(1L);
@@ -133,6 +137,7 @@ class NotificationServiceImplTest {
         verify(notificationRepository, times(1)).delete(notification);
     }
 
+    // 알림 전체 읽음: 업데이트 건수 반환
     @Test
     void markAllAsRead_Success_ReturnsCount() {
         when(notificationRepository.markAllAsReadByUserId(eq(1L), any())).thenReturn(3);
@@ -142,6 +147,7 @@ class NotificationServiceImplTest {
         assertThat(count).isEqualTo(3);
     }
 
+    // 알림 전체 삭제: 삭제 건수 반환
     @Test
     void deleteAll_Success_ReturnsCount() {
         when(notificationRepository.deleteByUserId(1L)).thenReturn(2);
@@ -151,6 +157,7 @@ class NotificationServiceImplTest {
         assertThat(count).isEqualTo(2);
     }
 
+    // 읽지 않은 알림 수: count 반환
     @Test
     void countUnread_Success_ReturnsCount() {
         when(notificationRepository.countByUserIdAndIsReadFalse(1L)).thenReturn(5);

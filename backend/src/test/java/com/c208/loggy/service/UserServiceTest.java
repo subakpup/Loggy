@@ -67,6 +67,7 @@ class UserServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
     }
 
+    // 내 프로필 조회: 정상 반환
     @Test
     void getMyProfile_Success_ReturnsProfile() {
         User user = buildUser(1L, "user");
@@ -78,6 +79,7 @@ class UserServiceTest {
         assertThat(response.getDisplayName()).isEqualTo("user");
     }
 
+    // 프로필 수정: displayName 변경 반영
     @Test
     void updateMyProfile_Success_UpdatesDisplayName() {
         User user = buildUser(1L, "old");
@@ -91,6 +93,7 @@ class UserServiceTest {
         assertThat(user.getDisplayName()).isEqualTo("new");
     }
 
+    // 상태 변경: 사용자 상태 업데이트
     @Test
     void changeStatus_Success_UpdatesStatus() {
         User user = buildUser(1L, "user");
@@ -104,6 +107,7 @@ class UserServiceTest {
         assertThat(user.getStatus()).isEqualTo(UserStatus.ONLINE);
     }
 
+    // 사용자 검색: 커서 기반 결과 반환
     @Test
     void searchUsers_Success_ReturnsCursor() {
         User user1 = buildUser(1L, "u1");

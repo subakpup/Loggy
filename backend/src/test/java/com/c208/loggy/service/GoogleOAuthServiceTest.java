@@ -36,6 +36,7 @@ class GoogleOAuthServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.AUTH_SOCIAL_TOKEN_INVALID);
     }
 
+    // Google 토큰 검증: 정상 토큰이면 사용자 정보 반환
     @Test
     void verifyIdToken_Success_ReturnsUserInfo() throws Exception {
         ReflectionTestUtils.setField(googleOAuthService, "verifier", verifier);

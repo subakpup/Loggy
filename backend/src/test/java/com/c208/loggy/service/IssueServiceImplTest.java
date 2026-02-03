@@ -263,6 +263,7 @@ class IssueServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ISSUE_NOT_CLOSED);
     }
 
+    // 이슈 생성: 정상 저장 및 응답 반환
     @Test
     void create_Success_ReturnsResponse() {
         IssueCreateRequest request = mock(IssueCreateRequest.class);
@@ -278,6 +279,7 @@ class IssueServiceImplTest {
         assertThat(response.getStatus()).isEqualTo(IssueStatus.OPEN.name());
     }
 
+    // 회의 이슈 목록 조회: 트리 구조 반환
     @Test
     void findByMeetingId_Success_ReturnsTree() {
         when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
@@ -309,6 +311,7 @@ class IssueServiceImplTest {
         assertThat(result.get(0).getSubIssues()).hasSize(1);
     }
 
+    // 이슈 상세 조회: 정상 상세 반환
     @Test
     void findById_Success_ReturnsDetail() {
         Issue issue = mockIssue(1L, 1L);
@@ -347,6 +350,7 @@ class IssueServiceImplTest {
         assertThat(response.getSubIssues()).isEmpty();
     }
 
+    // 하위 이슈 생성: 정상 저장 및 응답
     @Test
     void createSubIssue_Success_ReturnsResponse() {
         Issue parent = mockIssue(1L, 1L);
@@ -364,6 +368,7 @@ class IssueServiceImplTest {
         assertThat(response.getStatus()).isEqualTo(IssueStatus.OPEN.name());
     }
 
+    // 이슈 재오픈: 상태 변경 및 알림 발송
     @Test
     void reopen_Success_ChangesStatusAndNotifies() {
         Issue issue = mockIssue(1L, 1L);

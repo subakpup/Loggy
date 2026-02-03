@@ -39,6 +39,7 @@ class EmailVerificationServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.AUTH_SEND_LIMIT_EXCEEDED);
     }
 
+    // 이메일 발송 카운트: 정상 증가 처리
     @Test
     void checkAndIncrementSendCount_Success_Increments() {
         ValueOperations<String, String> valueOps = mock(ValueOperations.class);

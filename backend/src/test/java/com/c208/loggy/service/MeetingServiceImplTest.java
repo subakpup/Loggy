@@ -210,6 +210,7 @@ class MeetingServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETING_NOT_MEMBER);
     }
 
+    // 회의 생성: 정상 생성 및 참여자 초대 알림
     @Test
     void create_Success_ReturnsResponseAndSendsInvites() {
         MeetingCreateRequest request = mock(MeetingCreateRequest.class);
@@ -231,6 +232,7 @@ class MeetingServiceImplTest {
         verify(notificationService, times(1)).create(any(NotificationCreateCommand.class));
     }
 
+    // 팀 회의 목록 조회: 정상 리스트 반환
     @Test
     void findByTeamId_Success_ReturnsList() {
         when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
@@ -250,6 +252,7 @@ class MeetingServiceImplTest {
         assertThat(result.get(0).getParticipantCount()).isEqualTo(2);
     }
 
+    // 회의 상세 조회: 멤버 포함 반환
     @Test
     void findById_Success_ReturnsDetail() {
         when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
@@ -271,6 +274,7 @@ class MeetingServiceImplTest {
         assertThat(response.getMembers().get(0).getDisplayName()).isEqualTo("Owner");
     }
 
+    // 회의 입장: 멤버 검증 통과
     @Test
     void join_Success_AllowsAccess() {
         when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
@@ -278,6 +282,7 @@ class MeetingServiceImplTest {
         assertThatCode(() -> meetingService.join(1L, 1L)).doesNotThrowAnyException();
     }
 
+    // 회의 시작: 상태 STARTED 및 알림 발송
     @Test
     void start_Success_UpdatesStatusAndNotifies() {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
@@ -295,6 +300,7 @@ class MeetingServiceImplTest {
         verify(notificationService, times(1)).create(any(NotificationCreateCommand.class));
     }
 
+    // 회의 종료: 상태 FINISHED 반영
     @Test
     void end_Success_UpdatesStatus() {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
@@ -307,6 +313,7 @@ class MeetingServiceImplTest {
         assertThat(response.getStatus()).isEqualTo(MeetingStatus.FINISHED.name());
     }
 
+    // 회의 상태 조회: 이슈 카운트 반환
     @Test
     void getStatus_Success_ReturnsCounts() {
         when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
@@ -321,6 +328,7 @@ class MeetingServiceImplTest {
         assertThat(response.getClosedIssues()).isEqualTo(3);
     }
 
+    // 회의 멤버 조회: 정상 리스트 반환
     @Test
     void getMembers_Success_ReturnsMemberInfo() {
         when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);

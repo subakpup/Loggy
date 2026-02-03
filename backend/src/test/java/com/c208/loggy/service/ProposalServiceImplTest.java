@@ -88,6 +88,7 @@ class ProposalServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PROPOSAL_INVALID_BRANCH);
     }
 
+    // PR 생성: 제안 저장 및 브랜치 매핑
     @Test
     void create_Success() {
         ProposalCreateRequest request = mock(ProposalCreateRequest.class);
@@ -162,6 +163,7 @@ class ProposalServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETING_NOT_MEMBER);
     }
 
+    // PR 상세 조회: 브랜치/사유 포함 반환
     @Test
     void findById_Success() {
         Proposal proposal = Proposal.builder()

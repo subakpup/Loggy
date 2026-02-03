@@ -338,6 +338,7 @@ class AuthServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.AUTH_PASSWORD_INCORRECT);
     }
 
+    // 이메일 중복 확인: 미존재면 available=true
     @Test
     void checkEmail_Available_ReturnsTrue() {
         when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
@@ -347,6 +348,7 @@ class AuthServiceTest {
         assertThat(response.isAvailable()).isTrue();
     }
 
+    // 인증 코드 발송: 정상 발송 및 만료초 반환
     @Test
     void sendVerificationCode_Success_ReturnsExpiration() {
         when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
@@ -358,6 +360,7 @@ class AuthServiceTest {
         verify(emailService, times(1)).sendVerificationCode("test@example.com", "123456");
     }
 
+    // 인증 코드 검증: 정상 코드면 verified=true
     @Test
     void verifyCode_Success_ReturnsVerifiedTrue() {
         when(emailVerificationService.hasStoredCode("test@example.com")).thenReturn(true);
@@ -368,6 +371,7 @@ class AuthServiceTest {
         assertThat(response.isVerified()).isTrue();
     }
 
+    // 회원가입: 정상 가입 처리
     @Test
     void signup_Success_ReturnsUser() {
         SignupRequestDto request = mock(SignupRequestDto.class);
@@ -393,6 +397,7 @@ class AuthServiceTest {
         verify(emailVerificationService, times(1)).clearSendCount("test@example.com");
     }
 
+    // 로그인: 토큰 발급 및 ONLINE 상태 변경
     @Test
     void login_Success_ReturnsTokensAndOnline() {
         LoginRequestDto request = mock(LoginRequestDto.class);
@@ -420,6 +425,7 @@ class AuthServiceTest {
         verify(valueOps, times(1)).set(eq("refresh:1"), eq("refresh"), eq(1000L), eq(TimeUnit.MILLISECONDS));
     }
 
+    // 소셜 로그인: 기존 Identity는 토큰 발급
     @Test
     void socialLogin_ExistingIdentity_ReturnsTokens() {
         SocialLoginRequestDto request = new SocialLoginRequestDto();
@@ -456,6 +462,7 @@ class AuthServiceTest {
         verify(valueOps, times(1)).set(eq("refresh:1"), eq("refresh"), eq(1000L), eq(TimeUnit.MILLISECONDS));
     }
 
+    // 로그아웃: Refresh 토큰 삭제 및 OFFLINE
     @Test
     void logout_Success_DeletesRefreshToken() {
         User user = User.builder()
@@ -473,6 +480,7 @@ class AuthServiceTest {
         verify(redisTemplate, times(1)).delete("refresh:1");
     }
 
+    // 토큰 갱신: 새 access 토큰 반환
     @Test
     void refresh_Success_ReturnsNewAccessToken() {
         RefreshTokenRequestDto request = mock(RefreshTokenRequestDto.class);
@@ -496,6 +504,7 @@ class AuthServiceTest {
         assertThat(response.getAccessToken()).isEqualTo("new-access");
     }
 
+    // 비밀번호 재설정 요청: 메일 발송 및 만료초 반환
     @Test
     void requestPasswordReset_Success_SendsEmail() {
         PasswordResetRequestDto request = mock(PasswordResetRequestDto.class);
@@ -516,6 +525,7 @@ class AuthServiceTest {
         verify(emailService, times(1)).sendPasswordResetLink(eq("test@example.com"), anyString());
     }
 
+    // 비밀번호 재설정: 비밀번호 업데이트 및 토큰 삭제
     @Test
     void resetPassword_Success_UpdatesPassword() {
         PasswordResetDto request = mock(PasswordResetDto.class);
@@ -540,6 +550,7 @@ class AuthServiceTest {
         verify(redisTemplate, times(1)).delete("refresh:1");
     }
 
+    // 비밀번호 변경: 비밀번호 업데이트 및 refresh 삭제
     @Test
     void changePassword_Success_UpdatesPassword() {
         PasswordChangeRequestDto request = mock(PasswordChangeRequestDto.class);

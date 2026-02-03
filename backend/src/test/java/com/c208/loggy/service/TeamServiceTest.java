@@ -353,6 +353,7 @@ class TeamServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.TEAM_NOT_MEMBER);
     }
 
+    // 팀 생성: 정상 생성 및 리더 멤버 저장
     @Test
     void createTeam_Success_ReturnsResponse() {
         TeamCreateRequest request = new TeamCreateRequest();
@@ -367,6 +368,7 @@ class TeamServiceTest {
         verify(teamMemberRepository, times(1)).save(any(TeamMember.class));
     }
 
+    // 내 팀 목록 조회: 정상 리스트 반환
     @Test
     void getMyTeams_Success_ReturnsList() {
         when(teamMemberRepository.findByUserId(1L))
@@ -382,6 +384,7 @@ class TeamServiceTest {
         assertThat(responses.get(0).getMemberCount()).isEqualTo(2);
     }
 
+    // 팀 상세 조회: 멤버/리더 포함 반환
     @Test
     void getTeamDetail_Success_ReturnsDetail() {
         Team team = Team.builder().name("Team").build();
@@ -403,6 +406,7 @@ class TeamServiceTest {
         assertThat(response.getLeaderId()).isEqualTo(1L);
     }
 
+    // 팀 수정: 리더가 이름 변경
     @Test
     void updateTeam_Success_UpdatesName() {
         TeamUpdateRequest request = new TeamUpdateRequest();
@@ -418,6 +422,7 @@ class TeamServiceTest {
         assertThat(response.getName()).isEqualTo("New");
     }
 
+    // 팀 삭제: 리더가 삭제 처리
     @Test
     void deleteTeam_Success_DeletesTeam() {
         when(teamMemberRepository.findByTeamIdAndUserId(1L, 1L))
@@ -428,6 +433,7 @@ class TeamServiceTest {
         verify(teamRepository, times(1)).deleteById(1L);
     }
 
+    // 팀 내 사용자 검색: 페이징 결과 반환
     @Test
     void searchUsers_Success_ReturnsPage() {
         when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
@@ -440,6 +446,7 @@ class TeamServiceTest {
         assertThat(response.getContent()).hasSize(1);
     }
 
+    // 팀 초대: 정상 초대 생성 및 알림
     @Test
     void inviteMember_Success_ReturnsResponse() {
         TeamInviteRequest request = new TeamInviteRequest();
@@ -462,6 +469,7 @@ class TeamServiceTest {
         assertThat(response.getTeamName()).isEqualTo("Team");
     }
 
+    // 팀 초대 목록 조회: 정상 리스트 반환
     @Test
     void getTeamInvites_Success_ReturnsList() {
         when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
@@ -480,6 +488,7 @@ class TeamServiceTest {
         assertThat(responses).hasSize(1);
     }
 
+    // 팀 초대 응답: 수락 처리
     @Test
     void respondToInvite_Success_Accept() {
         InviteResponseRequest request = new InviteResponseRequest();
@@ -494,6 +503,7 @@ class TeamServiceTest {
         assertThat(invite.getStatus()).isEqualTo(InviteStatus.ACCEPTED);
     }
 
+    // 팀 초대 응답: 거절 처리
     @Test
     void respondToInvite_Success_Reject() {
         InviteResponseRequest request = new InviteResponseRequest();
@@ -507,6 +517,7 @@ class TeamServiceTest {
         assertThat(invite.getStatus()).isEqualTo(InviteStatus.REJECTED);
     }
 
+    // 팀 초대 취소: 상태 CANCELED 반영
     @Test
     void cancelInvite_Success_Cancels() {
         TeamInvite invite = teamInvite(1L, 1L, 2L, LocalDateTime.now().plusDays(7));
@@ -518,6 +529,7 @@ class TeamServiceTest {
         assertThat(invite.getStatus()).isEqualTo(InviteStatus.CANCELED);
     }
 
+    // 팀 멤버 조회: 정상 리스트 반환
     @Test
     void getTeamMembers_Success_ReturnsList() {
         when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
@@ -535,6 +547,7 @@ class TeamServiceTest {
         assertThat(responses).hasSize(2);
     }
 
+    // 팀 멤버 추방: 삭제 처리
     @Test
     void removeMember_Success_DeletesMember() {
         when(teamMemberRepository.findByTeamIdAndUserId(1L, 1L))
@@ -546,6 +559,7 @@ class TeamServiceTest {
         verify(teamMemberRepository, times(1)).deleteByTeamIdAndUserId(1L, 2L);
     }
 
+    // 팀 탈퇴: 멤버 삭제 처리
     @Test
     void leaveTeam_Success_DeletesMember() {
         when(teamMemberRepository.findByTeamIdAndUserId(1L, 1L))
@@ -556,6 +570,7 @@ class TeamServiceTest {
         verify(teamMemberRepository, times(1)).deleteByTeamIdAndUserId(1L, 1L);
     }
 
+    // 리더 위임: 역할 변경 처리
     @Test
     void delegateLeader_Success_ChangesRoles() {
         LeaderDelegateRequest request = new LeaderDelegateRequest();
@@ -571,6 +586,7 @@ class TeamServiceTest {
         assertThat(newLeader.getRole()).isEqualTo(TeamMemberRole.LEADER);
     }
 
+    // 내가 받은 초대 조회: 정상 리스트 반환
     @Test
     void getReceivedInvites_Success_ReturnsList() {
         TeamInvite invite = teamInvite(1L, 2L, 1L, LocalDateTime.now().plusDays(7));

@@ -230,6 +230,7 @@ class BranchServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BRANCH_ALREADY_CLOSED);
     }
 
+    // 브랜치 생성: 정상 저장 및 응답 반환
     @Test
     void create_Success_ReturnsResponse() {
         BranchCreateRequest request = mock(BranchCreateRequest.class);
@@ -247,6 +248,7 @@ class BranchServiceImplTest {
         assertThat(response.getStatus()).isEqualTo(BranchStatus.INPROGRESS.name());
     }
 
+    // 이슈 브랜치 목록 조회: 정상 리스트 반환
     @Test
     void findByIssueId_Success_ReturnsList() {
         Issue issue = mockIssue(1L);
@@ -266,6 +268,7 @@ class BranchServiceImplTest {
         assertThat(result.get(0).getCommitCount()).isEqualTo(3);
     }
 
+    // 브랜치 상세 조회: 정상 상세 반환
     @Test
     void findById_Success_ReturnsDetail() {
         Branch branch = mockBranch(1L);
@@ -285,6 +288,7 @@ class BranchServiceImplTest {
         assertThat(response.getCommitCount()).isEqualTo(2);
     }
 
+    // 브랜치 입장: 멤버 검증 통과
     @Test
     void join_Success_AllowsAccess() {
         Branch branch = mockBranch(1L);
@@ -296,6 +300,7 @@ class BranchServiceImplTest {
         assertThatCode(() -> branchService.join(1L, 1L)).doesNotThrowAnyException();
     }
 
+    // 브랜치 채택: 상태 ACCEPTED 반영
     @Test
     void accept_Success_UpdatesStatus() {
         Branch branch = mockBranch(1L);
@@ -306,6 +311,7 @@ class BranchServiceImplTest {
         assertThat(branch.getStatus()).isEqualTo(BranchStatus.ACCEPTED);
     }
 
+    // 브랜치 기각: 상태 REJECTED 반영
     @Test
     void reject_Success_UpdatesStatus() {
         Branch branch = mockBranch(1L);

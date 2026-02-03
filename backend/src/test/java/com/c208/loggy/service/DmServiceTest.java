@@ -67,6 +67,7 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
     }
 
+    // DM 세션 생성: 신규 세션 및 멤버 저장
     @Test
     void createOrGetSession_NewSession_Success() {
         when(userRepository.findById(1L)).thenReturn(Optional.of(mockUser(1L)));
@@ -85,6 +86,7 @@ class DmServiceTest {
         verify(dmSessionMemberRepository, times(2)).save(any(DmSessionMember.class));
     }
 
+    // DM 세션 생성: 기존 세션 반환
     @Test
     void createOrGetSession_ExistingSession_ReturnsExisting() {
         when(userRepository.findById(2L)).thenReturn(Optional.of(mockUser(2L)));
@@ -145,6 +147,7 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_NOT_FOUND);
     }
 
+    // DM 세션 목록 조회: 마지막 메시지/미읽음 수 포함
     @Test
     void getSessionList_Success() {
         DmSession session = DmSession.builder()
@@ -203,6 +206,7 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_NOT_FOUND);
     }
 
+    // DM 메시지 조회: 읽음 여부 포함 목록 반환
     @Test
     void getMessages_Success() {
         DmSession session = DmSession.builder()
@@ -272,6 +276,7 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_ACCESS_DENIED);
     }
 
+    // DM 메시지 전송: 저장 및 WS 전송
     @Test
     void sendMessage_Success() {
         DmSession session = DmSession.builder()
@@ -344,6 +349,7 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_NOT_FOUND);
     }
 
+    // DM 읽음 처리: lastReadDmId 업데이트
     @Test
     void markAsRead_Success() {
         DirectMessage lastMessage = DirectMessage.builder()

@@ -159,6 +159,7 @@ class ChatServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CROSS_SCOPE_REF_NOT_ALLOWED);
     }
 
+    // 채팅 전송: chatType 없으면 Redis 저장
     @Test
     void sendMessage_SaveToRedis_Success() {
         ChatMessageDto message = ChatMessageDto.builder()
@@ -179,6 +180,7 @@ class ChatServiceTest {
         verify(chatRedisService).saveMessageWithSeq(any(ChatMessageDto.class));
     }
 
+    // 채팅 전송: chatType 있으면 DB 저장
     @Test
     void sendMessage_SaveToDatabase_Success() {
         ChatMessageDto message = ChatMessageDto.builder()
@@ -203,6 +205,7 @@ class ChatServiceTest {
         verify(chatRepository).save(any(Chat.class));
     }
 
+    // 채팅 이력 조회: DB+Redis 통합 정렬
     @Test
     void getChatHistoryAfterSeq_Success() {
         Chat dbChat = Chat.builder()
