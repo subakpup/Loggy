@@ -7,12 +7,14 @@ import com.c208.loggy.dto.request.UserStatusChangeRequestDto;
 import com.c208.loggy.dto.response.CursorResponse;
 import com.c208.loggy.dto.response.UserProfileResponse;
 import com.c208.loggy.dto.response.UserSearchResponse;
+import com.c208.loggy.dto.response.UserStatusEventResponse;
 import com.c208.loggy.dto.response.UserStatusResponseDto;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +32,7 @@ import java.util.stream.Collectors;
 @Slf4j
 public class UserService {
     private final UserRepository userRepository;
+    private final SimpMessagingTemplate messagingTemplate;
 
     /**
      * 내 프로필 조회
@@ -92,6 +95,26 @@ public class UserService {
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
         user.updateStatus(request.getStatus());
         log.info("상태 변경 완료: userId={}, status={}", userId, request.getStatus());
+
+        // 사용자 상태 변경 WebSocket 브로드캐스트
+        broadcastUserStatusChange(user);
+
         return UserStatusResponseDto.of(user.getStatus());
+    }
+
+    /**
+     * 사용자 상태 변경 WebSocket 브로드캐스트
+     */
+    private void broadcastUserStatusChange(User user) {
+        try {
+            UserStatusEventResponse response = UserStatusEventResponse.builder()
+                    .userId(user.getId())
+                    .status(user.getStatus().name())
+                    .displayName(user.getDisplayName())
+                    .build();
+            messagingTemplate.convertAndSend("/sub/users/status", response);
+        } catch (Exception e) {
+            log.warn("Failed to broadcast user status change for userId={}", user.getId(), e);
+        }
     }
 }

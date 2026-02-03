@@ -61,6 +61,17 @@ public class UserController {
     }
 
     /**
+     * 특정 사용자 프로필 조회 API
+     */
+    @GetMapping("/{userId}")
+    @Operation(summary = "사용자 프로필 조회", description = "특정 사용자의 프로필 정보를 조회합니다.")
+    public ResponseEntity<ApiResponseDto<UserProfileResponse>> getUserProfile(
+            @PathVariable Long userId) {
+        UserProfileResponse response = userService.getMyProfile(userId);
+        return ResponseEntity.ok(ApiResponseDto.success(response));
+    }
+
+    /**
      * 프로필 수정 API
      * - displayName 변경 (최대 80자, 빈 값 불가)
      */

@@ -11,7 +11,11 @@ import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.repository.BranchChatStatsRepository.BranchCommitStats;
 import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,6 +34,8 @@ public class BranchServiceImpl implements BranchService {
     private final BranchChatStatsRepository branchChatStatsRepository;
     private final UserRepository userRepository;
     private final ChatRepository chatRepository;
+    private final SimpMessagingTemplate messagingTemplate;
+    private final NotificationService notificationService;
 
     /**
      * 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
@@ -54,7 +60,25 @@ public class BranchServiceImpl implements BranchService {
                 .build();
 
         branchRepository.save(branch);
-        return BranchResponse.from(branch);
+        
+        // WebSocket broadcast
+        BranchResponse response = BranchResponse.from(branch);
+        broadcastBranchEvent(issueId, "CREATED", response);
+
+        // Notify Issue Maintainer (if not self)
+        if (!issue.getMaintainer().equals(userId)) {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(issue.getMaintainer())
+                    .type(NotificationType.PROPOSAL)
+                    .title("새로운 브랜치 제안")
+                    .body("새 브랜치 제안이 도착했습니다: " + branch.getName())
+                    .refType(NotificationRefType.REPO)
+                    .refId(issue.getMeetingId())
+                    .refDetailId(issue.getId())
+                    .build());
+        }
+        
+        return response;
     }
 
     /**
@@ -167,6 +191,18 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.accept();
+        Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
+        
+        // Notify Branch Creator
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(branch.getCreatedBy())
+                .type(NotificationType.MENTION)
+                .title("제안 수락됨")
+                .body("브랜치 제안이 수락되었습니다: " + branch.getName())
+                .refType(NotificationRefType.REPO)
+                .refId(issue.getMeetingId())
+                .refDetailId(issue.getId())
+                .build());
     }
 
     /**
@@ -183,6 +219,18 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.reject();
+        Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
+
+        // Notify Branch Creator
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(branch.getCreatedBy())
+                .type(NotificationType.MENTION)
+                .title("제안 기각됨")
+                .body("브랜치 제안이 기각되었습니다: " + branch.getName())
+                .refType(NotificationRefType.REPO)
+                .refId(issue.getMeetingId())
+                .refDetailId(issue.getId())
+                .build());
     }
 
     /**
@@ -199,6 +247,18 @@ public class BranchServiceImpl implements BranchService {
      */
     @Override
     public List<Chat> getBranchChats(Long branchId) {
-        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH,branchId);
+        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH, branchId);
+    }
+
+     /**
+     * WebSocket을 통해 이슈 참여자들에게 Branch 이벤트를 브로드캐스트
+     */
+    private void broadcastBranchEvent(Long issueId, String eventType, Object payload) {
+        String destination = String.format("/sub/issues/%d/branches", issueId);
+        Map<String, Object> message = Map.of(
+                "eventType", eventType,
+                "data", payload
+        );
+        messagingTemplate.convertAndSend(destination, message);
     }
 }

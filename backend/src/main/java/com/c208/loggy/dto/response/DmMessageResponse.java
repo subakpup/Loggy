@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
 @Builder
 public class DmMessageResponse {
 	private Long id;
+	private Long sessionId;  // WebSocket에서 메시지 필터링용
 	private Long senderId;
 	private String content;
 	private Integer seq;
@@ -30,6 +31,7 @@ public class DmMessageResponse {
 	public static DmMessageResponse from(DirectMessage message, Long lastReadDmId) {
 		return DmMessageResponse.builder()
 			.id(message.getId())
+			.sessionId(message.getSessionId())
 			.senderId(message.getSenderId())
 			.content(message.getContent())
 			.seq(message.getSeq())
@@ -38,3 +40,4 @@ public class DmMessageResponse {
 			.build();
 	}
 }
+

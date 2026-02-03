@@ -20,6 +20,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,6 +40,7 @@ public class TeamService {
     private final TeamInviteRepository teamInviteRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     /**
      * 팀 생성 - 생성자를 Leader로 등록
@@ -132,6 +134,28 @@ public class TeamService {
     @Transactional
     public void deleteTeam(Long teamId, Long userId) {
         validateTeamLeader(teamId, userId);
+
+        // 팀 삭제 전에 모든 멤버에게 이벤트 브로드캐스트
+        List<TeamMember> members = teamMemberRepository.findByTeamId(teamId);
+        Team team = getTeamOrThrow(teamId);
+
+        for (TeamMember member : members) {
+            if (!member.getUserId().equals(userId)) {
+                try {
+                    TeamEventResponse response = TeamEventResponse.builder()
+                            .eventType("TEAM_DELETED")
+                            .teamId(teamId)
+                            .teamName(team.getName())
+                            .userId(member.getUserId())
+                            .userName(null)
+                            .build();
+                    messagingTemplate.convertAndSend("/sub/users/" + member.getUserId() + "/teams", response);
+                } catch (Exception e) {
+                    log.warn("Failed to broadcast team delete event to user {}", member.getUserId(), e);
+                }
+            }
+        }
+
         teamRepository.deleteById(teamId);
     }
 
@@ -253,6 +277,9 @@ public class TeamService {
                     .role(TeamMemberRole.MEMBER)
                     .build();
             teamMemberRepository.save(member);
+
+            // 팀 이벤트 WebSocket 브로드캐스트 (새 멤버 가입)
+            broadcastTeamEvent(invite.getTeamId(), "MEMBER_JOINED", userId);
         } else {
             invite.reject();
         }
@@ -341,6 +368,9 @@ public class TeamService {
         }
 
         teamMemberRepository.deleteByTeamIdAndUserId(teamId, targetUserId);
+
+        // 팀 이벤트 WebSocket 브로드캐스트 (추방된 사용자에게)
+        broadcastTeamEventToUser(teamId, "MEMBER_KICKED", targetUserId);
     }
 
     /**
@@ -403,6 +433,58 @@ public class TeamService {
     private Team getTeamOrThrow(Long teamId) {
         return teamRepository.findById(teamId)
                 .orElseThrow(() -> new CustomException(ErrorCode.TEAM_NOT_FOUND));
+    }
+
+    /**
+     * 팀 이벤트를 해당 팀의 모든 멤버에게 브로드캐스트
+     */
+    private void broadcastTeamEvent(Long teamId, String eventType, Long targetUserId) {
+        try {
+            Team team = teamRepository.findById(teamId).orElse(null);
+            User targetUser = userRepository.findById(targetUserId).orElse(null);
+
+            if (team == null) return;
+
+            List<TeamMember> members = teamMemberRepository.findByTeamId(teamId);
+
+            TeamEventResponse response = TeamEventResponse.builder()
+                    .eventType(eventType)
+                    .teamId(teamId)
+                    .teamName(team.getName())
+                    .userId(targetUserId)
+                    .userName(targetUser != null ? targetUser.getDisplayName() : "Unknown")
+                    .build();
+
+            for (TeamMember member : members) {
+                messagingTemplate.convertAndSend("/sub/users/" + member.getUserId() + "/teams", response);
+            }
+        } catch (Exception e) {
+            log.warn("Failed to broadcast team event: {}", eventType, e);
+        }
+    }
+
+    /**
+     * 팀 이벤트를 특정 사용자에게만 브로드캐스트
+     */
+    private void broadcastTeamEventToUser(Long teamId, String eventType, Long targetUserId) {
+        try {
+            Team team = teamRepository.findById(teamId).orElse(null);
+            User targetUser = userRepository.findById(targetUserId).orElse(null);
+
+            if (team == null) return;
+
+            TeamEventResponse response = TeamEventResponse.builder()
+                    .eventType(eventType)
+                    .teamId(teamId)
+                    .teamName(team.getName())
+                    .userId(targetUserId)
+                    .userName(targetUser != null ? targetUser.getDisplayName() : "Unknown")
+                    .build();
+
+            messagingTemplate.convertAndSend("/sub/users/" + targetUserId + "/teams", response);
+        } catch (Exception e) {
+            log.warn("Failed to broadcast team event to user {}: {}", targetUserId, eventType, e);
+        }
     }
 
     private void validateTeamMember(Long teamId, Long userId) {

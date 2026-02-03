@@ -4,22 +4,7 @@ spring:
 
   profiles:
     include: secret
-    active: dev
-
-  mail:
-    host: smtp.gmail.com
-    port: 587
-    username: your-email@gmail.com
-    password: 앱비밀번호
-    properties:
-      mail:
-        smtp:
-          auth: true
-          starttls:
-            enable: true
-          connectiontimeout: 5000
-          timeout: 5000
-          writetimeout: 5000
+    active: secret
 
   # 1. Database
   datasource:
