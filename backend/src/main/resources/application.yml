@@ -4,7 +4,7 @@ spring:
 
   profiles:
     include: secret
-    active: secret
+    active: dev
 
   # 1. Database
   datasource:

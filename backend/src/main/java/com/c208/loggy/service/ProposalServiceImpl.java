@@ -180,7 +180,7 @@ public class ProposalServiceImpl implements ProposalService {
             //응답하기
             return ProposalReviewResponse.builder()
                     .reviewId(review.getId())
-                    .statusUrl(null)
+                    .statusUrl("api/v1/issues/"+issue.getId()+"/decision-record/status")
                     .build();
         }
         //기각시 (accepted branches 삭제)

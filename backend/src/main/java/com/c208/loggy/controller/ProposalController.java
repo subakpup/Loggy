@@ -60,7 +60,9 @@ public class ProposalController {
     public ResponseEntity<ApiResponseDto<?>> reviewProposal(@PathVariable Long proposalId, @RequestBody ProposalReviewRequest request , @AuthenticationPrincipal CustomUserDetails userDetails){
         Long userId = userDetails.getUser().getId();
         ProposalReviewResponse data = proposalService.reviewProposal(request,proposalId,userId);
-        return ResponseEntity.ok(ApiResponseDto.success(data));
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(ApiResponseDto.success(data,"pr이 review되었습니다."));
 
     }
 }
