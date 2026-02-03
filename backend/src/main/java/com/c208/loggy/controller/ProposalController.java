@@ -3,8 +3,10 @@ package com.c208.loggy.controller;
 import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.ProposalCreateRequest;
+import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
+import com.c208.loggy.dto.response.ProposalReviewResponse;
 import com.c208.loggy.service.ProposalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -48,5 +50,19 @@ public class ProposalController {
         Long userId = userDetails.getUser().getId();
         return ResponseEntity.ok(
                 ApiResponseDto.success(proposalService.findById(proposalId, userId)));
+    }
+
+    /**
+     * PR 검토
+     */
+    @PostMapping("/proposals/{proposalId}/decision-record")
+    @Operation(summary = "PR 검토 api", description = "결정권자의 pr 검토(승인/거절)")
+    public ResponseEntity<ApiResponseDto<?>> reviewProposal(@PathVariable Long proposalId, @RequestBody ProposalReviewRequest request , @AuthenticationPrincipal CustomUserDetails userDetails){
+        Long userId = userDetails.getUser().getId();
+        ProposalReviewResponse data = proposalService.reviewProposal(request,proposalId,userId);
+        return ResponseEntity
+                .status(HttpStatus.ACCEPTED)
+                .body(ApiResponseDto.success(data,"pr이 review되었습니다."));
+
     }
 }

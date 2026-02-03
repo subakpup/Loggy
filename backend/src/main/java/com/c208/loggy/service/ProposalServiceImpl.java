@@ -3,14 +3,21 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.ProposalCreateRequest;
+import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
+import com.c208.loggy.dto.response.ProposalReviewResponse;
 import com.c208.loggy.entity.AcceptedBranch;
+import com.c208.loggy.entity.DecisionRecord;
 import com.c208.loggy.entity.Proposal;
+import com.c208.loggy.entity.Review;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
+import com.c208.loggy.event.DecisionGenerateRequestedEvent;
 import com.c208.loggy.repository.*;
+import com.c208.loggy.type.ReviewStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +34,11 @@ public class ProposalServiceImpl implements ProposalService {
     private final IssueRepository issueRepository;
     private final BranchRepository branchRepository;
     private final MeetingMemberRepository meetingMemberRepository;
+    private final ReviewRepository reviewRepository;
+    private final DecisionRecordRepository decisionRecordRepository;
+    private final UserRepository userRepository;
+    private final DecisionStatusRedisService decisionStatusRedisService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * PR 생성.
@@ -112,6 +124,74 @@ public class ProposalServiceImpl implements ProposalService {
     }
 
     /**
+     * 제안 리뷰 후 결정문 생성
+     */
+    @Override
+    @Transactional
+    public ProposalReviewResponse reviewProposal(ProposalReviewRequest request, Long proposalId, Long userId) {
+        //Proposal 조회
+        Proposal proposal = proposalRepository.findById(proposalId).orElseThrow(()->new CustomException(ErrorCode.PROPOSAL_NOT_FOUND));
+        //Proposal에 연결된 branch들 조회
+        List<AcceptedBranch> branches = acceptedBranchRepository.findByPrId(proposalId);
+        //리뷰 저장
+        Review review = Review.builder()
+                .prId(proposalId)
+                .reviewerId(userId)
+                .status(request.getStatus())
+                .comment(request.getComment())
+                .build();
+        reviewRepository.save(review);
+
+        //채택시 (이슈 close, decisionRecord 생성)
+        if(request.getStatus() == ReviewStatus.ACCEPTED){
+            //이슈 찾기
+            Issue issue = issueRepository.findById(proposal.getIssueId())
+                    .orElseThrow(()->new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+            //이슈 루트 만들기
+            String issueRoute = issueRepository.findIssueRoute(issue.getId());
+            //String[] acceptedBranches 만들기
+            String[] acceptedBranches = branches.stream()
+                    .map(ab -> branchRepository.findById(ab.getBranchId())
+                            .orElseThrow()
+                            .getName())
+                    .toArray(String[]::new);
+
+            //decision record 생성
+            DecisionRecord decisionRecord = DecisionRecord.builder()
+                    .issueId(issue.getId())
+                    .prId(proposal.getId())
+                    .issueTitle(issue.getIssueName())
+                    .issueRoute(issueRoute)
+                    .issueMaintainer(userRepository.findById(userId).orElseThrow(()-> new CustomException(ErrorCode.USER_NOT_FOUND)).getDisplayName())
+                    .acceptedBranches(acceptedBranches)
+                    .reviewComment(request.getComment())
+                    .prReason(proposal.getPrReason())
+                    .todos(proposal.getTodos())
+                    .aiCommitSummary(null)
+                    .build();
+
+            //이슈 닫기
+            closeIssue(issue.getId());
+            decisionRecordRepository.save(decisionRecord);
+            //redis 상태 pending 저장
+            decisionStatusRedisService.setPending(decisionRecord.getId());
+            //커밋 이후 비동기 생성 트리거
+            eventPublisher.publishEvent(new DecisionGenerateRequestedEvent(decisionRecord.getId()));
+            //응답하기
+            return ProposalReviewResponse.builder()
+                    .reviewId(review.getId())
+                    .statusUrl("api/v1/issues/"+issue.getId()+"/decision-record/status")
+                    .build();
+        }
+        //기각시 (accepted branches 삭제)
+        int result = acceptedBranchRepository.deleteByPrId(proposal.getId());
+        return ProposalReviewResponse.builder()
+                .reviewId(review.getId())
+                .statusUrl(null)
+                .build(); // 기각 시 decision 생성 x
+    }
+
+    /**
      * 회의 멤버 여부를 검증한다.
      */
     private void validateMeetingMember(Long meetingId, Long userId) {
@@ -119,4 +199,16 @@ public class ProposalServiceImpl implements ProposalService {
             throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
         }
     }
+
+    /**
+     * 이슈 닫는 메서드
+     */
+    @Transactional
+    public void closeIssue(Long issueId){
+        int updated = issueRepository.closeIssue(issueId);
+        if(updated== 0){
+            //이미 close거나 없는경우
+        }
+    }
+
 }
