@@ -18,6 +18,8 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
 
     boolean existsByIssueIdAndName(Long issueId, String name);
 
+    List<Branch> findByIssueIdIn(List<Long> issueIds);
+    
     @Query("SELECT b.issueId, COUNT(b) FROM Branch b WHERE b.issueId IN :issueIds GROUP BY b.issueId")
     List<Object[]> countByIssueIds(@Param("issueIds") List<Long> issueIds);
 }

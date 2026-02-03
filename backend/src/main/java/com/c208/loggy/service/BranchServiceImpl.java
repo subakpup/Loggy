@@ -4,11 +4,13 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.BranchCreateRequest;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.Chat;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.repository.BranchChatStatsRepository.BranchCommitStats;
+import com.c208.loggy.type.ChatScopeType;
 import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.type.NotificationRefType;
 import com.c208.loggy.type.NotificationType;
@@ -31,6 +33,7 @@ public class BranchServiceImpl implements BranchService {
     private final MeetingMemberRepository meetingMemberRepository;
     private final BranchChatStatsRepository branchChatStatsRepository;
     private final UserRepository userRepository;
+    private final ChatRepository chatRepository;
     private final SimpMessagingTemplate messagingTemplate;
     private final NotificationService notificationService;
 
@@ -239,6 +242,13 @@ public class BranchServiceImpl implements BranchService {
     }
 
     /**
+     * 브랜치에서 일어났던 커밋채팅들을 조회한다.
+     */
+    @Override
+    public List<Chat> getBranchChats(Long branchId) {
+        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH,branchId);
+     
+     /**
      * WebSocket을 통해 이슈 참여자들에게 Branch 이벤트를 브로드캐스트
      */
     private void broadcastBranchEvent(Long issueId, String eventType, Object payload) {

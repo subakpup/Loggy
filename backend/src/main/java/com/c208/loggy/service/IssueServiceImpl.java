@@ -4,10 +4,14 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.*;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.Chat;
 import com.c208.loggy.entity.DecisionRecord;
 import com.c208.loggy.entity.User;
+import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.MeetingMember;
+import com.c208.loggy.repository.*;
+import com.c208.loggy.type.ChatScopeType;
 import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.DecisionRecordRepository;
 import com.c208.loggy.repository.IssueRepository;
@@ -35,6 +39,8 @@ public class IssueServiceImpl implements IssueService {
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
     private final UserRepository userRepository;
+    private final BranchRepository branchRepository;
+    private final ChatRepository chatRepository;
     private final NotificationService notificationService;
     private final SimpMessagingTemplate messagingTemplate;
 
@@ -145,7 +151,8 @@ public class IssueServiceImpl implements IssueService {
     }
 
     /**
-     * 안건 상세 조회 (하위 안건 포함)
+     * 안건 상세 조회 (하위 안건 + 브랜치별 커밋 내역 포함)
+     * PR 작성 시 브랜치별 커밋을 참고할 수 있도록 branches 데이터를 함께 반환한다.
      */
     @Override
     public IssueDetailResponse findById(Long issueId, Long userId) {
@@ -153,6 +160,7 @@ public class IssueServiceImpl implements IssueService {
                 .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
         validateMeetingMember(issue.getMeetingId(), userId);
 
+        // 하위 안건 트리 구성
         List<Issue> allIssues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(issue.getMeetingId());
         
         // Get branch counts for sub-issues
@@ -177,6 +185,12 @@ public class IssueServiceImpl implements IssueService {
         User maintainer = userMap.get(issue.getMaintainer());
         User creator = userMap.get(issue.getCreatedBy());
 
+        // 브랜치 목록 조회 및 각 브랜치의 커밋 내역 조회
+        List<Branch> branches = branchRepository.findByIssueIdOrderByCreatedAtAsc(issueId);
+        List<BranchCommitResponse> branchResponses = branches.stream()
+                .map(this::toBranchCommitResponse)
+                .toList();
+
         return IssueDetailResponse.builder()
                 .id(issue.getId())
                 .name(issue.getIssueName())
@@ -195,6 +209,27 @@ public class IssueServiceImpl implements IssueService {
                 .updatedAt(issue.getUpdatedAt())
                 .closedAt(issue.getClosedAt())
                 .subIssues(subIssues)
+                .branches(branchResponses)
+                .build();
+    }
+
+    /**
+     * 브랜치 엔티티를 커밋 내역이 포함된 응답 DTO로 변환한다.
+     */
+    private BranchCommitResponse toBranchCommitResponse(Branch branch) {
+        List<Chat> commits = chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(
+                ChatScopeType.BRANCH, branch.getId());
+
+        return BranchCommitResponse.builder()
+                .id(branch.getId())
+                .name(branch.getName())
+                .commits(commits.stream()
+                        .map(chat -> BranchCommitResponse.CommitResponse.builder()
+                                .id(chat.getId())
+                                .content(chat.getContent())
+                                .chatType(chat.getChatType().name().toLowerCase())
+                                .build())
+                        .toList())
                 .build();
     }
 

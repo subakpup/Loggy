@@ -85,7 +85,7 @@ public enum ErrorCode {
     TEAM_ALREADY_MEMBER("TEAM-409-1", HttpStatus.CONFLICT, "이미 팀 멤버입니다."),
     TEAM_LEADER_CANNOT_LEAVE("TEAM-400-1", HttpStatus.BAD_REQUEST, "팀 리더는 탈퇴할 수 없습니다. 리더를 위임하세요."),
     TEAM_CANNOT_REMOVE_SELF("TEAM-400-2", HttpStatus.BAD_REQUEST, "자기 자신은 추방할 수 없습니다."),
-
+    TEAM_NOT_MEMBER_BY_MEETINGID("TEAM-403-3",HttpStatus.FORBIDDEN,"회의가 속한 팀의 멤버가 아닙니다."),
     //INVITE
     INVITE_NOT_FOUND("INVITE-404-1", HttpStatus.NOT_FOUND, "초대를 찾을 수 없습니다."),
     INVITE_ALREADY_EXISTS("INVITE-409-1", HttpStatus.CONFLICT, "이미 초대가 존재합니다."),
@@ -106,7 +106,11 @@ public enum ErrorCode {
     //DM
     DM_SESSION_NOT_FOUND("DM-404-1", HttpStatus.NOT_FOUND, "DM 세션을 찾을 수 없습니다."),
     DM_SESSION_ACCESS_DENIED("DM-403-1", HttpStatus.FORBIDDEN, "해당 DM 세션에 접근 권한이 없습니다."),
-    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다.");
+    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다."),
+
+    //PROPOSAL (PR)
+    PROPOSAL_NOT_FOUND("PR-404-1", HttpStatus.NOT_FOUND, "PR을 찾을 수 없습니다."),
+    PROPOSAL_INVALID_BRANCH("PR-400-1", HttpStatus.BAD_REQUEST, "유효하지 않은 브랜치가 포함되어 있습니다.");
 
 
     private final String code; //에러코드

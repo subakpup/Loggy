@@ -25,6 +25,11 @@ import java.util.List;
 public class TeamController {
 
     private final TeamService teamService;
+    private final SecurityUtil securityUtil;
+
+    private Long getCurrentUserId() {
+        return securityUtil.getCurrentUserIdOrThrow();
+    }
 
     @PostMapping
     @Operation(summary = "팀 생성")
