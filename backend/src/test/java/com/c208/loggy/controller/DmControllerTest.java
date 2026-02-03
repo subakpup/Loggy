@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// DM REST API tests (DM-01~04): create/get session, list, messages, read.
 @WebMvcTest(DmController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -42,6 +43,7 @@ class DmControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private DmService dmService;
 
+    // DM 세션 생성/조회: 정상 요청 성공
     @Test
     void createOrGetSession_success() throws Exception {
         DmSession session = DmSession.builder()
@@ -62,6 +64,7 @@ class DmControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // DM 세션 목록 조회: 정상 요청 성공
     @Test
     void getSessionList_success() throws Exception {
         when(dmService.getSessionList(1L)).thenReturn(List.of());
@@ -72,6 +75,7 @@ class DmControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // DM 메시지 조회: 정상 요청 성공
     @Test
     void getMessages_success() throws Exception {
         when(dmService.getMessages(eq(10L), eq(0), eq(50), eq(1L))).thenReturn(List.of());
@@ -84,6 +88,7 @@ class DmControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // DM 읽음 처리: 정상 요청 성공
     @Test
     void markAsRead_success() throws Exception {
         doNothing().when(dmService).markAsRead(10L, 1L);

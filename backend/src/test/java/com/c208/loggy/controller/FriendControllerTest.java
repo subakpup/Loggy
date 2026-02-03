@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Friend API tests (SOCIAL-01~04): request/respond/cancel/list/delete.
 @WebMvcTest(FriendController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -53,6 +54,7 @@ class FriendControllerTest extends BaseWebMvcTest {
         when(securityUtil.getCurrentUserIdOrThrow()).thenReturn(1L);
     }
 
+    // 친구 요청 전송: 정상 요청 성공
     @Test
     void sendFriendRequest_success() throws Exception {
         FriendRequestResponse response = FriendRequestResponse.builder()
@@ -70,6 +72,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 친구 요청 전송: 대상 ID 누락이면 400 반환
     @Test
     void sendFriendRequest_nullTarget_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();
@@ -82,6 +85,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 친구 요청 응답: 수락 시 정상 처리
     @Test
     void respondFriendRequest_accept_success() throws Exception {
         doNothing().when(friendService).respondRequest(eq(1L), eq(2L), any());
@@ -94,6 +98,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 친구 요청 응답: accept 값 누락이면 400 반환
     @Test
     void respondFriendRequest_nullAccept_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();
@@ -106,6 +111,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 친구 요청 취소: 정상 요청 성공
     @Test
     void cancelFriendRequest_success() throws Exception {
         doNothing().when(friendService).cancelRequest(1L, 2L);
@@ -115,6 +121,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 받은 친구 요청 조회: 정상 요청 성공
     @Test
     void getReceivedRequests_success() throws Exception {
         when(friendService.getReceivedRequests(1L)).thenReturn(List.of());
@@ -124,6 +131,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 보낸 친구 요청 조회: 정상 요청 성공
     @Test
     void getSentRequests_success() throws Exception {
         when(friendService.getSentRequests(1L)).thenReturn(List.of());
@@ -133,6 +141,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 친구 목록 조회: 정상 요청 성공
     @Test
     void getFriends_success() throws Exception {
         when(friendService.getFriends(1L)).thenReturn(List.of());
@@ -142,6 +151,7 @@ class FriendControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 친구 삭제: 정상 요청 성공
     @Test
     void deleteFriend_success() throws Exception {
         doNothing().when(friendService).deleteFriend(1L, 2L);

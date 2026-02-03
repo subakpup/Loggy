@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Notification API tests (NOTI-08~14): list/read/delete/read-all/delete-all/unread count.
 @WebMvcTest(NotificationController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -36,6 +37,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private NotificationService notificationService;
 
+    // 알림 목록 조회: 정상 요청 성공
     @Test
     void getNotifications_success() throws Exception {
         when(notificationService.findByUserId(1L, 20)).thenReturn(List.of());
@@ -47,6 +49,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 알림 읽음 처리: 정상 요청 성공
     @Test
     void markAsRead_success() throws Exception {
         when(notificationService.markAsRead(10L, 1L))
@@ -62,6 +65,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 알림 삭제: 정상 요청 성공
     @Test
     void deleteNotification_success() throws Exception {
         doNothing().when(notificationService).delete(10L, 1L);
@@ -72,6 +76,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 알림 전체 읽음 처리: 정상 요청 성공
     @Test
     void markAllAsRead_success() throws Exception {
         when(notificationService.markAllAsRead(1L)).thenReturn(3);
@@ -82,6 +87,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 알림 전체 삭제: 정상 요청 성공
     @Test
     void deleteAll_success() throws Exception {
         when(notificationService.deleteAll(1L)).thenReturn(5);
@@ -92,6 +98,7 @@ class NotificationControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 미읽음 알림 개수 조회: 정상 요청 성공
     @Test
     void getUnreadCount_success() throws Exception {
         when(notificationService.countUnread(1L)).thenReturn(2);

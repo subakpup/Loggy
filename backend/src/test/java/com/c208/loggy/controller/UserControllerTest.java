@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// User API tests: me profile, update profile, status change, search.
 @WebMvcTest(UserController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -53,6 +54,7 @@ class UserControllerTest extends BaseWebMvcTest {
         when(securityUtil.getCurrentUserIdOrThrow()).thenReturn(1L);
     }
 
+    // 내 정보 조회: 정상 요청 성공
     @Test
     void getMyProfile_success() throws Exception {
         UserProfileResponse response = UserProfileResponse.builder()
@@ -68,6 +70,7 @@ class UserControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 내 정보 수정: 정상 요청 성공
     @Test
     void updateMyProfile_success() throws Exception {
         UserProfileResponse response = UserProfileResponse.builder()
@@ -86,6 +89,7 @@ class UserControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 내 정보 수정: displayName 공백/빈값이면 400 반환
     @Test
     void updateMyProfile_blankDisplayName_returns400() throws Exception {
         mockMvc.perform(put("/api/v1/users/me")
@@ -96,6 +100,7 @@ class UserControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 상태 변경: 정상 요청 성공
     @Test
     void changeStatus_success() throws Exception {
         when(userService.changeStatus(eq(1L), any()))
@@ -109,6 +114,7 @@ class UserControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 상태 변경: status 값 누락이면 400 반환
     @Test
     void changeStatus_nullStatus_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();
@@ -121,6 +127,7 @@ class UserControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 사용자 검색: 정상 요청 성공
     @Test
     void searchUsers_success() throws Exception {
         CursorResponse<UserSearchResponse> response = CursorResponse.of(List.of(), false);

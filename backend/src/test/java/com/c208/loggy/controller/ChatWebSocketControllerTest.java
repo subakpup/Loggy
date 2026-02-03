@@ -15,6 +15,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+// Chat WebSocket handler tests: broadcast saved message to subscribers.
 @ExtendWith(MockitoExtension.class)
 class ChatWebSocketControllerTest {
 
@@ -27,6 +28,7 @@ class ChatWebSocketControllerTest {
     @InjectMocks
     private ChatWebSocketController controller;
 
+    // 채팅 WS 메시지 처리: 정상 처리 후 브로드캐스트
     @Test
     void handleMessage_success_broadcasts() {
         ChatMessageDto input = ChatMessageDto.builder()

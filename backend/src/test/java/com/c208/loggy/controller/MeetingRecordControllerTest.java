@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Meeting record API tests (MM-01~08): draft/get/save.
 @WebMvcTest(MeetingRecordController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -47,6 +48,7 @@ class MeetingRecordControllerTest extends BaseWebMvcTest {
                 new UsernamePasswordAuthenticationToken(String.valueOf(userId), "N/A"));
     }
 
+    // 회의록 초안 조회: 정상 요청 성공
     @Test
     void getDraft_success() throws Exception {
         setAuth(1L);
@@ -57,6 +59,7 @@ class MeetingRecordControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의록 조회: 정상 요청 성공
     @Test
     void getMeetingRecord_success() throws Exception {
         setAuth(1L);
@@ -67,6 +70,7 @@ class MeetingRecordControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회의록 저장: 정상 요청 성공
     @Test
     void saveMeetingRecord_success() throws Exception {
         setAuth(1L);

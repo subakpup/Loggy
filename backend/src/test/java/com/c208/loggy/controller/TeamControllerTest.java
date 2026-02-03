@@ -37,6 +37,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Team API tests (TEAM-01~11): create/list/detail/update/delete/invite/members/leader.
 @WebMvcTest(TeamController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -51,6 +52,7 @@ class TeamControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private TeamService teamService;
 
+    // 팀 생성: 정상 요청 성공
     @Test
     void createTeam_success() throws Exception {
         TeamResponse response = TeamResponse.builder()
@@ -69,6 +71,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 생성: 이름 공백/빈값이면 400 반환
     @Test
     void createTeam_blankName_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/teams")
@@ -80,6 +83,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 팀 목록 조회: 정상 요청 성공
     @Test
     void getMyTeams_success() throws Exception {
         when(teamService.getMyTeams(1L)).thenReturn(List.of());
@@ -90,6 +94,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 상세 조회: 정상 요청 성공
     @Test
     void getTeamDetail_success() throws Exception {
         TeamDetailResponse response = TeamDetailResponse.builder()
@@ -107,6 +112,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 정보 수정: 정상 요청 성공
     @Test
     void updateTeam_success() throws Exception {
         TeamResponse response = TeamResponse.builder()
@@ -125,6 +131,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 정보 수정: 이름 공백/빈값이면 400 반환
     @Test
     void updateTeam_blankName_returns400() throws Exception {
         mockMvc.perform(put("/api/v1/teams/1")
@@ -136,6 +143,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 팀 삭제: 정상 요청 성공
     @Test
     void deleteTeam_success() throws Exception {
         doNothing().when(teamService).deleteTeam(1L, 1L);
@@ -146,6 +154,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 내 사용자 검색: 정상 요청 성공
     @Test
     void searchUsers_success() throws Exception {
         PageResponse<UserSearchResponse> response = PageResponse.<UserSearchResponse>builder()
@@ -167,6 +176,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀원 초대: 정상 요청 성공
     @Test
     void inviteMember_success() throws Exception {
         TeamInviteResponse response = TeamInviteResponse.builder()
@@ -188,6 +198,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀원 초대: 대상 ID 누락이면 400 반환
     @Test
     void inviteMember_nullTarget_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();
@@ -201,6 +212,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 팀 초대 목록 조회: 정상 요청 성공
     @Test
     void getTeamInvites_success() throws Exception {
         when(teamService.getTeamInvites(1L, 1L)).thenReturn(List.of());
@@ -211,6 +223,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 받은 팀 초대 조회: 정상 요청 성공
     @Test
     void getReceivedInvites_success() throws Exception {
         when(teamService.getReceivedInvites(1L)).thenReturn(List.of());
@@ -221,6 +234,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 초대 응답: 수락 시 정상 처리
     @Test
     void respondToInvite_accept_success() throws Exception {
         doNothing().when(teamService).respondToInvite(eq(10L), eq(1L), any());
@@ -234,6 +248,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 초대 응답: accept 값 누락이면 400 반환
     @Test
     void respondToInvite_nullAccept_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();
@@ -247,6 +262,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 팀 초대 취소: 정상 요청 성공
     @Test
     void cancelInvite_success() throws Exception {
         doNothing().when(teamService).cancelInvite(1L, 10L, 1L);
@@ -257,6 +273,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀원 목록 조회: 정상 요청 성공
     @Test
     void getTeamMembers_success() throws Exception {
         when(teamService.getTeamMembers(1L, 1L)).thenReturn(List.of());
@@ -267,6 +284,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀원 추방: 정상 요청 성공
     @Test
     void removeMember_success() throws Exception {
         doNothing().when(teamService).removeMember(1L, 1L, 2L);
@@ -277,6 +295,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 탈퇴: 정상 요청 성공
     @Test
     void leaveTeam_success() throws Exception {
         doNothing().when(teamService).leaveTeam(1L, 1L);
@@ -287,6 +306,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 리더 위임: 정상 요청 성공
     @Test
     void delegateLeader_success() throws Exception {
         doNothing().when(teamService).delegateLeader(eq(1L), eq(1L), any());
@@ -300,6 +320,7 @@ class TeamControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 팀 리더 위임: ID 누락이면 400 반환
     @Test
     void delegateLeader_nullId_returns400() throws Exception {
         java.util.Map<String, Object> payload = new java.util.HashMap<>();

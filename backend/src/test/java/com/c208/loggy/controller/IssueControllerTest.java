@@ -31,6 +31,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Issue API tests (ISSUE-01~08): create/list/detail/sub-issue/update/reopen/decision-record.
 @WebMvcTest(IssueController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -45,6 +46,7 @@ class IssueControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private IssueService issueService;
 
+    // 안건 생성: 정상 요청 성공
     @Test
     void createIssue_success() throws Exception {
         IssueResponse response = IssueResponse.builder()
@@ -63,6 +65,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 안건 생성: 이름 공백/빈값이면 400 반환
     @Test
     void createIssue_blankName_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/meetings/1/issues")
@@ -74,6 +77,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 안건 목록 조회: 정상 요청 성공
     @Test
     void getIssues_success() throws Exception {
         when(issueService.findByMeetingId(1L, 1L)).thenReturn(List.of());
@@ -84,6 +88,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 안건 상세 조회: 정상 요청 성공
     @Test
     void getIssue_success() throws Exception {
         IssueDetailResponse response = IssueDetailResponse.builder()
@@ -101,6 +106,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 하위 안건 생성: 정상 요청 성공
     @Test
     void createSubIssue_success() throws Exception {
         SubIssueResponse response = SubIssueResponse.builder()
@@ -119,6 +125,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 하위 안건 생성: 이름 공백/빈값이면 400 반환
     @Test
     void createSubIssue_blankName_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/issues/1/sub-issues")
@@ -130,6 +137,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 안건 수정: 정상 요청 성공
     @Test
     void updateIssue_success() throws Exception {
         IssueDetailResponse response = IssueDetailResponse.builder()
@@ -150,6 +158,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 안건 수정: 이름 길이 초과이면 400 반환
     @Test
     void updateIssue_longName_returns400() throws Exception {
         String longName = "a".repeat(201);
@@ -163,6 +172,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 안건 재오픈: 정상 요청 성공
     @Test
     void reopenIssue_success() throws Exception {
         doNothing().when(issueService).reopen(1L, 1L);
@@ -172,6 +182,7 @@ class IssueControllerTest extends BaseWebMvcTest {
                 .andExpect(status().isOk());
     }
 
+    // 결정문 조회: 정상 요청 성공
     @Test
     void getDecisionRecord_success() throws Exception {
         DecisionRecordResponseDto response = DecisionRecordResponseDto.builder()

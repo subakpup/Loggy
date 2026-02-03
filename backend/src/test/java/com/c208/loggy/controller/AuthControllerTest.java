@@ -28,6 +28,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+// Auth API controller tests (AUTH-01~11): check-email, email code, login/social, signup/logout, refresh, password flows.
 @WebMvcTest(AuthController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(GlobalExceptionHandler.class)
@@ -42,6 +43,7 @@ class AuthControllerTest extends BaseWebMvcTest {
     @MockitoBean
     private AuthService authService;
 
+    // 이메일 중복 확인: 정상 요청 성공
     @Test
     void checkEmail_success() throws Exception {
         when(authService.checkEmail("user@test.com")).thenReturn(EmailCheckResponseDto.of(true));
@@ -52,6 +54,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 이메일 중복 확인: 잘못된 이메일이면 400 반환
     @Test
     void checkEmail_invalidEmail_returns400() throws Exception {
         mockMvc.perform(get("/api/v1/auth/check-email")
@@ -60,6 +63,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 인증 코드 발송: 정상 요청 성공
     @Test
     void sendCode_success() throws Exception {
         when(authService.sendVerificationCode("user@test.com"))
@@ -73,6 +77,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 인증 코드 발송: 잘못된 이메일이면 400 반환
     @Test
     void sendCode_invalidEmail_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/email/send-code")
@@ -83,6 +88,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 인증 코드 검증: 정상 요청 성공
     @Test
     void verifyCode_success() throws Exception {
         when(authService.verifyCode("user@test.com", "123456"))
@@ -96,6 +102,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 인증 코드 검증: 빈 코드이면 400 반환
     @Test
     void verifyCode_blankCode_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/email/verify-code")
@@ -106,6 +113,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 인증 코드 검증: 잘못된 길이이면 400 반환
     @Test
     void verifyCode_invalidLength_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/email/verify-code")
@@ -116,6 +124,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 로그인: 정상 요청 성공
     @Test
     void login_success() throws Exception {
         LoginResponseDto response = LoginResponseDto.builder()
@@ -137,6 +146,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 로그인: 잘못된 이메일이면 400 반환
     @Test
     void login_invalidEmail_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/login")
@@ -147,6 +157,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 소셜 로그인: 정상 요청 성공
     @Test
     void socialLogin_success() throws Exception {
         LoginResponseDto response = LoginResponseDto.builder()
@@ -168,6 +179,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 소셜 로그인: 토큰 누락이면 400 반환
     @Test
     void socialLogin_blankToken_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/social/login")
@@ -178,6 +190,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 회원가입: 정상 요청 성공
     @Test
     void signup_success() throws Exception {
         SignupResponseDto response = SignupResponseDto.builder()
@@ -198,6 +211,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 회원가입: 비밀번호 길이 부족이면 400 반환
     @Test
     void signup_shortPassword_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/signup")
@@ -211,6 +225,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 로그아웃: 정상 요청 성공
     @Test
     void logout_success() throws Exception {
         doNothing().when(authService).logout(1L);
@@ -221,6 +236,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 토큰 갱신: 정상 요청 성공
     @Test
     void refresh_success() throws Exception {
         when(authService.refresh(any(RefreshTokenRequestDto.class)))
@@ -234,6 +250,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 토큰 갱신: 토큰 누락이면 400 반환
     @Test
     void refresh_blankToken_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/refresh")
@@ -244,6 +261,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 비밀번호 재설정 요청: 정상 요청 성공
     @Test
     void requestPasswordReset_success() throws Exception {
         when(authService.requestPasswordReset(any(PasswordResetRequestDto.class)))
@@ -257,6 +275,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 비밀번호 재설정 요청: 잘못된 이메일이면 400 반환
     @Test
     void requestPasswordReset_invalidEmail_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/password/forgot")
@@ -267,6 +286,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 비밀번호 재설정: 정상 요청 성공
     @Test
     void resetPassword_success() throws Exception {
         doNothing().when(authService).resetPassword(any(PasswordResetDto.class));
@@ -279,6 +299,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 비밀번호 재설정: 토큰 누락이면 400 반환
     @Test
     void resetPassword_blankToken_returns400() throws Exception {
         mockMvc.perform(post("/api/v1/auth/password/reset")
@@ -289,6 +310,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 비밀번호 변경: 정상 요청 성공
     @Test
     void changePassword_success() throws Exception {
         doNothing().when(authService).changePassword(eq(1L), any(PasswordChangeRequestDto.class));
@@ -302,6 +324,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.success").value(true));
     }
 
+    // 비밀번호 변경: 현재 비밀번호 누락이면 400 반환
     @Test
     void changePassword_blankCurrent_returns400() throws Exception {
         mockMvc.perform(put("/api/v1/auth/password")
@@ -313,6 +336,7 @@ class AuthControllerTest extends BaseWebMvcTest {
                 .andExpect(jsonPath("$.errorCode").value(ErrorCode.COMMON_INVALID_INPUT.getCode()));
     }
 
+    // 로그인: 서비스 예외 시 커스텀 에러 코드 반환
     @Test
     void login_serviceError_returnsCustomCode() throws Exception {
         when(authService.login(any(LoginRequestDto.class)))
