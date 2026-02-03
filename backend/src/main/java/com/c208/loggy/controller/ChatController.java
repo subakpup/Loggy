@@ -4,14 +4,9 @@ import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.service.ChatService;
 import com.c208.loggy.type.ChatScopeType;
-import com.c208.loggy.config.error.ErrorCode;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.*;
-import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
 import java.util.List;
 
@@ -22,13 +17,6 @@ import java.util.List;
 public class ChatController {
 
     private final ChatService chatService;
-
-    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
-    public ResponseEntity<ApiResponseDto<?>> handleTypeMismatch(MethodArgumentTypeMismatchException ex) {
-        return ResponseEntity
-                .status(HttpStatus.BAD_REQUEST)
-                .body(ApiResponseDto.error(ErrorCode.COMMON_INVALID_INPUT));
-    }
 
     /**
      * 채팅 내역 조회 (무한 스크롤)
