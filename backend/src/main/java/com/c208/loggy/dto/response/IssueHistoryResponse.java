@@ -1,9 +1,10 @@
 package com.c208.loggy.dto.response;
 
-import com.c208.loggy.type.ChatType;
-import lombok.*;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.Setter;
 
-import java.time.LocalDateTime;
 import java.util.List;
 
 @Builder
@@ -12,20 +13,7 @@ import java.util.List;
 @AllArgsConstructor
 public class IssueHistoryResponse {
     private DecisionRecordResponseDto decisionRecord;
-    private List<CommitChat> commitChats;
-
-    @Getter
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @Builder
-    public static class CommitChat {
-        private Long id;
-        private String userName;
-        private ChatType chatType;
-        private String content;
-        private LocalDateTime sendAt;
-
-    }
+    private List<CommitChatResponse> commitChats;
 
 
 

@@ -2,9 +2,7 @@ package com.c208.loggy.service;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
-import com.c208.loggy.dto.response.DecisionRecordResponseDto;
-import com.c208.loggy.dto.response.GitGraphResponse;
-import com.c208.loggy.dto.response.IssueHistoryResponse;
+import com.c208.loggy.dto.response.*;
 import com.c208.loggy.entity.Chat;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
@@ -30,6 +28,8 @@ public class HistoryServiceImpl implements HistoryService {
     private final ChatRepository chatRepository;
     private final IssueService issueService;
     private final UserRepository userRepository;
+
+    private final BranchService branchService;
 
     @Override
     @Transactional(readOnly = true)
@@ -134,29 +134,7 @@ public class HistoryServiceImpl implements HistoryService {
 
         //chats 에서 계층타입과 계층 id로 커밋채팅들 가져오기
         List<Chat> chats = chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.ISSUE,issueId);
-        //chats 에서 userId 수집
-        List<Long> userIds = chats.stream()
-                .map(Chat::getUserId)
-                .collect(Collectors.toList());
-        //user 한번에 조회
-        Map<Long, String> userNameById =
-                userRepository.findByIdIn(userIds).stream()
-                        .collect(Collectors.toMap(
-                                User::getId,
-                                User::getDisplayName
-                        ));
-        //map으로 변환
-        List<IssueHistoryResponse.CommitChat> commitChats = chats.stream()
-                .map(chat -> IssueHistoryResponse.CommitChat.builder()
-                        .id(chat.getId())
-                        .userName(
-                                userNameById.getOrDefault(chat.getUserId(), "알 수 없음")
-                        )
-                        .chatType(chat.getChatType())
-                        .content(chat.getContent())
-                        .sendAt(chat.getSendAt())
-                        .build())
-                .toList();
+        List<CommitChatResponse> commitChats = getCommitChatsWithDisplayName(chats);
 
 
         return IssueHistoryResponse.builder()
@@ -164,7 +142,23 @@ public class HistoryServiceImpl implements HistoryService {
                 .commitChats(commitChats)
                 .build();
     }
+    //브랜치 클릭시 나오는 브랜치 상세조회(커밋채팅 내역)
+    @Override
+    public BranchHistoryResponse getBranchHistory(Long branchId, Long userId) {
+        //branchId 유효한지 확인
+        if(!branchRepository.existsById(branchId))
+            throw new CustomException(ErrorCode.BRANCH_NOT_FOUND);
+        //branch 채팅 가져오기
+        List<Chat> chats = branchService.getBranchChats(branchId);
 
+        List<CommitChatResponse> commitChats = getCommitChatsWithDisplayName(chats);
+
+        return BranchHistoryResponse.builder()
+                .commitChats(commitChats)
+                .build();
+    }
+
+    //tree 정렬하는 메서드
     private void sortTreeById(List<GitGraphResponse.IssueNodeDto> nodes) {
         if (nodes == null) return;
 
@@ -177,6 +171,34 @@ public class HistoryServiceImpl implements HistoryService {
             sortTreeById(node.getChildren());
         }
 
+    }
+
+    //채팅 구성하기 (사용자 이름 표시)
+    public List<CommitChatResponse> getCommitChatsWithDisplayName(List<Chat> chats){
+        //chats 에서 userId 수집
+        List<Long> userIds = chats.stream()
+                .map(Chat::getUserId)
+                .collect(Collectors.toList());
+        //user 한번에 조회
+        Map<Long, String> userNameById =
+                userRepository.findByIdIn(userIds).stream()
+                        .collect(Collectors.toMap(
+                                User::getId,
+                                User::getDisplayName
+                        ));
+        //map으로 변환
+        List<CommitChatResponse> commitChats = chats.stream()
+                .map(chat -> CommitChatResponse.builder()
+                        .id(chat.getId())
+                        .userName(
+                                userNameById.getOrDefault(chat.getUserId(), "알 수 없음")
+                        )
+                        .chatType(chat.getChatType())
+                        .content(chat.getContent())
+                        .sendAt(chat.getSendAt())
+                        .build())
+                .toList();
+        return commitChats;
     }
 
 }

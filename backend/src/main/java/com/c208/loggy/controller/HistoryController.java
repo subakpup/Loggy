@@ -2,6 +2,7 @@ package com.c208.loggy.controller;
 
 import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
+import com.c208.loggy.dto.response.BranchHistoryResponse;
 import com.c208.loggy.dto.response.GitGraphResponse;
 import com.c208.loggy.dto.response.IssueHistoryResponse;
 import com.c208.loggy.entity.MeetingRecords;
@@ -51,6 +52,15 @@ public class HistoryController {
     public ResponseEntity<ApiResponseDto<?>> getIssueDetails(@PathVariable Long issueId,@AuthenticationPrincipal CustomUserDetails userDetails) {
         Long userId = userDetails.getUser().getId();
         IssueHistoryResponse data = historyService.getIssueHistory(issueId,userId);
+        return ResponseEntity.ok(ApiResponseDto.success(data));
+
+    }
+    //브랜치 상세 조회 api
+    @Operation(summary = "브랜치 상세조회 api", description = "브랜치 클릭 시 나오는 커밋채팅 조회")
+    @GetMapping("/branch-detail/{branchId}")
+    public ResponseEntity<ApiResponseDto<?>> getBranchDetails(@PathVariable Long branchId,@AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        BranchHistoryResponse data = historyService.getBranchHistory(branchId,userId);
         return ResponseEntity.ok(ApiResponseDto.success(data));
 
     }
