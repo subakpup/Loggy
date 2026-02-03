@@ -106,7 +106,11 @@ public enum ErrorCode {
     //DM
     DM_SESSION_NOT_FOUND("DM-404-1", HttpStatus.NOT_FOUND, "DM 세션을 찾을 수 없습니다."),
     DM_SESSION_ACCESS_DENIED("DM-403-1", HttpStatus.FORBIDDEN, "해당 DM 세션에 접근 권한이 없습니다."),
-    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다.");
+    DM_SELF_MESSAGE("DM-400-1", HttpStatus.BAD_REQUEST, "자기 자신에게 DM을 보낼 수 없습니다."),
+
+    //PROPOSAL (PR)
+    PROPOSAL_NOT_FOUND("PR-404-1", HttpStatus.NOT_FOUND, "PR을 찾을 수 없습니다."),
+    PROPOSAL_INVALID_BRANCH("PR-400-1", HttpStatus.BAD_REQUEST, "유효하지 않은 브랜치가 포함되어 있습니다.");
 
 
     private final String code; //에러코드
