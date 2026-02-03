@@ -29,11 +29,12 @@ public class ChatController {
     public ApiResponseDto<List<ChatMessageDto>> getChatHistory(
             @RequestParam ChatScopeType scopeType,
             @RequestParam Long scopeId,
-            @RequestParam(defaultValue = "0") Long lastSeq,
+            @RequestParam(required = false) Long lastSeq,
+            @RequestParam(required = false) Long beforeSeq,
             @RequestParam(defaultValue = "0") int limit) {
 
-        List<ChatMessageDto> chatHistory = chatService.getChatHistoryAfterSeq(
-                scopeType, scopeId, lastSeq, limit);
+        List<ChatMessageDto> chatHistory = chatService.getChatHistory(
+                scopeType, scopeId, lastSeq, beforeSeq, limit);
         return ApiResponseDto.success(chatHistory);
     }
 
