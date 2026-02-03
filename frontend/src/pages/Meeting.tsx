@@ -23,6 +23,8 @@ import {
 import { CreateIssueModal } from '../components/meeting/CreateIssueModal';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useMeetingEvents } from '../hooks/useMeetingEvents';
+import { useMeetingStatus, type MeetingStatusEvent } from '../hooks/useMeetingStatus';
+import { useUserStatus, type UserStatusEvent } from '../hooks/useUserStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
 import { getChatHistory } from '../api/chat';
@@ -60,11 +62,44 @@ const MeetingPage = () => {
 
    useMeetingEvents(numericMeetingId, refreshIssues);
 
+   // Real-time meeting status sync
+   const handleMeetingStatusChange = useCallback((event: MeetingStatusEvent) => {
+      setMeetingDetail(prev => {
+         if (!prev) return null;
+         return {
+            ...prev,
+            status: event.status as "SCHEDULED" | "ACTIVE" | "ENDED" | "STARTED",
+            startedAt: event.startedAt || prev.startedAt,
+            finishedAt: event.finishedAt || prev.finishedAt
+         };
+      });
+   }, []);
+
+   useMeetingStatus(numericMeetingId, handleMeetingStatusChange);
+
+   // Real-time user status sync
+   const handleUserStatusChange = useCallback((event: UserStatusEvent) => {
+      setMeetingDetail(prev => {
+         if (!prev) return null;
+         return {
+            ...prev,
+            members: prev.members.map(member =>
+               member.userId === event.userId
+                  ? { ...member, status: event.status }
+                  : member
+            )
+         };
+      });
+   }, []);
+
+   useUserStatus(handleUserStatusChange);
+
    // Infinite Scroll State
    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
    const [hasMoreHistory, setHasMoreHistory] = useState(true);
    const [oldestSeq, setOldestSeq] = useState<number | null>(null);
    const chatContainerRef = useRef<HTMLDivElement>(null);
+   const shouldScrollToBottom = useRef(true);
 
    // Convert WS messages to UI format
    const messages = useMemo(() => {
@@ -155,11 +190,13 @@ const MeetingPage = () => {
       if (!numericMeetingId) return;
       const loadInitialHistory = async () => {
          try {
-            const history = await getChatHistory('MEETING', numericMeetingId, 0, 20);
+            const history = await getChatHistory('MEETING', numericMeetingId, 0, 50);
             if (history.length > 0) {
                setInitialMessages(history);
-               setOldestSeq(Math.min(...history.map(m => m.seq || 0)));
-               setHasMoreHistory(history.length >= 20);
+               const minSeq = Math.min(...history.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+               setOldestSeq(minSeq === Number.MAX_SAFE_INTEGER ? null : minSeq);
+               setHasMoreHistory(history.length >= 50);
+               shouldScrollToBottom.current = true;
             } else {
                setHasMoreHistory(false);
             }
@@ -172,32 +209,36 @@ const MeetingPage = () => {
 
    // Load more history on scroll to top
    const handleChatScroll = async () => {
-      if (!chatContainerRef.current || isLoadingHistory || !hasMoreHistory) return;
+      const container = chatContainerRef.current;
+      if (!container || isLoadingHistory || !hasMoreHistory || !oldestSeq) return;
 
-      const { scrollTop } = chatContainerRef.current;
-      if (scrollTop < 50 && oldestSeq !== null) {
+      if (container.scrollTop === 0) {
          setIsLoadingHistory(true);
-         const prevScrollHeight = chatContainerRef.current.scrollHeight;
+         const prevScrollHeight = container.scrollHeight;
 
          try {
-            // Fetch messages with seq < oldestSeq
-            const olderMessages = await getChatHistory('MEETING', numericMeetingId, 0, 20);
-            // Filter messages older than current oldest
-            const filtered = olderMessages.filter(m => (m.seq || 0) < oldestSeq);
+            // Fetch messages older than oldestSeq
+            const olderMessages = await getChatHistory('MEETING', numericMeetingId, 0, 50, oldestSeq);
 
-            if (filtered.length > 0) {
-               prependMessages(filtered);
-               setOldestSeq(Math.min(...filtered.map(m => m.seq || 0)));
+            if (olderMessages.length > 0) {
+               prependMessages(olderMessages);
+
+               // Find min seq
+               const minSeq = Math.min(...olderMessages.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+               setOldestSeq(minSeq === Number.MAX_SAFE_INTEGER ? null : minSeq);
+
+               setHasMoreHistory(olderMessages.length >= 50);
 
                // Restore scroll position
                requestAnimationFrame(() => {
-                  if (chatContainerRef.current) {
-                     const newScrollHeight = chatContainerRef.current.scrollHeight;
-                     chatContainerRef.current.scrollTop = newScrollHeight - prevScrollHeight;
+                  if (container) {
+                     container.scrollTop = container.scrollHeight - prevScrollHeight;
                   }
                });
+               shouldScrollToBottom.current = false;
+            } else {
+               setHasMoreHistory(false);
             }
-            setHasMoreHistory(filtered.length >= 20);
          } catch (e) {
             console.error("Failed to load more history", e);
          } finally {
@@ -230,8 +271,22 @@ const MeetingPage = () => {
    };
 
    // Auto-scroll chat
+   const isFirstLoad = useRef(true);
    useEffect(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      if (messagesEndRef.current) {
+         if (isFirstLoad.current) {
+            timeoutId = setTimeout(() => {
+               messagesEndRef.current?.scrollIntoView({ behavior: 'auto' });
+            }, 50);
+            if (messages && messages.length > 0) isFirstLoad.current = false;
+         } else {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+         }
+      }
+      return () => {
+         if (timeoutId) clearTimeout(timeoutId);
+      };
    }, [messages]);
 
 
@@ -529,7 +584,7 @@ const MeetingPage = () => {
                                                 </div>
                                              )}
 
-                                             <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-md w-full relative group/bubble
+                                             <div className={`px-4 py-2.5 rounded-2xl text-base leading-relaxed shadow-md w-full relative group/bubble
                                            ${isMe
                                                    ? 'bg-[#1f6feb] text-white rounded-tr-none'
                                                    : 'bg-[#161b22] border border-[#30363d] text-[#c9d1d9] rounded-tl-none'}`}>
@@ -694,7 +749,25 @@ const MeetingPage = () => {
                            {meetingDetail.members.map((member) => {
                               const isMe = String(member.userId) === String(currentUser?.id);
                               const isMemberOwner = isOwner(member.role);
-                              const isOnline = member.status === 'JOINED';
+
+                              // 상태별 색상 헬퍼 함수
+                              const getStatusColor = (status: string) => {
+                                 switch (status) {
+                                    case 'ONLINE': return 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]';
+                                    case 'EMPTY': return 'bg-[#d29922] shadow-[0_0_8px_#d29922]';
+                                    case 'MEETING': return 'bg-[#f85149] shadow-[0_0_8px_#f85149]';
+                                    default: return 'bg-[#30363d] border border-[#8b949e]/30';
+                                 }
+                              };
+
+                              const getStatusLabel = (status: string) => {
+                                 switch (status) {
+                                    case 'ONLINE': return 'Online';
+                                    case 'EMPTY': return 'Away';
+                                    case 'MEETING': return 'Busy';
+                                    default: return 'Offline';
+                                 }
+                              };
 
                               return (
                                  <div key={member.userId} className={`flex items-center gap-3 p-3 border border-[#30363d] rounded-xl transition-colors ${isMe ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30' : 'bg-[#0d1117]/40 hover:bg-[#161b22]/80'}`}>
@@ -718,9 +791,9 @@ const MeetingPage = () => {
 
                                        {/* Status Dot */}
                                        <div className="relative group/status">
-                                          <div className={`w-2.5 h-2.5 rounded-full ${isOnline ? 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]' : 'bg-[#30363d] border border-[#8b949e]/30'}`}></div>
+                                          <div className={`w-2.5 h-2.5 rounded-full ${getStatusColor(member.status)}`}></div>
                                           <span className="absolute right-0 top-4 scale-0 group-hover/status:scale-100 bg-[#161b22] border border-[#30363d] text-xs text-[#c9d1d9] px-2 py-1 rounded transition-transform whitespace-nowrap z-50">
-                                             {isOnline ? 'Online' : 'Offline'}
+                                             {getStatusLabel(member.status)}
                                           </span>
                                        </div>
                                     </div>

@@ -1,5 +1,39 @@
 import { FileText, Calendar, Users, Download, CheckCircle2, ArrowLeft, Printer, History, BookOpen } from 'lucide-react';
-import { decisionRecord, meetingMinutes as minutes } from '../data/decisions';
+
+// Inline types and placeholder data (previously from data/decisions.ts)
+interface DecisionRecord {
+    id: number;
+    issueId: number;
+    title: string;
+    status: 'ACCEPTED' | 'REJECTED';
+    context: string;
+    decision: string;
+    consequences: string[];
+}
+
+interface MeetingMinutes {
+    meetingTitle: string;
+    date: string;
+    participants: string[];
+    actionItems: string[];
+}
+
+const decisionRecord: DecisionRecord = {
+    id: 0,
+    issueId: 0,
+    title: "결정문 없음",
+    status: 'ACCEPTED',
+    context: "결정문 데이터를 불러올 수 없습니다.",
+    decision: "-",
+    consequences: []
+};
+
+const minutes: MeetingMinutes = {
+    meetingTitle: "회의 없음",
+    date: "-",
+    participants: [],
+    actionItems: []
+};
 
 const DecisionPage = () => {
 

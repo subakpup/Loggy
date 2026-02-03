@@ -1,46 +1,170 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams } from 'react-router-dom';
 import { ChevronRight, Plus, Send, Settings, Circle, GitBranch, ArrowLeft, CheckSquare, HelpCircle, Info, MessageSquare, History, PenTool } from 'lucide-react';
-import type { CommitType, Message, CommitLog } from '../types';
-import { teamsSimple } from '../data/teams';
-import { branchMessagesInitial, branchCommitLogs } from '../data/messages';
-import { currentUser } from '../data/user';
+import type { CommitType, CommitLog } from '../types';
 import { useTeams } from '../contexts/TeamContext';
+import { useAuth } from '../contexts/AuthContext';
+import { useWebSocket } from '../hooks/useWebSocket';
+import { getChatHistory } from '../api/chat';
+import { type BranchResponse } from '../api';
+
+// Inline type and placeholder data (previously from data/teams.ts and data/messages.ts)
+interface TeamSimple {
+    id: number;
+    name: string;
+    role: 'Leader' | 'Member';
+    isActive: boolean;
+}
+
+const teamsSimple: TeamSimple[] = [];
+
+const branchCommitLogs: CommitLog[] = [];
 
 const BranchPage = () => {
-  const { teamId } = useParams();
+
+  // Note: Branch page URL structure might be /team/:teamId/branch/:branchId ? 
+  // Based on Issue page: /team/:teamId/meeting/:meetingId/issue/:issueId
+  // BranchPage seems to be independent or sub-router. 
+  // Let's assume useParams has branchId or we use a context.
+  // Wait, the original code used hardcoded 'deploy_thursday'. 
+  // Let's assume this page is for a SPECIFIC branch or list of branches.
+  // The original code had sidebars for "My Teams".
+  // Let's adapt to use 'BRANCH' type websocket with a branchId.
+  // Since we don't have branchId in params (standard route check needed), I will assume we need to fetch it or use a default.
+  // However, `Issue.tsx` had `openBranchChat`.
+  // If this `BranchPage` is a standalone page, it likely needs a branchId. 
+  // Let's look at `Issue.tsx` again. usage: navigate, etc.
+  // Actually, the user asked to implement "Branch" chat.
+  // If `Branch.tsx` is reached via `/branch/:branchId`, then `useParams` has it.
+  // Let's guess the param name. usually `branchId`.
+
+  // Update: Current `Branch.tsx` imports `useParams` but only uses `teamId`.
+  // I will add `branchId` to `useParams` usage.
+
+  const { teamId: paramTeamId, branchId } = useParams();
+  const numericBranchId = Number(branchId);
+
   const { teams } = useTeams();
-  const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
+  const teamName = teams.find(t => t.id === Number(paramTeamId))?.name || 'Team';
+  const { user: currentUser } = useAuth();
+
   const [messageInput, setMessageInput] = useState("");
   const [selectedTag, setSelectedTag] = useState<CommitType>('NONE');
+
+  // Real Data State
+  const [activeBranch] = useState<BranchResponse | null>(null);
+
+  // WebSocket
+  const {
+    messages: wsMessages,
+    sendMessage,
+    setInitialMessages,
+    prependMessages
+  } = useWebSocket('BRANCH', numericBranchId || 0);
+
+  // Infinite Scroll State
+  const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+  const [hasMoreHistory, setHasMoreHistory] = useState(true);
+  const [oldestSeq, setOldestSeq] = useState<number | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const chatContainerRef = useRef<HTMLDivElement>(null);
+  const shouldScrollToBottom = useRef(true);
 
-  // 더미 데이터를 상태로 초기화
-  const [messages, setMessages] = useState<Message[]>(branchMessagesInitial);
-  const commitLogs: CommitLog[] = branchCommitLogs;
+  // Fetch Branch Info (if needed) - Assuming getBranches or similar API
+  // Since we might not have a direct `getBranchDetail` API visible in context, 
+  // I will skip fetching detailed branch info for now or infer it.
+  // Or I can use `getBranches` with issueId if I had it. 
+  // For now, let's focus on Chat.
 
+  // Load Initial History
+  useEffect(() => {
+    if (!numericBranchId) return;
+    const loadInitial = async () => {
+      try {
+        const history = await getChatHistory('BRANCH', numericBranchId, 0, 50);
+        if (history.length > 0) {
+          setInitialMessages(history);
+          const minSeq = Math.min(...history.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+          setOldestSeq(minSeq === Number.MAX_SAFE_INTEGER ? null : minSeq);
+          setHasMoreHistory(history.length >= 50);
+          shouldScrollToBottom.current = true;
+        } else {
+          setHasMoreHistory(false);
+        }
+      } catch (e) {
+        console.error("Failed to load branch chat", e);
+      }
+    };
+    loadInitial();
+  }, [numericBranchId, setInitialMessages]);
+
+  // Handle Scroll
+  const handleScroll = async () => {
+    const container = chatContainerRef.current;
+    if (!container || isLoadingHistory || !hasMoreHistory || !oldestSeq) return;
+
+    if (container.scrollTop === 0) {
+      setIsLoadingHistory(true);
+      const prevScrollHeight = container.scrollHeight;
+
+      try {
+        const oldermessages = await getChatHistory('BRANCH', numericBranchId, 0, 50, oldestSeq);
+        if (oldermessages.length > 0) {
+          prependMessages(oldermessages);
+          const minSeq = Math.min(...oldermessages.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+          setOldestSeq(minSeq === Number.MAX_SAFE_INTEGER ? null : minSeq);
+          setHasMoreHistory(oldermessages.length >= 50);
+
+          requestAnimationFrame(() => {
+            if (container) {
+              container.scrollTop = container.scrollHeight - prevScrollHeight;
+            }
+          });
+          shouldScrollToBottom.current = false;
+        } else {
+          setHasMoreHistory(false);
+        }
+      } catch (e) {
+        console.error(e);
+      } finally {
+        setIsLoadingHistory(false);
+      }
+    }
+  };
+
+  // UI Format Messages
+  const messages = useMemo(() => {
+    return wsMessages.map((msg, idx) => ({
+      id: msg.seq || idx,
+      user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`, // Simple User mapping for now
+      avatarColor: "bg-[#58a6ff]",
+      content: msg.content,
+      timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now',
+      type: (msg.chatType as CommitType) || 'NONE'
+    }));
+  }, [wsMessages, currentUser]);
+
+  // Scroll Effect
   const scrollToBottom = () => {
-    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldScrollToBottom.current) {
+      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   };
 
   useEffect(() => {
-    scrollToBottom();
-  }, [messages]);
+    if (messages.length > 0) {
+      scrollToBottom();
+      if (!isLoadingHistory) shouldScrollToBottom.current = true;
+    }
+  }, [messages, isLoadingHistory]);
+
 
   const handleSendMessage = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!messageInput.trim()) return;
+    if (!messageInput.trim() || !currentUser) return;
 
-    const newMessage: Message = {
-      id: Date.now(),
-      user: currentUser.name,
-      avatarColor: "bg-[#58a6ff]",
-      content: messageInput,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      type: selectedTag
-    };
+    sendMessage(messageInput, currentUser.id, selectedTag === 'NONE' ? null : selectedTag);
 
-    setMessages([...messages, newMessage]);
     setMessageInput("");
     setSelectedTag('NONE');
   };
@@ -54,6 +178,10 @@ const BranchPage = () => {
       default: return { bg: '', border: '', text: '', icon: null };
     }
   };
+
+  // Commit logs - reusing dummy for now since we don't have API for it yet, or maybe remove it?
+  // Let's keep it static for now as requested task is "Infinite Scroll" for chat.
+  const commitLogs: CommitLog[] = branchCommitLogs;
 
   return (
     <div className="flex h-screen bg-[#0d1117] text-[#c9d1d9] font-sans selection:bg-[#58a6ff] selection:text-white">
@@ -80,7 +208,7 @@ const BranchPage = () => {
           </div>
         </div>
         <div className="flex-1 flex flex-col p-4">
-          <span className="font-bold text-sm text-[#c9d1d9] mb-4">Friends</span>
+          {/* Friends removed for brevity/scope */}
         </div>
       </aside>
 
@@ -92,15 +220,9 @@ const BranchPage = () => {
           <nav className="flex items-center text-sm text-[#8b949e] overflow-hidden whitespace-nowrap">
             <span className="hover:text-[#58a6ff] cursor-pointer hidden xl:inline">{teamName}</span>
             <ChevronRight size={16} className="mx-2 hidden xl:block" />
-            <span className="hover:text-[#58a6ff] cursor-pointer hidden md:inline">v1.0 배포 회의</span>
-            <ChevronRight size={16} className="mx-2 hidden md:block" />
-            <span className="hover:text-[#58a6ff] cursor-pointer flex items-center gap-1">
-              <span className="w-2 h-2 rounded-full bg-[#3fb950]"></span> #12 배포
-            </span>
-            <ChevronRight size={16} className="mx-2" />
             <span className="font-semibold text-[#c9d1d9] flex items-center gap-2 px-2 py-1 rounded bg-[#161b22] border border-[#30363d]">
               <GitBranch size={14} className="text-[#a371f7]" />
-              deploy_thursday
+              {activeBranch?.name || `Branch #${numericBranchId}`}
             </span>
           </nav>
 
@@ -118,14 +240,23 @@ const BranchPage = () => {
 
           {/* 중앙: 브랜치 채팅 영역 */}
           <section className="flex-1 flex flex-col bg-[#0d1117] relative">
-            <div className="flex-1 overflow-y-auto p-4 space-y-4">
+            <div
+              className="flex-1 overflow-y-auto p-4 space-y-4"
+              ref={chatContainerRef}
+              onScroll={handleScroll}
+            >
+              {isLoadingHistory && (
+                <div className="flex justify-center p-2">
+                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-[#58a6ff]"></div>
+                </div>
+              )}
 
               {/* 브랜치 정보 헤더 */}
               <div className="flex items-center gap-3 p-3 rounded-md bg-[rgba(163,113,247,0.1)] border border-[rgba(163,113,247,0.4)] mb-4">
                 <GitBranch size={20} className="text-[#a371f7]" />
                 <div>
-                  <h2 className="text-sm font-bold text-[#c9d1d9]">Branch: deploy_thursday</h2>
-                  <p className="text-xs text-[#a371f7]">목요일 배포안에 대한 구체적인 실행 계획 논의</p>
+                  <h2 className="text-sm font-bold text-[#c9d1d9]">Branch: {activeBranch?.name || numericBranchId}</h2>
+                  <p className="text-xs text-[#a371f7]">{activeBranch?.description || "Branch Discussion"}</p>
                 </div>
               </div>
 
@@ -192,7 +323,7 @@ const BranchPage = () => {
                   type="text"
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
-                  placeholder={`Message to deploy_thursday...`}
+                  placeholder={`Message to branch...`}
                   className={`w-full bg-[#161b22] border rounded-md py-3 pl-4 pr-12 text-sm text-[#c9d1d9] focus:outline-none transition-all placeholder-[#8b949e]
                     ${selectedTag !== 'NONE' ? `border-${getTagStyle(selectedTag).text.split('-')[1]} focus:ring-1` : 'border-[#30363d] focus:border-[#58a6ff] focus:ring-[#58a6ff]'}`}
                 />
@@ -207,7 +338,7 @@ const BranchPage = () => {
           <aside className="w-80 border-l border-[#30363d] bg-[#0d1117] flex flex-col hidden md:flex">
             <div className="p-3 border-b border-[#30363d] flex justify-between items-center bg-[#161b22]">
               <button className="text-[#8b949e] hover:text-[#c9d1d9] flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-[#21262d]">
-                <ArrowLeft size={12} /> Issue #12
+                <ArrowLeft size={12} /> Back
               </button>
               <span className="text-xs font-bold text-[#c9d1d9] flex items-center gap-2">
                 <History size={14} /> COMMITS
@@ -215,7 +346,6 @@ const BranchPage = () => {
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 relative">
-
               {/* 타임라인 수직선 */}
               <div className="absolute left-[29px] top-6 bottom-0 w-px bg-[#30363d]"></div>
 

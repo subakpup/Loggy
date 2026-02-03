@@ -1,18 +1,13 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Bell, User as UserIcon, Plus, Search, Settings, MessageSquare, UserPlus, Trash2 } from 'lucide-react';
-import type { Notification, NotiType } from '../types';
+
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
-import { useNotifications } from '../hooks/useNotifications';
-import {
-   getNotifications,
-   markNotificationAsRead,
-   deleteNotification,
-   markAllNotificationsAsRead,
-   deleteAllNotifications,
-   type NotificationDto
-} from '../api/notification';
+import { useTeamEvents, type TeamEvent } from '../hooks/useTeamEvents';
+import { useUserStatus, type UserStatusEvent } from '../hooks/useUserStatus';
+import { useNotificationContext } from '../contexts/NotificationContext';
+// Remvoed api imports as they are handled in context now
 
 import { Sidebar } from '../components/layout';
 import Avatar from '../components/common/Avatar';
@@ -48,10 +43,17 @@ const TeamPage = () => {
    const [isCreateMeetingModalOpen, setIsCreateMeetingModalOpen] = useState(false);
    const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
 
-   // Notification State
+   // Notification State (Actions from Context)
    const [isNotiOpen, setIsNotiOpen] = useState(false);
-   const [notifications, setNotifications] = useState<Notification[]>([]);
-   const unreadCount = notifications.filter(n => !n.read).length;
+   const {
+      notifications,
+      unreadCount,
+      markAsRead,
+      deleteNoti,
+      markAllRead,
+      deleteAll,
+      refreshNotifications
+   } = useNotificationContext();
 
    // Search State
    const [searchTerm, setSearchTerm] = useState("");
@@ -65,35 +67,6 @@ const TeamPage = () => {
    const [pendingInvites, setPendingInvites] = useState<TeamInviteResponse[]>([]);
 
    const isLeader = myRole === 'LEADER';
-
-   // 시간을 상대적 시간 문자열로 변환
-   const formatRelativeTime = (dateString: string): string => {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMins / 60);
-      const diffDays = Math.floor(diffHours / 24);
-
-      if (diffMins < 1) return 'Now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      if (diffHours < 24) return `${diffHours}h ago`;
-      return `${diffDays}d ago`;
-   };
-
-   // 백엔드 알림 타입을 프론트엔드 NotiType으로 매핑
-   const mapNotificationType = (backendType: string): NotiType => {
-      const typeMap: Record<string, NotiType> = {
-         'PROPOSAL': 'PR',
-         'FRIEND_REQ': 'FRIEND_REQ',
-         'TEAM_INVITE': 'TEAM_INVITE',
-         'MEETING_INVITE': 'MEETING_INVITE',
-         'MEETING_START': 'MEETING_START',
-         'MENTION': 'MENTION',
-         'REOPEN': 'ISSUE_REOPEN',
-      };
-      return typeMap[backendType] || 'MENTION';
-   };
 
    // Fetch Team Detail on Mount
    useEffect(() => {
@@ -109,12 +82,11 @@ const TeamPage = () => {
             const meetingsData = await getMeetings(numericTeamId);
             setMeetings(meetingsData);
 
-            // Fetch Pending Invites
+            // Fetch Pending Invites (Outbound)
             try {
                const invitesData = await getTeamInvites(numericTeamId);
                setPendingInvites(invitesData.filter(i => i.status === 'PENDING'));
             } catch {
-               // Invites fetch failed, but don't block the page
                setPendingInvites([]);
             }
 
@@ -136,40 +108,53 @@ const TeamPage = () => {
       fetchData();
    }, [numericTeamId, user?.id]);
 
-   // Fetch Notifications
+   // Refresh notifications when entering Team page
    useEffect(() => {
-      const fetchNotifications = async () => {
-         try {
-            const notificationsData = await getNotifications(20);
-            const uiNotifications: Notification[] = notificationsData.map((n: NotificationDto) => ({
-               id: n.id,
-               type: mapNotificationType(n.type),
-               content: n.body || n.title,
-               time: formatRelativeTime(n.createdAt),
-               read: n.isRead
-            }));
-            setNotifications(uiNotifications);
-         } catch (error) {
-            console.error("Failed to load notifications:", error);
-         }
-      };
+      refreshNotifications();
+   }, [refreshNotifications]);
 
-      fetchNotifications();
+   // Real-time team events subscription
+   const handleTeamEvent = useCallback((event: TeamEvent) => {
+      if (event.teamId !== numericTeamId) return;
+
+      switch (event.eventType) {
+         case 'MEMBER_JOINED':
+            // Refresh members list
+            getTeamDetail(numericTeamId).then(teamDetail => {
+               setMembers(teamDetail.members);
+            }).catch(console.error);
+            break;
+         case 'MEMBER_KICKED':
+            // If current user was kicked, navigate away
+            if (event.userId === user?.id) {
+               alert('You have been removed from this team.');
+               refreshTeams();
+               navigate('/main');
+            } else {
+               // Remove the kicked member from local state
+               setMembers(prev => prev.filter(m => m.userId !== event.userId));
+            }
+            break;
+         case 'TEAM_DELETED':
+            alert('This team has been deleted.');
+            refreshTeams();
+            navigate('/main');
+            break;
+      }
+   }, [numericTeamId, user?.id, refreshTeams, navigate]);
+
+   useTeamEvents(user?.id, handleTeamEvent);
+
+   // Real-time user status sync (for member list)
+   const handleUserStatusChange = useCallback((event: UserStatusEvent) => {
+      setMembers(prev => prev.map(member =>
+         member.userId === event.userId
+            ? { ...member, status: event.status as any }
+            : member
+      ));
    }, []);
 
-   // Real-time notification subscription
-   const handleNewNotification = useCallback((notification: NotificationDto) => {
-      const newNoti: Notification = {
-         id: notification.id,
-         type: mapNotificationType(notification.type),
-         content: notification.body || notification.title,
-         time: formatRelativeTime(notification.createdAt),
-         read: notification.isRead
-      };
-      setNotifications(prev => [newNoti, ...prev]);
-   }, []);
-
-   useNotifications(user?.id, handleNewNotification);
+   useUserStatus(handleUserStatusChange);
 
 
    // --- Handlers ---
@@ -293,36 +278,16 @@ const TeamPage = () => {
 
    // Notifications
    const handleMarkAsRead = async (id: number) => {
-      try {
-         await markNotificationAsRead(id);
-         setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
-      } catch (error) {
-         console.error("Failed to mark notification as read:", error);
-      }
+      await markAsRead(id);
    };
    const handleDelete = async (id: number) => {
-      try {
-         await deleteNotification(id);
-         setNotifications(notifications.filter(n => n.id !== id));
-      } catch (error) {
-         console.error("Failed to delete notification:", error);
-      }
+      await deleteNoti(id);
    };
    const handleMarkAllRead = async () => {
-      try {
-         await markAllNotificationsAsRead();
-         setNotifications(notifications.map(n => ({ ...n, read: true })));
-      } catch (error) {
-         console.error("Failed to mark all notifications as read:", error);
-      }
+      await markAllRead();
    };
    const handleDeleteAll = async () => {
-      try {
-         await deleteAllNotifications();
-         setNotifications([]);
-      } catch (error) {
-         console.error("Failed to delete all notifications:", error);
-      }
+      await deleteAll();
    };
 
    // Reset search when tab changes
@@ -420,27 +385,63 @@ const TeamPage = () => {
             <div className="flex-1 overflow-y-auto p-8">
                {activeTab === 'meetings' && (
                   <div className="max-w-5xl mx-auto space-y-4">
-                     {filteredMeetings.map((meeting) => (
-                        <div key={meeting.id} onClick={() => navigate(`/team/${teamId}/meeting/${meeting.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md hover:shadow-[0_0_20px_rgba(0,0,0,0.3)] flex items-start justify-between overflow-hidden">
-                           <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-[#58a6ff] to-[#a371f7] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-top"></div>
-                           <div className="flex-1">
-                              <div className="flex items-center gap-3 mb-2">
-                                 <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors">{meeting.name}</h3>
-                                 {(meeting.status === 'ACTIVE' || meeting.status === 'STARTED') && (
-                                    <span className="bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#1f6feb]/40 flex items-center gap-1 animate-pulse shadow-[0_0_10px_rgba(88,166,255,0.2)]">
-                                       <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> OPEN
-                                    </span>
-                                 )}
-                                 {meeting.status === 'ENDED' && <span className="text-[#8b949e] text-xs px-2 py-0.5 rounded-full border border-[#30363d] bg-[#161b22]">Closed</span>}
-                                 {meeting.status === 'SCHEDULED' && <span className="text-[#d29922] text-xs px-2 py-0.5 rounded-full border border-[#d29922]/30 bg-[#d29922]/10">Planned</span>}
-                              </div>
-                              <div className="text-xs text-[#8b949e] flex items-center gap-2 mt-2">
-                                 <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
-                                 {meeting.participantCount} Participants
+                     {filteredMeetings.length > 0 ? (
+                        filteredMeetings.map((meeting) => (
+                           <div key={meeting.id} onClick={() => navigate(`/team/${teamId}/meeting/${meeting.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md hover:shadow-[0_0_20px_rgba(0,0,0,0.3)] flex items-start justify-between overflow-hidden">
+                              <div className="absolute left-0 top-0 bottom-0 w-1 bg-gradient-to-b from-[#58a6ff] to-[#a371f7] scale-y-0 group-hover:scale-y-100 transition-transform duration-300 origin-top"></div>
+                              <div className="flex-1">
+                                 <div className="flex items-center gap-3 mb-2">
+                                    <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors">{meeting.name}</h3>
+                                    {(meeting.status === 'ACTIVE' || meeting.status === 'STARTED') && (
+                                       <span className="bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#1f6feb]/40 flex items-center gap-1 animate-pulse shadow-[0_0_10px_rgba(88,166,255,0.2)]">
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> OPEN
+                                       </span>
+                                    )}
+                                    {meeting.status === 'ENDED' && <span className="text-[#8b949e] text-xs px-2 py-0.5 rounded-full border border-[#30363d] bg-[#161b22]">Closed</span>}
+                                    {meeting.status === 'SCHEDULED' && <span className="text-[#d29922] text-xs px-2 py-0.5 rounded-full border border-[#d29922]/30 bg-[#d29922]/10">Planned</span>}
+                                 </div>
+                                 <div className="text-xs text-[#8b949e] flex items-center gap-2 mt-2">
+                                    <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
+                                    {meeting.participantCount} Participants
+                                 </div>
                               </div>
                            </div>
+                        ))
+                     ) : (
+                        <div className="col-span-full flex flex-col items-center justify-center p-12 text-center bg-[#161b22]/40 border border-[#30363d] border-dashed rounded-xl backdrop-blur-sm animate-in fade-in zoom-in-95 duration-300">
+                           <div className="w-24 h-24 rounded-full bg-[#161b22] border-2 border-[#30363d] flex items-center justify-center mb-6 relative group overflow-hidden shadow-lg">
+                              <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/20 to-purple-500/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                              {searchTerm ? (
+                                 <Search size={36} className="text-[#8b949e] group-hover:text-[#c9d1d9] transition-colors" />
+                              ) : (
+                                 <>
+                                    <MessageSquare size={36} className="text-[#8b949e] group-hover:text-[#c9d1d9] transition-colors" />
+                                    <div className="absolute top-6 right-6 w-3 h-3 bg-[#58a6ff] rounded-full animate-pulse opacity-75"></div>
+                                 </>
+                              )}
+                           </div>
+                           <h3 className="text-xl font-bold text-white mb-2">
+                              {searchTerm ? 'No meetings match your search' : 'No Meetings Scheduled'}
+                           </h3>
+                           <p className="text-[#8b949e] text-sm max-w-md mb-8 leading-relaxed">
+                              {searchTerm
+                                 ? `We couldn't find any meetings matching "${searchTerm}". Try different keywords.`
+                                 : "There are no meetings scheduled for this team yet. Create a new meeting to start collaborating!"}
+                           </p>
+
+                           {!searchTerm && (
+                              <button
+                                 onClick={() => setIsCreateMeetingModalOpen(true)}
+                                 className="group relative inline-flex items-center justify-center px-8 py-3 font-bold text-white transition-all duration-200 bg-[#238636] rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#238636] hover:bg-[#2ea043] hover:scale-105 shadow-[0_0_20px_rgba(46,160,67,0.4)] overflow-hidden"
+                              >
+                                 <span className="relative flex items-center gap-2">
+                                    <Plus size={20} className="group-hover:rotate-90 transition-transform duration-300" />
+                                    Create New Meeting
+                                 </span>
+                              </button>
+                           )}
                         </div>
-                     ))}
+                     )}
                   </div>
                )}
 

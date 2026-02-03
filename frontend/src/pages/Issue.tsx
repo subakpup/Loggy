@@ -86,11 +86,13 @@ const IssuePage = () => {
    // Refs
    const messagesEndRef = useRef<HTMLDivElement>(null);
    const branchMessagesEndRef = useRef<HTMLDivElement>(null);
+   const chatContainerRef = useRef<HTMLDivElement>(null);
+   const shouldScrollToBottom = useRef(true);
 
    // Fetch Data
    useEffect(() => {
       if (!numericIssueId || !numericMeetingId) return;
-
+      // ... (기존 데이터 로딩 유지)
       const fetchData = async () => {
          try {
             const [issueData, branchList, meetingData] = await Promise.all([
@@ -103,24 +105,26 @@ const IssuePage = () => {
             setMeetingDetail(meetingData);
          } catch (error) {
             console.error("Failed to fetch issue data:", error);
-            // TODO: Handle error UI
          }
       };
-
       fetchData();
    }, [numericIssueId, numericMeetingId]);
 
 
-   // 초기 Issue 채팅 히스토리 로드
+   // 초기 Issue 채팅 히스토리 로드 (최신 50개)
    useEffect(() => {
       if (!numericIssueId) return;
       const loadInitialHistory = async () => {
          try {
-            const history = await getChatHistory('ISSUE', numericIssueId, 0, 20);
+            // beforeSeq 없이 호출하면 최신 메시지 반환 (Backend 로직)
+            const history = await getChatHistory('ISSUE', numericIssueId, 0, 50);
             if (history.length > 0) {
-               setInitialMessages(history);
-               setOldestSeq(Math.min(...history.map(m => m.seq || 0)));
-               setHasMoreHistory(history.length >= 20);
+               setInitialMessages(history); // useWebSocket 훅의 setInitialMessages 사용
+               // seq 중 가장 작은 값 찾기
+               const minSeq = Math.min(...history.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+               setOldestSeq(minSeq === Number.MAX_SAFE_INTEGER ? null : minSeq);
+               setHasMoreHistory(history.length >= 50);
+               shouldScrollToBottom.current = true;
             } else {
                setHasMoreHistory(false);
             }
@@ -131,12 +135,50 @@ const IssuePage = () => {
       loadInitialHistory();
    }, [numericIssueId, setInitialMessages]);
 
-   // 브랜치 전환 시 히스토리 로드
+   // 스크롤 핸들러 (무한 스크롤)
+   const handleScroll = async () => {
+      const container = chatContainerRef.current;
+      if (!container || isLoadingHistory || !hasMoreHistory || !oldestSeq) return;
+
+      if (container.scrollTop === 0) {
+         setIsLoadingHistory(true);
+         const currentScrollHeight = container.scrollHeight;
+
+         try {
+            // oldestSeq보다 작은(오래된) 메시지 요청
+            const olderMessages = await getChatHistory('ISSUE', numericIssueId, 0, 50, oldestSeq);
+
+            if (olderMessages.length > 0) {
+               prependMessages(olderMessages); // useWebSocket 훅의 prepend 사용
+
+               const minSeq = Math.min(...olderMessages.map(m => m.seq || Number.MAX_SAFE_INTEGER));
+               setOldestSeq(minSeq);
+               setHasMoreHistory(olderMessages.length >= 50);
+
+               // 스크롤 위치 유지
+               requestAnimationFrame(() => {
+                  if (container) {
+                     container.scrollTop = container.scrollHeight - currentScrollHeight;
+                  }
+               });
+               shouldScrollToBottom.current = false;
+            } else {
+               setHasMoreHistory(false);
+            }
+         } catch (error) {
+            console.error("Failed to load older messages:", error);
+         } finally {
+            setIsLoadingHistory(false);
+         }
+      }
+   };
+
+   // 브랜치 전환 시 히스토리 로드 (기존 유지, 추후 브랜치 작업 시 수정)
    useEffect(() => {
       if (!activeBranch) return;
       const loadBranchHistory = async () => {
          try {
-            const history = await getChatHistory('BRANCH', activeBranch.id, 0, 20);
+            const history = await getChatHistory('BRANCH', activeBranch.id, 0, 50);
             setBranchInitialMessages(history);
          } catch (e) {
             console.error("Failed to load branch chat history", e);
@@ -189,8 +231,24 @@ const IssuePage = () => {
    }, [branchWsMessages, currentUser, activeBranch, meetingDetail]);
 
    // Handlers
-   const scrollToBottom = (ref: React.RefObject<HTMLDivElement>) => ref.current?.scrollIntoView({ behavior: "smooth" });
-   useEffect(() => { scrollToBottom(messagesEndRef as React.RefObject<HTMLDivElement>); }, [messages]);
+   const scrollToBottom = (ref: React.RefObject<HTMLDivElement>) => {
+      if (shouldScrollToBottom.current) {
+         ref.current?.scrollIntoView({ behavior: "smooth" });
+      }
+   };
+
+   // 메시지 갱신 시 스크롤 제어
+   useEffect(() => {
+      // 새 메시지가 오면 (길이가 늘어나면)
+      if (messages.length > 0) {
+         scrollToBottom(messagesEndRef as React.RefObject<HTMLDivElement>);
+         // 내가 보낸 메시지거나 스크롤이 이미 바닥에 있었다면 shouldScrollToBottom을 true로 설정하는 로직 필요
+         // 여기서는 단순화하여 항상 true로 두되, infinite scroll 시에는 false로 막음
+         if (!isLoadingHistory) {
+            shouldScrollToBottom.current = true;
+         }
+      }
+   }, [messages, isLoadingHistory]);
    useEffect(() => { scrollToBottom(branchMessagesEndRef as React.RefObject<HTMLDivElement>); }, [branchMessages]);
 
    const handleMainSend = (e: React.FormEvent) => {
@@ -416,7 +474,16 @@ const IssuePage = () => {
                <div className="flex-1 flex flex-col relative min-w-0">
 
                   {/* Messages */}
-                  <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
+                  <div
+                     className="flex-1 overflow-y-auto px-6 py-4 space-y-6"
+                     ref={chatContainerRef}
+                     onScroll={handleScroll}
+                  >
+                     {isLoadingHistory && (
+                        <div className="flex justify-center p-2">
+                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
+                        </div>
+                     )}
                      {messages.map((msg) => {
                         const isCommit = msg.type !== 'NONE' && msg.type !== 'SYSTEM';
                         const style = getTagStyle(msg.type);

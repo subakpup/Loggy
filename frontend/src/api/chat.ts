@@ -2,6 +2,8 @@ import { client } from './client';
 
 export type ChatScopeType = 'MEETING' | 'ISSUE' | 'BRANCH';
 
+import type { ApiResponse } from '../types/api';
+
 export interface ChatMessageDto {
     seq?: number;
     scopeType: ChatScopeType;
@@ -11,12 +13,6 @@ export interface ChatMessageDto {
     sendAt?: string;
     chatType?: 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM' | null;
     refChatId?: number | null;
-}
-
-interface ApiResponse<T> {
-    success: boolean;
-    data: T;
-    msg: string;
 }
 
 /**
@@ -30,11 +26,12 @@ export const getChatHistory = async (
     scopeType: ChatScopeType,
     scopeId: number,
     lastSeq: number = 0,
-    limit: number = 20
+    limit: number = 20,
+    beforeSeq?: number
 ): Promise<ChatMessageDto[]> => {
     const response = await client.get<ApiResponse<ChatMessageDto[]>>(
         `/chats`,
-        { params: { scopeType, scopeId, lastSeq, limit } }
+        { params: { scopeType, scopeId, lastSeq, limit, beforeSeq } }
     ) as unknown as ApiResponse<ChatMessageDto[]>;
     return response.data;
 };

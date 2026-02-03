@@ -1,12 +1,10 @@
 import React from 'react';
-import NavRail from './NavRail';
 import BackgroundGlow from '../common/BackgroundGlow';
 
 interface AppLayoutProps {
   children: React.ReactNode;
   sidebar?: React.ReactNode;
   rightPanel?: React.ReactNode;
-  showNavRail?: boolean;
   className?: string;
 }
 
@@ -14,18 +12,12 @@ const AppLayout: React.FC<AppLayoutProps> = ({
   children,
   sidebar,
   rightPanel,
-  showNavRail = true,
   className = '',
 }) => {
   return (
     <div className={`flex h-screen bg-[#0d1117] text-[#c9d1d9] font-sans selection:bg-[#58a6ff] selection:text-white overflow-hidden relative ${className}`}>
       {/* Background Effects */}
       <BackgroundGlow />
-
-      {/* Nav Rail */}
-      {showNavRail && (
-        <NavRail />
-      )}
 
       {/* Left Sidebar */}
       {sidebar && (
