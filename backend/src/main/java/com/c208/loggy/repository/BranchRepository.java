@@ -15,4 +15,6 @@ public interface BranchRepository extends JpaRepository<Branch, Long> {
     List<Branch> findByIssueIdAndStatus(Long issueId, BranchStatus status);
 
     boolean existsByIssueIdAndName(Long issueId, String name);
+
+    List<Branch> findByIssueIdIn(List<Long> issueIds);
 }

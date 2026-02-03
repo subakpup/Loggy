@@ -85,7 +85,7 @@ public enum ErrorCode {
     TEAM_ALREADY_MEMBER("TEAM-409-1", HttpStatus.CONFLICT, "이미 팀 멤버입니다."),
     TEAM_LEADER_CANNOT_LEAVE("TEAM-400-1", HttpStatus.BAD_REQUEST, "팀 리더는 탈퇴할 수 없습니다. 리더를 위임하세요."),
     TEAM_CANNOT_REMOVE_SELF("TEAM-400-2", HttpStatus.BAD_REQUEST, "자기 자신은 추방할 수 없습니다."),
-
+    TEAM_NOT_MEMBER_BY_MEETINGID("TEAM-403-3",HttpStatus.FORBIDDEN,"회의가 속한 팀의 멤버가 아닙니다."),
     //INVITE
     INVITE_NOT_FOUND("INVITE-404-1", HttpStatus.NOT_FOUND, "초대를 찾을 수 없습니다."),
     INVITE_ALREADY_EXISTS("INVITE-409-1", HttpStatus.CONFLICT, "이미 초대가 존재합니다."),
