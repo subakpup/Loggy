@@ -1,6 +1,6 @@
 package com.c208.loggy.dto.request;
 
-import com.c208.loggy.dto.response.CommitChatResponse;
+import com.c208.loggy.entity.Chat;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -11,7 +11,7 @@ import java.util.List;
 @Getter
 @AllArgsConstructor
 public class AiDecisionRequest {
-    private List<CommitChatResponse> commitChats;
+    private List<Chat> commitChats;
     private String issueName;
-    private String branchName;
+    private String[] branches;
 }

@@ -112,7 +112,6 @@ public enum ErrorCode {
     PROPOSAL_NOT_FOUND("PR-404-1", HttpStatus.NOT_FOUND, "PR을 찾을 수 없습니다."),
     PROPOSAL_INVALID_BRANCH("PR-400-1", HttpStatus.BAD_REQUEST, "유효하지 않은 브랜치가 포함되어 있습니다.");
 
-
     private final String code; //에러코드
     private final HttpStatus httpStatus; //http상태코드
     private final String msg; //에러메세지

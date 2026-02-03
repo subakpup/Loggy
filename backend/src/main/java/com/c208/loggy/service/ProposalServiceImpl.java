@@ -13,9 +13,11 @@ import com.c208.loggy.entity.Proposal;
 import com.c208.loggy.entity.Review;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
+import com.c208.loggy.event.DecisionGenerateRequestedEvent;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.type.ReviewStatus;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,6 +37,8 @@ public class ProposalServiceImpl implements ProposalService {
     private final ReviewRepository reviewRepository;
     private final DecisionRecordRepository decisionRecordRepository;
     private final UserRepository userRepository;
+    private final DecisionStatusRedisService decisionStatusRedisService;
+    private final ApplicationEventPublisher eventPublisher;
 
     /**
      * PR 생성.
@@ -138,7 +142,7 @@ public class ProposalServiceImpl implements ProposalService {
         //채택시 (이슈 close, decisionRecord 생성)
         if(request.getStatus() == ReviewStatus.ACCEPTED){
             //이슈 찾기
-            Issue issue = issueRepository.findById(proposal.getId())
+            Issue issue = issueRepository.findById(proposal.getIssueId())
                     .orElseThrow(()->new CustomException(ErrorCode.ISSUE_NOT_FOUND));
             //이슈 루트 만들기
             String issueRoute = issueRepository.findIssueRoute(issue.getId());
@@ -162,13 +166,14 @@ public class ProposalServiceImpl implements ProposalService {
                     .todos(proposal.getTodos())
                     .aiCommitSummary(null)
                     .build();
-            //redis 상태 pending 저장
-
-            //커밋 이후 비동기 생성 트리거
 
             //이슈 닫기
             closeIssue(issue.getId());
             decisionRecordRepository.save(decisionRecord);
+            //redis 상태 pending 저장
+            decisionStatusRedisService.setPending(decisionRecord.getId());
+            //커밋 이후 비동기 생성 트리거
+            eventPublisher.publishEvent(new DecisionGenerateRequestedEvent(decisionRecord.getId()));
             //응답하기
             return ProposalReviewResponse.builder()
                     .reviewId(review.getId())

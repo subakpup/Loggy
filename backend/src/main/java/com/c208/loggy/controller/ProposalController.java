@@ -6,6 +6,7 @@ import com.c208.loggy.dto.request.ProposalCreateRequest;
 import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
+import com.c208.loggy.dto.response.ProposalReviewResponse;
 import com.c208.loggy.service.ProposalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -58,8 +59,8 @@ public class ProposalController {
     @Operation(summary = "PR 검토 api", description = "결정권자의 pr 검토(승인/거절)")
     public ResponseEntity<ApiResponseDto<?>> reviewProposal(@PathVariable Long proposalId, @RequestBody ProposalReviewRequest request , @AuthenticationPrincipal CustomUserDetails userDetails){
         Long userId = userDetails.getUser().getId();
-
-        return ResponseEntity.ok(ApiResponseDto.successMsg("pr검토가 완료되었습니다."));
+        ProposalReviewResponse data = proposalService.reviewProposal(request,proposalId,userId);
+        return ResponseEntity.ok(ApiResponseDto.success(data));
 
     }
 }
