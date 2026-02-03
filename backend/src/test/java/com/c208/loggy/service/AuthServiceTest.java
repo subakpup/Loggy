@@ -4,9 +4,12 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.config.security.jwt.JwtTokenProvider;
 import com.c208.loggy.dto.request.*;
+import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.AuthIdentity;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.repository.AuthIdentityRepository;
 import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.OAuthProvider;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -16,11 +19,19 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
+import java.lang.reflect.Field;
 import java.util.Optional;
+import java.util.concurrent.TimeUnit;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -325,5 +336,248 @@ class AuthServiceTest {
         assertThatThrownBy(() -> authService.changePassword(1L, request))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.AUTH_PASSWORD_INCORRECT);
+    }
+
+    @Test
+    void checkEmail_Available_ReturnsTrue() {
+        when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
+
+        EmailCheckResponseDto response = authService.checkEmail("test@example.com");
+
+        assertThat(response.isAvailable()).isTrue();
+    }
+
+    @Test
+    void sendVerificationCode_Success_ReturnsExpiration() {
+        when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
+        when(emailVerificationService.generateAndSaveCode("test@example.com")).thenReturn("123456");
+
+        SendCodeResponseDto response = authService.sendVerificationCode("test@example.com");
+
+        assertThat(response.getExpiresIn()).isEqualTo(300);
+        verify(emailService, times(1)).sendVerificationCode("test@example.com", "123456");
+    }
+
+    @Test
+    void verifyCode_Success_ReturnsVerifiedTrue() {
+        when(emailVerificationService.hasStoredCode("test@example.com")).thenReturn(true);
+        when(emailVerificationService.verifyCode("test@example.com", "123456")).thenReturn(true);
+
+        VerifyCodeResponseDto response = authService.verifyCode("test@example.com", "123456");
+
+        assertThat(response.isVerified()).isTrue();
+    }
+
+    @Test
+    void signup_Success_ReturnsUser() {
+        SignupRequestDto request = mock(SignupRequestDto.class);
+        when(request.getEmail()).thenReturn("test@example.com");
+        when(request.getPassword()).thenReturn("password");
+        when(request.getDisplayName()).thenReturn("user");
+        when(userRepository.existsByEmail("test@example.com")).thenReturn(false);
+        when(emailVerificationService.isVerified("test@example.com")).thenReturn(true);
+        when(passwordEncoder.encode("password")).thenReturn("hash");
+
+        User savedUser = User.builder()
+                .email("test@example.com")
+                .passwordHash("hash")
+                .displayName("user")
+                .build();
+        setId(savedUser, 1L);
+        when(userRepository.save(any(User.class))).thenReturn(savedUser);
+
+        SignupResponseDto response = authService.signup(request);
+
+        assertThat(response.getUserId()).isEqualTo(1L);
+        verify(emailVerificationService, times(1)).removeVerified("test@example.com");
+        verify(emailVerificationService, times(1)).clearSendCount("test@example.com");
+    }
+
+    @Test
+    void login_Success_ReturnsTokensAndOnline() {
+        LoginRequestDto request = mock(LoginRequestDto.class);
+        when(request.getEmail()).thenReturn("test@example.com");
+        when(request.getPassword()).thenReturn("password");
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("hash")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("password", "hash")).thenReturn(true);
+        when(jwtTokenProvider.generateAccessToken(1L, "test@example.com")).thenReturn("access");
+        when(jwtTokenProvider.generateRefreshToken(1L)).thenReturn("refresh");
+        when(jwtTokenProvider.getRefreshTokenExpiration()).thenReturn(1000L);
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        LoginResponseDto response = authService.login(request);
+
+        assertThat(response.getAccessToken()).isEqualTo("access");
+        assertThat(response.getRefreshToken()).isEqualTo("refresh");
+        assertThat(user.getStatus().name()).isEqualTo("ONLINE");
+        verify(valueOps, times(1)).set(eq("refresh:1"), eq("refresh"), eq(1000L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void socialLogin_ExistingIdentity_ReturnsTokens() {
+        SocialLoginRequestDto request = new SocialLoginRequestDto();
+        setField(request, "provider", "GOOGLE");
+        setField(request, "idToken", "token");
+
+        GoogleOAuthService.GoogleUserInfo info =
+                new GoogleOAuthService.GoogleUserInfo("test@example.com", "sub");
+        when(googleOAuthService.verifyIdToken("token")).thenReturn(info);
+
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash(null)
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        AuthIdentity identity = AuthIdentity.builder()
+                .user(user)
+                .provider(OAuthProvider.GOOGLE)
+                .providerUserId("sub")
+                .build();
+        when(authIdentityRepository.findByProviderAndProviderUserId(OAuthProvider.GOOGLE, "sub"))
+                .thenReturn(Optional.of(identity));
+        when(jwtTokenProvider.generateAccessToken(1L, "test@example.com")).thenReturn("access");
+        when(jwtTokenProvider.generateRefreshToken(1L)).thenReturn("refresh");
+        when(jwtTokenProvider.getRefreshTokenExpiration()).thenReturn(1000L);
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        LoginResponseDto response = authService.socialLogin(request);
+
+        assertThat(response.getAccessToken()).isEqualTo("access");
+        assertThat(user.getStatus().name()).isEqualTo("ONLINE");
+        verify(valueOps, times(1)).set(eq("refresh:1"), eq("refresh"), eq(1000L), eq(TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void logout_Success_DeletesRefreshToken() {
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("hash")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        user.goOnline();
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+
+        authService.logout(1L);
+
+        assertThat(user.getStatus().name()).isEqualTo("OFFLINE");
+        verify(redisTemplate, times(1)).delete("refresh:1");
+    }
+
+    @Test
+    void refresh_Success_ReturnsNewAccessToken() {
+        RefreshTokenRequestDto request = mock(RefreshTokenRequestDto.class);
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(request.getRefreshToken()).thenReturn("token");
+        when(jwtTokenProvider.validateToken("token")).thenReturn(true);
+        when(jwtTokenProvider.getUserIdFromToken("token")).thenReturn(1L);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("refresh:1")).thenReturn("token");
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("hash")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(jwtTokenProvider.generateAccessToken(1L, "test@example.com")).thenReturn("new-access");
+
+        RefreshTokenResponseDto response = authService.refresh(request);
+
+        assertThat(response.getAccessToken()).isEqualTo("new-access");
+    }
+
+    @Test
+    void requestPasswordReset_Success_SendsEmail() {
+        PasswordResetRequestDto request = mock(PasswordResetRequestDto.class);
+        when(request.getEmail()).thenReturn("test@example.com");
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("hash")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        when(userRepository.findByEmail("test@example.com")).thenReturn(Optional.of(user));
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        PasswordResetResponseDto response = authService.requestPasswordReset(request);
+
+        assertThat(response.getExpirationSeconds()).isEqualTo(1800);
+        verify(emailService, times(1)).sendPasswordResetLink(eq("test@example.com"), anyString());
+    }
+
+    @Test
+    void resetPassword_Success_UpdatesPassword() {
+        PasswordResetDto request = mock(PasswordResetDto.class);
+        when(request.getToken()).thenReturn("token");
+        when(request.getNewPassword()).thenReturn("new");
+        ValueOperations<String, Object> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("password:reset:token")).thenReturn("1");
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("old")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.encode("new")).thenReturn("new-hash");
+
+        authService.resetPassword(request);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        verify(redisTemplate, times(1)).delete("password:reset:token");
+        verify(redisTemplate, times(1)).delete("refresh:1");
+    }
+
+    @Test
+    void changePassword_Success_UpdatesPassword() {
+        PasswordChangeRequestDto request = mock(PasswordChangeRequestDto.class);
+        when(request.getCurrentPassword()).thenReturn("old");
+        when(request.getNewPassword()).thenReturn("new");
+        User user = User.builder()
+                .email("test@example.com")
+                .passwordHash("old-hash")
+                .displayName("user")
+                .build();
+        setId(user, 1L);
+        when(userRepository.findById(1L)).thenReturn(Optional.of(user));
+        when(passwordEncoder.matches("old", "old-hash")).thenReturn(true);
+        when(passwordEncoder.encode("new")).thenReturn("new-hash");
+
+        authService.changePassword(1L, request);
+
+        assertThat(user.getPasswordHash()).isEqualTo("new-hash");
+        verify(redisTemplate, times(1)).delete("refresh:1");
+    }
+
+    private static void setId(Object target, Long id) {
+        try {
+            Field field = target.getClass().getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(target, id);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set id via reflection", e);
+        }
+    }
+
+    private static void setField(Object target, String name, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(name);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set field via reflection", e);
+        }
     }
 }

@@ -4,25 +4,45 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.IssueCreateRequest;
 import com.c208.loggy.dto.request.IssueUpdateRequest;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.dto.request.SubIssueCreateRequest;
+import com.c208.loggy.dto.response.IssueDetailResponse;
+import com.c208.loggy.dto.response.IssueListResponse;
+import com.c208.loggy.dto.response.IssueResponse;
+import com.c208.loggy.dto.response.SubIssueResponse;
+import com.c208.loggy.entity.Chat;
 import com.c208.loggy.entity.DecisionRecord;
+import com.c208.loggy.entity.User;
+import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
+import com.c208.loggy.entity.meeting.MeetingMember;
 import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.ChatRepository;
 import com.c208.loggy.repository.DecisionRecordRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
 import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.type.ChatType;
+import com.c208.loggy.type.IssueStatus;
+import com.c208.loggy.type.MeetingMemberRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -243,6 +263,124 @@ class IssueServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.ISSUE_NOT_CLOSED);
     }
 
+    @Test
+    void create_Success_ReturnsResponse() {
+        IssueCreateRequest request = mock(IssueCreateRequest.class);
+        when(request.getName()).thenReturn("Issue");
+        when(request.getDetail()).thenReturn("Detail");
+        when(request.getMaintainerId()).thenReturn(null);
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(issueRepository.save(any(Issue.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        IssueResponse response = issueService.create(1L, 1L, request);
+
+        assertThat(response.getName()).isEqualTo("Issue");
+        assertThat(response.getStatus()).isEqualTo(IssueStatus.OPEN.name());
+    }
+
+    @Test
+    void findByMeetingId_Success_ReturnsTree() {
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+
+        Issue parent = Issue.builder()
+                .meetingId(1L)
+                .createdBy(1L)
+                .maintainer(1L)
+                .issueName("Parent")
+                .issueDetail("Detail")
+                .build();
+        setId(parent, 10L);
+
+        Issue child = Issue.builder()
+                .meetingId(1L)
+                .createdBy(1L)
+                .maintainer(1L)
+                .parentIssue(10L)
+                .issueName("Child")
+                .issueDetail("Detail")
+                .build();
+        setId(child, 11L);
+
+        when(issueRepository.findByMeetingIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(parent, child));
+
+        List<IssueListResponse> result = issueService.findByMeetingId(1L, 1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getSubIssues()).hasSize(1);
+    }
+
+    @Test
+    void findById_Success_ReturnsDetail() {
+        Issue issue = mockIssue(1L, 1L);
+        setId(issue, 1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(issueRepository.findByMeetingIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(issue));
+
+        User user = buildUser(1L, "User1");
+        when(userRepository.findByIdIn(List.of(1L, 1L))).thenReturn(List.of(user));
+
+        Branch branch = Branch.builder()
+                .issueId(1L)
+                .createdBy(1L)
+                .name("feature")
+                .description("desc")
+                .build();
+        setId(branch, 5L);
+        when(branchRepository.findByIssueIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(branch));
+
+        Chat chat = Chat.builder()
+                .scopeType(ChatScopeType.BRANCH)
+                .scopeId(5L)
+                .userId(1L)
+                .chatType(ChatType.QUESTION)
+                .content("commit")
+                .seq(1L)
+                .sendAt(LocalDateTime.now())
+                .build();
+        when(chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH, 5L)).thenReturn(List.of(chat));
+
+        IssueDetailResponse response = issueService.findById(1L, 1L);
+
+        assertThat(response.getId()).isEqualTo(1L);
+        assertThat(response.getBranches()).hasSize(1);
+        assertThat(response.getSubIssues()).isEmpty();
+    }
+
+    @Test
+    void createSubIssue_Success_ReturnsResponse() {
+        Issue parent = mockIssue(1L, 1L);
+        setId(parent, 1L);
+        SubIssueCreateRequest request = mock(SubIssueCreateRequest.class);
+        when(request.getName()).thenReturn("Sub");
+        when(request.getDetail()).thenReturn("Detail");
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(parent));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(issueRepository.save(any(Issue.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        SubIssueResponse response = issueService.createSubIssue(1L, 1L, request);
+
+        assertThat(response.getName()).isEqualTo("Sub");
+        assertThat(response.getStatus()).isEqualTo(IssueStatus.OPEN.name());
+    }
+
+    @Test
+    void reopen_Success_ChangesStatusAndNotifies() {
+        Issue issue = mockIssue(1L, 1L);
+        issue.close();
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(meetingMemberRepository.findByMeetingId(1L)).thenReturn(List.of(
+                MeetingMember.builder().meetingId(1L).userId(1L).role(MeetingMemberRole.OWNER).build(),
+                MeetingMember.builder().meetingId(1L).userId(2L).role(MeetingMemberRole.MEMBER).build()
+        ));
+
+        issueService.reopen(1L, 1L);
+
+        assertThat(issue.getStatus()).isEqualTo(IssueStatus.OPEN);
+        verify(notificationService, times(1)).create(any(NotificationCreateCommand.class));
+    }
+
     private Issue mockIssue(Long meetingId, Long maintainerId) {
         return Issue.builder()
                 .meetingId(meetingId)
@@ -251,5 +389,25 @@ class IssueServiceImplTest {
                 .issueName("Issue")
                 .issueDetail("Detail")
                 .build();
+    }
+
+    private static User buildUser(Long id, String name) {
+        User user = User.builder()
+                .email("user" + id + "@test.com")
+                .passwordHash("pw")
+                .displayName(name)
+                .build();
+        setId(user, id);
+        return user;
+    }
+
+    private static void setId(Object target, Long id) {
+        try {
+            Field field = target.getClass().getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(target, id);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set id via reflection", e);
+        }
     }
 }

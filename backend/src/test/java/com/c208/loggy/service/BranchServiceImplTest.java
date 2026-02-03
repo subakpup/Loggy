@@ -3,23 +3,34 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.BranchCreateRequest;
+import com.c208.loggy.dto.response.BranchDetailResponse;
+import com.c208.loggy.dto.response.BranchListResponse;
+import com.c208.loggy.dto.response.BranchResponse;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.BranchChatStatsRepository;
+import com.c208.loggy.repository.BranchChatStatsRepository.BranchCommitStats;
 import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.ChatRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
 import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.BranchStatus;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -219,6 +230,92 @@ class BranchServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.BRANCH_ALREADY_CLOSED);
     }
 
+    @Test
+    void create_Success_ReturnsResponse() {
+        BranchCreateRequest request = mock(BranchCreateRequest.class);
+        when(request.getName()).thenReturn("feature");
+        when(request.getDescription()).thenReturn("desc");
+        Issue issue = mockIssue(1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(branchRepository.existsByIssueIdAndName(1L, "feature")).thenReturn(false);
+        when(branchRepository.save(any(Branch.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        BranchResponse response = branchService.create(1L, 1L, request);
+
+        assertThat(response.getName()).isEqualTo("feature");
+        assertThat(response.getStatus()).isEqualTo(BranchStatus.INPROGRESS.name());
+    }
+
+    @Test
+    void findByIssueId_Success_ReturnsList() {
+        Issue issue = mockIssue(1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+
+        Branch branch = mockBranch(1L);
+        setId(branch, 10L);
+        when(branchRepository.findByIssueIdOrderByCreatedAtAsc(1L)).thenReturn(List.of(branch));
+        when(branchChatStatsRepository.findCommitStatsByBranchIds(List.of(10L)))
+                .thenReturn(List.of(new BranchCommitStats(10L, 3L)));
+        when(userRepository.findByIdIn(List.of(1L))).thenReturn(List.of(buildUser(1L, "User1")));
+
+        List<BranchListResponse> result = branchService.findByIssueId(1L, 1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getCommitCount()).isEqualTo(3);
+    }
+
+    @Test
+    void findById_Success_ReturnsDetail() {
+        Branch branch = mockBranch(1L);
+        setId(branch, 10L);
+        when(branchRepository.findById(10L)).thenReturn(Optional.of(branch));
+
+        Issue issue = mockIssue(1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(branchChatStatsRepository.findCommitStatsByBranchIds(List.of(10L)))
+                .thenReturn(List.of(new BranchCommitStats(10L, 2L)));
+        when(userRepository.findById(1L)).thenReturn(Optional.of(buildUser(1L, "User1")));
+
+        BranchDetailResponse response = branchService.findById(10L, 1L);
+
+        assertThat(response.getId()).isEqualTo(10L);
+        assertThat(response.getCommitCount()).isEqualTo(2);
+    }
+
+    @Test
+    void join_Success_AllowsAccess() {
+        Branch branch = mockBranch(1L);
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
+        Issue issue = mockIssue(1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+
+        assertThatCode(() -> branchService.join(1L, 1L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void accept_Success_UpdatesStatus() {
+        Branch branch = mockBranch(1L);
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
+
+        branchService.accept(1L);
+
+        assertThat(branch.getStatus()).isEqualTo(BranchStatus.ACCEPTED);
+    }
+
+    @Test
+    void reject_Success_UpdatesStatus() {
+        Branch branch = mockBranch(1L);
+        when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
+
+        branchService.reject(1L);
+
+        assertThat(branch.getStatus()).isEqualTo(BranchStatus.REJECTED);
+    }
+
     private Issue mockIssue(Long meetingId) {
         return Issue.builder()
                 .meetingId(meetingId)
@@ -236,5 +333,25 @@ class BranchServiceImplTest {
                 .name("feature")
                 .description("desc")
                 .build();
+    }
+
+    private static User buildUser(Long id, String name) {
+        User user = User.builder()
+                .email("user" + id + "@test.com")
+                .passwordHash("pw")
+                .displayName(name)
+                .build();
+        setId(user, id);
+        return user;
+    }
+
+    private static void setId(Object target, Long id) {
+        try {
+            Field field = target.getClass().getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(target, id);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set id via reflection", e);
+        }
     }
 }

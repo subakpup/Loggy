@@ -3,7 +3,15 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.MeetingCreateRequest;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
+import com.c208.loggy.dto.response.MeetingDetailResponse;
+import com.c208.loggy.dto.response.MeetingListResponse;
+import com.c208.loggy.dto.response.MeetingMemberResponse;
+import com.c208.loggy.dto.response.MeetingResponse;
+import com.c208.loggy.dto.response.MeetingStatusResponse;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.meeting.Meeting;
+import com.c208.loggy.entity.meeting.MeetingMember;
 import com.c208.loggy.entity.team.Team;
 import com.c208.loggy.entity.team.TeamMember;
 import com.c208.loggy.repository.IssueRepository;
@@ -12,6 +20,9 @@ import com.c208.loggy.repository.MeetingRepository;
 import com.c208.loggy.repository.TeamMemberRepository;
 import com.c208.loggy.repository.TeamRepository;
 import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.IssueStatus;
+import com.c208.loggy.type.MeetingMemberRole;
+import com.c208.loggy.type.MeetingStatus;
 import com.c208.loggy.type.TeamMemberRole;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -19,11 +30,17 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -191,6 +208,155 @@ class MeetingServiceImplTest {
         assertThatThrownBy(() -> meetingService.getMembers(1L, 1L))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETING_NOT_MEMBER);
+    }
+
+    @Test
+    void create_Success_ReturnsResponseAndSendsInvites() {
+        MeetingCreateRequest request = mock(MeetingCreateRequest.class);
+        when(request.getName()).thenReturn("Meet");
+        when(request.getParticipantIds()).thenReturn(List.of(1L, 2L));
+        when(teamRepository.findById(1L)).thenReturn(Optional.of(Team.builder().name("Team").build()));
+        when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
+        when(teamMemberRepository.findByTeamId(1L)).thenReturn(List.of(
+                TeamMember.builder().teamId(1L).userId(1L).role(TeamMemberRole.LEADER).build(),
+                TeamMember.builder().teamId(1L).userId(2L).role(TeamMemberRole.MEMBER).build()
+        ));
+        when(meetingRepository.save(any(Meeting.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        MeetingResponse response = meetingService.create(1L, 1L, request);
+
+        assertThat(response.getName()).isEqualTo("Meet");
+        assertThat(response.getStatus()).isEqualTo(MeetingStatus.CREATED.name());
+        verify(meetingMemberRepository, times(2)).save(any(MeetingMember.class));
+        verify(notificationService, times(1)).create(any(NotificationCreateCommand.class));
+    }
+
+    @Test
+    void findByTeamId_Success_ReturnsList() {
+        when(teamMemberRepository.existsByTeamIdAndUserId(1L, 1L)).thenReturn(true);
+
+        Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
+        setId(meeting, 1L);
+        when(meetingRepository.findByTeamIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(meeting));
+
+        MeetingMemberRepository.MeetingMemberCountView view = mock(MeetingMemberRepository.MeetingMemberCountView.class);
+        when(view.getMeetingId()).thenReturn(1L);
+        when(view.getMemberCount()).thenReturn(2L);
+        when(meetingMemberRepository.countByMeetingIdIn(List.of(1L))).thenReturn(List.of(view));
+
+        List<MeetingListResponse> result = meetingService.findByTeamId(1L, 1L);
+
+        assertThat(result).hasSize(1);
+        assertThat(result.get(0).getParticipantCount()).isEqualTo(2);
+    }
+
+    @Test
+    void findById_Success_ReturnsDetail() {
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+
+        Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
+        setId(meeting, 1L);
+        meeting.addMember(MeetingMember.builder().meetingId(1L).userId(1L).role(MeetingMemberRole.OWNER).build());
+        meeting.addMember(MeetingMember.builder().meetingId(1L).userId(2L).role(MeetingMemberRole.MEMBER).build());
+
+        when(meetingRepository.findByIdWithMembers(1L)).thenReturn(Optional.of(meeting));
+        when(userRepository.findByIdIn(List.of(1L, 2L))).thenReturn(List.of(
+                buildUser(1L, "Owner"),
+                buildUser(2L, "Member")
+        ));
+
+        MeetingDetailResponse response = meetingService.findById(1L, 1L);
+
+        assertThat(response.getMembers()).hasSize(2);
+        assertThat(response.getMembers().get(0).getDisplayName()).isEqualTo("Owner");
+    }
+
+    @Test
+    void join_Success_AllowsAccess() {
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+
+        assertThatCode(() -> meetingService.join(1L, 1L)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void start_Success_UpdatesStatusAndNotifies() {
+        Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
+        setId(meeting, 1L);
+        when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting));
+        when(meetingMemberRepository.findByMeetingId(1L)).thenReturn(List.of(
+                MeetingMember.builder().meetingId(1L).userId(1L).role(MeetingMemberRole.OWNER).build(),
+                MeetingMember.builder().meetingId(1L).userId(2L).role(MeetingMemberRole.MEMBER).build()
+        ));
+
+        meetingService.start(1L, 1L);
+
+        assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.STARTED);
+        assertThat(meeting.getStartedAt()).isNotNull();
+        verify(notificationService, times(1)).create(any(NotificationCreateCommand.class));
+    }
+
+    @Test
+    void end_Success_UpdatesStatus() {
+        Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
+        meeting.start();
+        when(meetingRepository.findById(1L)).thenReturn(Optional.of(meeting));
+
+        MeetingResponse response = meetingService.end(1L, 1L);
+
+        assertThat(meeting.getStatus()).isEqualTo(MeetingStatus.FINISHED);
+        assertThat(response.getStatus()).isEqualTo(MeetingStatus.FINISHED.name());
+    }
+
+    @Test
+    void getStatus_Success_ReturnsCounts() {
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(issueRepository.countByMeetingIdAndStatus(1L, IssueStatus.OPEN)).thenReturn(2);
+        when(issueRepository.countByMeetingIdAndStatus(1L, IssueStatus.IN_REVIEW)).thenReturn(1);
+        when(issueRepository.countByMeetingIdAndStatus(1L, IssueStatus.CLOSED)).thenReturn(3);
+
+        MeetingStatusResponse response = meetingService.getStatus(1L, 1L);
+
+        assertThat(response.getOpenIssues()).isEqualTo(2);
+        assertThat(response.getInReviewIssues()).isEqualTo(1);
+        assertThat(response.getClosedIssues()).isEqualTo(3);
+    }
+
+    @Test
+    void getMembers_Success_ReturnsMemberInfo() {
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(meetingMemberRepository.findByMeetingId(1L)).thenReturn(List.of(
+                MeetingMember.builder().meetingId(1L).userId(1L).role(MeetingMemberRole.OWNER).build(),
+                MeetingMember.builder().meetingId(1L).userId(2L).role(MeetingMemberRole.MEMBER).build()
+        ));
+        when(userRepository.findByIdIn(List.of(1L, 2L))).thenReturn(List.of(
+                buildUser(1L, "Owner"),
+                buildUser(2L, "Member")
+        ));
+
+        List<MeetingMemberResponse> members = meetingService.getMembers(1L, 1L);
+
+        assertThat(members).hasSize(2);
+        assertThat(members.get(0).getDisplayName()).isEqualTo("Owner");
+    }
+
+    private static User buildUser(Long id, String name) {
+        User user = User.builder()
+                .email("user" + id + "@test.com")
+                .passwordHash("pw")
+                .displayName(name)
+                .build();
+        setId(user, id);
+        return user;
+    }
+
+    private static void setId(Object target, Long id) {
+        try {
+            Field field = target.getClass().getDeclaredField("id");
+            field.setAccessible(true);
+            field.set(target, id);
+        } catch (Exception e) {
+            throw new IllegalStateException("Failed to set id via reflection", e);
+        }
     }
 
 }

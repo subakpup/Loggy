@@ -13,10 +13,16 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
+import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
 class ChatServiceTest {
@@ -151,5 +157,93 @@ class ChatServiceTest {
         assertThatThrownBy(() -> chatService.sendMessage(message))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.CROSS_SCOPE_REF_NOT_ALLOWED);
+    }
+
+    @Test
+    void sendMessage_SaveToRedis_Success() {
+        ChatMessageDto message = ChatMessageDto.builder()
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(1L)
+                .content("msg")
+                .chatType(null)
+                .build();
+        when(chatRedisService.getNextSeq(ChatScopeType.ISSUE, 1L)).thenReturn(5L);
+        when(chatRedisService.saveMessageWithSeq(any(ChatMessageDto.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
+
+        ChatMessageDto response = chatService.sendMessage(message);
+
+        assertThat(response.getSeq()).isEqualTo(5L);
+        assertThat(response.getContent()).isEqualTo("msg");
+        verify(chatRedisService).saveMessageWithSeq(any(ChatMessageDto.class));
+    }
+
+    @Test
+    void sendMessage_SaveToDatabase_Success() {
+        ChatMessageDto message = ChatMessageDto.builder()
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(1L)
+                .content("msg")
+                .chatType(ChatType.INFO)
+                .build();
+        when(chatRedisService.getNextSeq(ChatScopeType.ISSUE, 1L)).thenReturn(3L);
+        when(chatRepository.save(any(Chat.class))).thenAnswer(invocation -> {
+            Chat chat = invocation.getArgument(0);
+            setField(chat, "id", 10L);
+            return chat;
+        });
+
+        ChatMessageDto response = chatService.sendMessage(message);
+
+        assertThat(response.getSeq()).isEqualTo(3L);
+        assertThat(response.getChatType()).isEqualTo(ChatType.INFO);
+        assertThat(response.getContent()).isEqualTo("msg");
+        verify(chatRepository).save(any(Chat.class));
+    }
+
+    @Test
+    void getChatHistoryAfterSeq_Success() {
+        Chat dbChat = Chat.builder()
+                .id(1L)
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(1L)
+                .chatType(ChatType.INFO)
+                .content("db")
+                .seq(2L)
+                .sendAt(LocalDateTime.now())
+                .build();
+        when(chatRepository.findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(
+                ChatScopeType.ISSUE, 1L, 0L)).thenReturn(List.of(dbChat));
+        ChatMessageDto redisChat = ChatMessageDto.builder()
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(2L)
+                .content("redis")
+                .chatType(null)
+                .sendAt(LocalDateTime.now())
+                .seq(1L)
+                .build();
+        when(chatRedisService.getMessagesAfterSeq(ChatScopeType.ISSUE, 1L, 0L))
+                .thenReturn(List.of(redisChat));
+
+        List<ChatMessageDto> responses = chatService.getChatHistoryAfterSeq(
+                ChatScopeType.ISSUE, 1L, 0L, 10);
+
+        assertThat(responses).hasSize(2);
+        assertThat(responses.get(0).getSeq()).isEqualTo(1L);
+        assertThat(responses.get(1).getSeq()).isEqualTo(2L);
+    }
+
+    private void setField(Object target, String fieldName, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(fieldName);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            throw new IllegalStateException("Failed to set field: " + fieldName, e);
+        }
     }
 }

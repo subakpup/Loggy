@@ -10,8 +10,12 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
 
+import java.time.Duration;
+
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -33,5 +37,16 @@ class EmailVerificationServiceTest {
         assertThatThrownBy(() -> emailVerificationService.checkAndIncrementSendCount("test@example.com"))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.AUTH_SEND_LIMIT_EXCEEDED);
+    }
+
+    @Test
+    void checkAndIncrementSendCount_Success_Increments() {
+        ValueOperations<String, String> valueOps = mock(ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+        when(valueOps.get("email:sendcount:test@example.com")).thenReturn("1");
+
+        emailVerificationService.checkAndIncrementSendCount("test@example.com");
+
+        verify(valueOps).set(eq("email:sendcount:test@example.com"), eq("2"), eq(Duration.ofHours(1)));
     }
 }

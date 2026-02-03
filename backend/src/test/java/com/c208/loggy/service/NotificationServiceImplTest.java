@@ -2,19 +2,30 @@ package com.c208.loggy.service;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
+import com.c208.loggy.dto.response.NotificationReadResponse;
+import com.c208.loggy.dto.response.NotificationResponse;
 import com.c208.loggy.entity.Notification;
 import com.c208.loggy.repository.NotificationRepository;
 import com.c208.loggy.type.NotificationRefType;
 import com.c208.loggy.type.NotificationType;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.Pageable;
 
+import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -68,6 +79,85 @@ class NotificationServiceImplTest {
         assertThatThrownBy(() -> notificationService.delete(1L, 1L))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.NOTIFICATION_ACCESS_DENIED);
+    }
+
+    @Test
+    void create_Success_PersistsAndPublishes() {
+        NotificationCreateCommand command = NotificationCreateCommand.builder()
+                .userId(1L)
+                .type(NotificationType.REOPEN)
+                .title("title")
+                .body("body")
+                .refType(NotificationRefType.REPO)
+                .refId(1L)
+                .refDetailId(2L)
+                .build();
+        when(notificationRepository.save(any(Notification.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        NotificationResponse response = notificationService.create(command);
+
+        assertThat(response.getType()).isEqualTo(NotificationType.REOPEN.name());
+        verify(notificationPublisher, times(1)).send(eq(1L), any(NotificationResponse.class));
+    }
+
+    @Test
+    void findByUserId_Success_ClampsLimit() {
+        when(notificationRepository.findByUserIdOrderByCreatedAtDesc(eq(1L), any(Pageable.class)))
+                .thenReturn(List.of(mockNotification(1L)));
+
+        notificationService.findByUserId(1L, 1000);
+
+        ArgumentCaptor<Pageable> captor = ArgumentCaptor.forClass(Pageable.class);
+        verify(notificationRepository).findByUserIdOrderByCreatedAtDesc(eq(1L), captor.capture());
+        assertThat(captor.getValue().getPageSize()).isEqualTo(100);
+    }
+
+    @Test
+    void markAsRead_Success_UpdatesReadAt() {
+        Notification notification = mockNotification(1L);
+        when(notificationRepository.findById(1L)).thenReturn(Optional.of(notification));
+
+        NotificationReadResponse response = notificationService.markAsRead(1L, 1L);
+
+        assertThat(response.getIsRead()).isTrue();
+        assertThat(response.getReadAt()).isNotNull();
+    }
+
+    @Test
+    void delete_Success_RemovesNotification() {
+        Notification notification = mockNotification(1L);
+        when(notificationRepository.findById(1L)).thenReturn(Optional.of(notification));
+
+        notificationService.delete(1L, 1L);
+
+        verify(notificationRepository, times(1)).delete(notification);
+    }
+
+    @Test
+    void markAllAsRead_Success_ReturnsCount() {
+        when(notificationRepository.markAllAsReadByUserId(eq(1L), any())).thenReturn(3);
+
+        int count = notificationService.markAllAsRead(1L);
+
+        assertThat(count).isEqualTo(3);
+    }
+
+    @Test
+    void deleteAll_Success_ReturnsCount() {
+        when(notificationRepository.deleteByUserId(1L)).thenReturn(2);
+
+        int count = notificationService.deleteAll(1L);
+
+        assertThat(count).isEqualTo(2);
+    }
+
+    @Test
+    void countUnread_Success_ReturnsCount() {
+        when(notificationRepository.countByUserIdAndIsReadFalse(1L)).thenReturn(5);
+
+        int count = notificationService.countUnread(1L);
+
+        assertThat(count).isEqualTo(5);
     }
 
     private Notification mockNotification(Long userId) {

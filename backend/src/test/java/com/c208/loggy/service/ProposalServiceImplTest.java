@@ -3,6 +3,9 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.ProposalCreateRequest;
+import com.c208.loggy.dto.response.ProposalDetailResponse;
+import com.c208.loggy.dto.response.ProposalResponse;
+import com.c208.loggy.entity.AcceptedBranch;
 import com.c208.loggy.entity.Proposal;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
@@ -17,11 +20,15 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.lang.reflect.Field;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -81,6 +88,34 @@ class ProposalServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.PROPOSAL_INVALID_BRANCH);
     }
 
+    @Test
+    void create_Success() {
+        ProposalCreateRequest request = mock(ProposalCreateRequest.class);
+        when(request.getBranches()).thenReturn(List.of(10L, 11L));
+        when(request.getPrReason()).thenReturn(List.of("reason1", "reason2"));
+        Issue issue = mockIssue(1L);
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        Branch branch1 = Branch.builder().issueId(1L).createdBy(1L).name("b1").build();
+        Branch branch2 = Branch.builder().issueId(1L).createdBy(1L).name("b2").build();
+        setField(branch1, "id", 10L);
+        setField(branch2, "id", 11L);
+        when(branchRepository.findByIssueIdOrderByCreatedAtAsc(1L))
+                .thenReturn(List.of(branch1, branch2));
+        when(proposalRepository.save(any(Proposal.class))).thenAnswer(invocation -> {
+            Proposal proposal = invocation.getArgument(0);
+            setField(proposal, "id", 100L);
+            return proposal;
+        });
+
+        ProposalResponse response = proposalService.create(1L, 1L, request);
+
+        assertThat(response.getId()).isEqualTo(100L);
+        assertThat(response.getStatus()).isEqualTo("open");
+        assertThat(response.getCreatedAt()).isNotNull();
+        verify(acceptedBranchRepository).saveAll(any());
+    }
+
     // PR 조회: PR이 없으면 PROPOSAL_NOT_FOUND
     @Test
     void findById_ProposalNotFound_ThrowsException() {
@@ -127,6 +162,30 @@ class ProposalServiceImplTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.MEETING_NOT_MEMBER);
     }
 
+    @Test
+    void findById_Success() {
+        Proposal proposal = Proposal.builder()
+                .issueId(1L)
+                .creatorId(1L)
+                .title("title")
+                .prContent("content")
+                .prReason(List.of("reason1"))
+                .build();
+        setField(proposal, "id", 10L);
+        Issue issue = mockIssue(1L);
+        when(proposalRepository.findById(10L)).thenReturn(Optional.of(proposal));
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(issue));
+        when(meetingMemberRepository.existsByMeetingIdAndUserId(1L, 1L)).thenReturn(true);
+        when(acceptedBranchRepository.findByPrId(10L))
+                .thenReturn(List.of(new AcceptedBranch(10L, 100L)));
+
+        ProposalDetailResponse response = proposalService.findById(10L, 1L);
+
+        assertThat(response.getId()).isEqualTo(10L);
+        assertThat(response.getBranches()).containsExactly(100L);
+        assertThat(response.getPrReason()).containsExactly("reason1");
+    }
+
     private Issue mockIssue(Long meetingId) {
         return Issue.builder()
                 .meetingId(meetingId)
@@ -135,5 +194,15 @@ class ProposalServiceImplTest {
                 .issueName("Issue")
                 .issueDetail("Detail")
                 .build();
+    }
+
+    private void setField(Object target, String fieldName, Object value) {
+        try {
+            Field field = target.getClass().getDeclaredField(fieldName);
+            field.setAccessible(true);
+            field.set(target, value);
+        } catch (NoSuchFieldException | IllegalAccessException e) {
+            throw new IllegalStateException("Failed to set field: " + fieldName, e);
+        }
     }
 }
