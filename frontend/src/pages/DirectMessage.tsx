@@ -1,195 +1,483 @@
-import { useState, useRef, useEffect } from 'react';
-import { Search, Send, Phone, Video, MoreHorizontal, Image, Paperclip, Smile, Check, CheckCheck, Bell, Plus } from 'lucide-react';
-import { NavRail } from '../components/layout';
-import type { ChatMsg } from '../types';
-import { friendsWithChat } from '../data/friends';
-import type { FriendWithChat } from '../data/friends';
-import { dmMessagesInitial } from '../data/messages';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { useParams, useNavigate } from 'react-router-dom';
+import { Send, User, ChevronLeft, MoreVertical, Trash2, UserMinus, MessageSquare, Search } from 'lucide-react';
+import { useAuth } from '../contexts/AuthContext';
+import { Sidebar } from '../components/layout/Sidebar';
+import { ChatMessageList, type ChatMessage } from '../components/chat';
+import { useDmWebSocket } from '../hooks';
+import {
+   createOrGetDmSession,
+   getDmMessages,
+   markDmAsRead,
+   getDmSessions,
+   leaveDmSession,
+   type DmMessageDto,
+   type DmSessionDto
+} from '../api/dm';
+import { deleteFriend } from '../api/friend';
+import { getUserProfile } from '../api/user';
 
-const DirectMessagePage = () => {
-   const [selectedFriendId, setSelectedFriendId] = useState<number | null>(1);
-   const [inputText, setInputText] = useState("");
+const DirectMessage = () => {
+   const { friendId: friendIdParam } = useParams();
+   const friendId = friendIdParam ? Number(friendIdParam) : null;
+   const navigate = useNavigate();
+   const { user: currentUser } = useAuth();
    const messagesEndRef = useRef<HTMLDivElement>(null);
 
-   const friends: FriendWithChat[] = friendsWithChat;
-   const [messages, setMessages] = useState<ChatMsg[]>(dmMessagesInitial);
+   // DM List State
+   const [dmSessions, setDmSessions] = useState<DmSessionDto[]>([]);
+   const [loadingList, setLoadingList] = useState(true);
 
-   const selectedFriend = friends.find(f => f.id === selectedFriendId);
+   // Chat State
+   const [sessionId, setSessionId] = useState<number | null>(null);
+   const [messages, setMessages] = useState<DmMessageDto[]>([]);
+   const [inputMessage, setInputMessage] = useState('');
+   const [isLoading, setIsLoading] = useState(false);
+   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
-   // 스크롤 자동 이동
+   // Infinite Scroll State
+   const [oldestSeq, setOldestSeq] = useState<number | null>(null);
+   const [hasMore, setHasMore] = useState(true);
+   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
+   const chatContainerRef = useRef<HTMLDivElement>(null);
+   const shouldScrollToBottom = useRef(false);
+
+   // Friend info for header (fetched separately for direct URL access)
+   const [friendInfo, setFriendInfo] = useState<{ id: number; displayName: string } | null>(null);
+
+   // Search State
+   const [searchTerm, setSearchTerm] = useState("");
+
+   // Filtered DM Sessions
+   const filteredSessions = dmSessions.filter(session =>
+      session.otherUserName.toLowerCase().includes(searchTerm.toLowerCase())
+   );
+
+   // 1. Load DM List (Overview)
+   const loadSessions = useCallback(async () => {
+      try {
+         setLoadingList(true);
+         const list = await getDmSessions();
+         setDmSessions(list);
+      } catch (error) {
+         console.error('Failed to load DM sessions:', error);
+      } finally {
+         setLoadingList(false);
+      }
+   }, []);
+
    useEffect(() => {
-      messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
-   }, [messages, selectedFriendId]);
+      if (!friendId) {
+         loadSessions();
+      }
+   }, [friendId, loadSessions]);
 
-   const handleSendMessage = (e: React.FormEvent) => {
+   // 2. Initialize Chat Room if friendId exists
+   useEffect(() => {
+      const initChat = async () => {
+         if (!friendId || !currentUser) {
+            setSessionId(null);
+            setFriendInfo(null);
+            return;
+         }
+
+         setIsLoading(true);
+         try {
+            // Get Session ID (creates or restores members)
+            const session = await createOrGetDmSession(friendId);
+            setSessionId(session.sessionId);
+
+            // Load Messages (Latest)
+            // 초기 로딩: lastSeq=0, beforeSeq=undefined -> 최신 50개 조회
+            const msgs = await getDmMessages(session.sessionId, 0, 50);
+
+            if (msgs.length > 0) {
+               setMessages(msgs);
+               setOldestSeq(msgs[0].seq);
+               setHasMore(msgs.length >= 50);
+            } else {
+               setMessages([]);
+               setHasMore(false);
+            }
+
+            // Mark as read
+            await markDmAsRead(session.sessionId);
+
+            // Try to find friend info from sessions first
+            const existing = dmSessions.find(s => s.otherUserId === friendId);
+            if (existing) {
+               setFriendInfo({ id: existing.otherUserId, displayName: existing.otherUserName });
+            } else {
+               // Fetch user profile for direct URL access
+               try {
+                  const profile = await getUserProfile(friendId);
+                  setFriendInfo({ id: friendId, displayName: profile.displayName });
+               } catch {
+                  setFriendInfo({ id: friendId, displayName: 'User' });
+               }
+            }
+         } catch (error) {
+            console.error('Failed to init DM:', error);
+            navigate('/dm');
+         } finally {
+            setIsLoading(false);
+         }
+      };
+
+      initChat();
+   }, [friendId, currentUser, navigate, dmSessions]);
+
+   // 3. WebSocket Handler - with deduplication and list update
+   const handleNewMessage = useCallback((message: DmMessageDto) => {
+      // Chat room view - add message if it's for current session
+      if (sessionId && message.sessionId === sessionId) {
+         shouldScrollToBottom.current = true;
+         setMessages(prev => {
+            // Deduplicate by message ID
+            if (prev.some(m => m.id === message.id)) return prev;
+            return [...prev, message];
+         });
+         markDmAsRead(sessionId).catch(console.error);
+      }
+
+      // List view - update session list when message arrives
+      if (!friendId) {
+         setDmSessions(prev => {
+            const idx = prev.findIndex(s => s.sessionId === message.sessionId);
+            if (idx >= 0) {
+               // Update existing session
+               const updated = [...prev];
+               updated[idx] = {
+                  ...updated[idx],
+                  lastMessage: message.content,
+                  lastMessageAt: message.sendAt,
+                  unreadCount: updated[idx].unreadCount + (message.senderId !== currentUser?.id ? 1 : 0)
+               };
+               // Re-sort by lastMessageAt
+               return updated.sort((a, b) =>
+                  new Date(b.lastMessageAt || 0).getTime() - new Date(a.lastMessageAt || 0).getTime()
+               );
+            }
+            // New session - reload full list
+            loadSessions();
+            return prev;
+         });
+      }
+   }, [sessionId, friendId, currentUser?.id, loadSessions]);
+
+   const { sendDmMessage } = useDmWebSocket(currentUser?.id, handleNewMessage);
+
+   // 4. Send Message - optimistic update, actual message comes via WebSocket
+   const handleSendMessage = async (e: React.FormEvent) => {
       e.preventDefault();
-      if (!inputText.trim()) return;
-      setMessages([...messages, { id: Date.now(), sender: 'me', text: inputText, time: "Now", read: false }]);
-      setInputText("");
+      if (!inputMessage.trim() || !sessionId || !currentUser) return;
+
+      const messageContent = inputMessage;
+      setInputMessage('');
+
+      // Send via WebSocket (no return value - message comes back via subscription)
+      shouldScrollToBottom.current = true;
+      sendDmMessage(sessionId, messageContent);
+   };
+
+   // Infinite Scroll Handler
+   const handleScroll = async () => {
+      if (!chatContainerRef.current || isLoadingHistory || !hasMore || !sessionId || oldestSeq === null) return;
+
+      if (chatContainerRef.current.scrollTop === 0) {
+         setIsLoadingHistory(true);
+         const currentScrollHeight = chatContainerRef.current.scrollHeight;
+
+         try {
+            // Fetch older messages (before oldestSeq)
+            const olderMsgs = await getDmMessages(sessionId, 0, 50, oldestSeq);
+
+            if (olderMsgs.length > 0) {
+               setMessages(prev => [...olderMsgs, ...prev]);
+               setOldestSeq(olderMsgs[0].seq);
+               setHasMore(olderMsgs.length >= 50);
+
+               // Restore scroll position
+               requestAnimationFrame(() => {
+                  if (chatContainerRef.current) {
+                     chatContainerRef.current.scrollTop = chatContainerRef.current.scrollHeight - currentScrollHeight;
+                  }
+               });
+            } else {
+               setHasMore(false);
+            }
+         } catch (error) {
+            console.error("Failed to load older messages:", error);
+         } finally {
+            setIsLoadingHistory(false);
+         }
+      }
+   };
+
+   // Scroll to bottom
+   const isFirstLoad = useRef(true);
+
+   // Reset scroll state when entering a new chat room
+   useEffect(() => {
+      isFirstLoad.current = true;
+   }, [friendId]);
+
+   useEffect(() => {
+      let timeoutId: ReturnType<typeof setTimeout> | undefined;
+      if (messagesEndRef.current) {
+         if (isFirstLoad.current) {
+            // Defer scroll to ensure DOM render completion
+            timeoutId = setTimeout(() => {
+               if (messagesEndRef.current) {
+                  messagesEndRef.current.scrollIntoView({ behavior: 'auto' });
+               }
+            }, 50);
+
+            if (messages.length > 0) isFirstLoad.current = false;
+         } else if (shouldScrollToBottom.current) {
+            messagesEndRef.current.scrollIntoView({ behavior: 'smooth' });
+            shouldScrollToBottom.current = false;
+         }
+      }
+      return () => {
+         if (timeoutId) clearTimeout(timeoutId);
+      };
+   }, [messages, friendId]);
+
+   // Handle Leave Chat
+   const handleLeaveChat = async () => {
+      if (!sessionId) return;
+      if (window.confirm("대화방을 나가시겠습니까? 목록에서 삭제되지만 대화 내용은 유지됩니다.")) {
+         try {
+            await leaveDmSession(sessionId);
+            navigate('/dm');
+         } catch (error) {
+            console.error("Failed to leave chat:", error);
+         }
+      }
+   };
+
+   // Handle Delete Friend
+   const handleDeleteFriend = async () => {
+      if (!friendId) return;
+      if (window.confirm("친구를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.")) {
+         try {
+            await deleteFriend(friendId);
+            navigate('/dm');
+         } catch (error) {
+            console.error("Failed to delete friend:", error);
+         }
+      }
+   };
+
+   const formatListTime = (dateStr: string | null) => {
+      if (!dateStr) return '';
+      const date = new Date(dateStr);
+      const now = new Date();
+      if (date.toDateString() === now.toDateString()) {
+         return date.toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' });
+      }
+      return date.toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
    };
 
    return (
-      <div className="flex h-screen bg-[#0d1117] text-[#c9d1d9] font-sans selection:bg-[#58a6ff] selection:text-white overflow-hidden relative">
+      <div className="flex h-screen bg-[#0d1117] text-[#c9d1d9] overflow-hidden">
+         <Sidebar />
 
-         {/* 배경 효과 */}
-         <div className="absolute top-0 left-0 w-[500px] h-[500px] bg-blue-500/10 rounded-full blur-[120px] pointer-events-none z-0"></div>
+         <div className="flex-1 flex flex-col relative w-full h-full bg-gradient-to-br from-[#0d1117] via-[#161b22] to-[#0d1117]">
+            {/* View: DM List */}
+            {!friendId ? (
+               <div className="flex-1 flex flex-col max-w-3xl mx-auto w-full p-6">
+                  <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
+                     Direct Messages
+                     <span className="text-sm font-normal text-[#8b949e] bg-[#30363d] px-2 py-0.5 rounded-full">{dmSessions.length}</span>
+                  </h2>
 
-         {/* 1. Nav Rail (Global Navigation) */}
-         <NavRail />
+                  {/* Search Bar */}
+                  <div className="relative mb-6">
+                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" size={18} />
+                     <input
+                        type="text"
+                        placeholder="대화 상대 검색..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full bg-[#161b22] border border-[#30363d] text-white rounded-lg py-2.5 pl-10 pr-4 focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff] transition-all placeholder-[#8b949e]"
+                     />
+                  </div>
 
-         {/* 2. Chat List (Left Sidebar) */}
-         <div className="w-80 flex flex-col border-r border-[#30363d]/50 bg-[#161b22]/40 backdrop-blur-md z-10">
-            <div className="p-4 border-b border-[#30363d]/30">
-               <h2 className="text-lg font-bold text-white mb-4 px-2">Messages</h2>
-               <div className="relative">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" />
-                  <input type="text" placeholder="Search direct messages..."
-                     className="w-full bg-[#0d1117]/50 border border-[#30363d] rounded-lg py-2 pl-9 pr-4 text-sm text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors" />
-               </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto p-2 space-y-1">
-               {friends.map(friend => (
-                  <div
-                     key={friend.id}
-                     onClick={() => setSelectedFriendId(friend.id)}
-                     className={`flex items-center gap-3 p-3 rounded-xl cursor-pointer transition-all border border-transparent
-                  ${selectedFriendId === friend.id
-                           ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30'
-                           : 'hover:bg-[#30363d]/30 hover:border-[#30363d]/50'}`}
-                  >
-                     <div className="relative">
-                        <div className={`w-12 h-12 rounded-full ${friend.avatarColor} flex items-center justify-center text-white font-bold border-2 border-[#161b22]`}>
-                           {friend.name.substring(0, 1)}
-                        </div>
-                        <span className={`absolute bottom-0 right-0 w-3.5 h-3.5 rounded-full border-2 border-[#161b22] ${friend.status === 'online' ? 'bg-[#3fb950]' : friend.status === 'away' ? 'bg-[#d29922]' : 'bg-[#8b949e]'}`}></span>
+                  {loadingList ? (
+                     <div className="flex justify-center p-12">
+                        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#58a6ff]"></div>
                      </div>
-                     <div className="flex-1 min-w-0">
-                        <div className="flex justify-between items-center mb-0.5">
-                           <span className={`text-sm font-bold truncate ${selectedFriendId === friend.id ? 'text-white' : 'text-[#c9d1d9]'}`}>{friend.name}</span>
-                           <span className="text-[10px] text-[#8b949e]">{friend.time}</span>
+                  ) : filteredSessions.length === 0 ? (
+                     <div className="flex flex-col items-center justify-center flex-1 bg-[#161b22]/50 rounded-xl border border-[#30363d] p-12 text-center">
+                        <div className="w-16 h-16 bg-[#21262d] rounded-full flex items-center justify-center mb-4">
+                           <MessageSquare size={32} className="text-[#8b949e]" />
                         </div>
-                        <div className="flex justify-between items-center">
-                           <p className={`text-xs truncate max-w-[140px] ${friend.unread > 0 ? 'text-[#c9d1d9] font-medium' : 'text-[#8b949e]'}`}>{friend.lastMsg}</p>
-                           {friend.unread > 0 && (
-                              <span className="bg-[#1f6feb] text-white text-[10px] font-bold px-1.5 h-4 rounded-full flex items-center justify-center shadow-[0_0_8px_rgba(31,111,235,0.4)]">{friend.unread}</span>
-                           )}
+                        <h3 className="text-lg font-bold text-white mb-2">
+                           {searchTerm ? '검색 결과가 없습니다' : '대화가 없습니다'}
+                        </h3>
+                        <p className="text-[#8b949e] mb-6">
+                           {searchTerm ? '다른 이름으로 검색해보세요.' : '사이드바에서 친구를 선택하여 대화를 시작하세요!'}
+                        </p>
+                     </div>
+                  ) : (
+                     <div className="bg-[#161b22]/50 rounded-xl border border-[#30363d] divide-y divide-[#30363d] overflow-hidden">
+                        {filteredSessions.map(session => (
+                           <div
+                              key={session.sessionId}
+                              onClick={() => navigate(`/dm/${session.otherUserId}`)}
+                              className="p-4 flex items-center gap-4 hover:bg-[#21262d]/50 transition-colors cursor-pointer group"
+                           >
+                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px] flex-shrink-0">
+                                 <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
+                                    <span className="font-bold text-white text-lg">{session.otherUserName.substring(0, 1)}</span>
+                                 </div>
+                              </div>
+                              <div className="flex-1 min-w-0">
+                                 <div className="flex justify-between items-baseline mb-1">
+                                    <span className="font-bold text-white truncate">{session.otherUserName}</span>
+                                    <span className="text-xs text-[#8b949e] flex-shrink-0 ml-2">{formatListTime(session.lastMessageAt)}</span>
+                                 </div>
+                                 <div className="flex justify-between items-center">
+                                    <p className="text-sm text-[#8b949e] truncate pr-4">{session.lastMessage || '대화를 시작하세요'}</p>
+                                    {session.unreadCount > 0 && (
+                                       <span className="bg-[#1f6feb] text-white text-xs font-bold px-2 py-0.5 rounded-full min-w-[20px] text-center">
+                                          {session.unreadCount}
+                                       </span>
+                                    )}
+                                 </div>
+                              </div>
+                           </div>
+                        ))}
+                     </div>
+                  )}
+               </div>
+            ) : (
+               // View: DM Room
+               <div className="flex flex-col h-full">
+                  {/* Chat Header */}
+                  <div className="h-16 px-6 border-b border-[#30363d] bg-[#161b22]/80 backdrop-blur-md flex items-center justify-between z-10">
+                     <div className="flex items-center gap-3">
+                        <button
+                           onClick={() => navigate('/dm')}
+                           className="p-2 -ml-2 text-[#8b949e] hover:text-white hover:bg-[#30363d] rounded-full transition-colors"
+                        >
+                           <ChevronLeft size={24} />
+                        </button>
+                        <div className="flex items-center gap-3">
+                           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px]">
+                              <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
+                                 <span className="font-bold text-white text-sm">
+                                    {friendInfo?.displayName?.substring(0, 1) || <User size={16} />}
+                                 </span>
+                              </div>
+                           </div>
+                           <div>
+                              <div className="font-bold text-white leading-tight">
+                                 {friendInfo?.displayName || 'Loading...'}
+                              </div>
+                           </div>
                         </div>
+                     </div>
+
+                     {/* Menu Actions */}
+                     <div className="relative">
+                        <button
+                           onClick={() => setIsMenuOpen(!isMenuOpen)}
+                           className="p-2 text-[#8b949e] hover:text-white hover:bg-[#30363d] rounded-full transition-colors"
+                        >
+                           <MoreVertical size={20} />
+                        </button>
+
+                        {isMenuOpen && (
+                           <>
+                              <div className="fixed inset-0 z-10" onClick={() => setIsMenuOpen(false)} />
+                              <div className="absolute right-0 top-full mt-2 w-48 bg-[#161b22] border border-[#30363d] rounded-lg shadow-xl z-20 py-1 overflow-hidden">
+                                 <button
+                                    onClick={handleLeaveChat}
+                                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[#c9d1d9] hover:bg-[#30363d] transition-colors"
+                                 >
+                                    <Trash2 size={16} /> 대화방 나가기
+                                 </button>
+                                 <button
+                                    onClick={handleDeleteFriend}
+                                    className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-[#f85149] hover:bg-[#30363d] transition-colors"
+                                 >
+                                    <UserMinus size={16} /> 친구 삭제
+                                 </button>
+                              </div>
+                           </>
+                        )}
                      </div>
                   </div>
-               ))}
-            </div>
-         </div>
-
-         {/* 3. Chat Room (Main Area) */}
-         <main className="flex-1 flex flex-col min-w-0 bg-[#0d1117]/30 backdrop-blur-sm z-0 relative">
-
-            {selectedFriend ? (
-               <>
-                  {/* Chat Header */}
-                  <header className="h-16 border-b border-[#30363d]/50 flex items-center justify-between px-6 bg-[#161b22]/30 backdrop-blur-md">
-                     <div className="flex items-center gap-3">
-                        <div className={`w-9 h-9 rounded-full ${selectedFriend.avatarColor} flex items-center justify-center text-white text-sm font-bold`}>
-                           {selectedFriend.name.substring(0, 1)}
-                        </div>
-                        <div>
-                           <div className="text-sm font-bold text-white flex items-center gap-2">
-                              {selectedFriend.name}
-                              <span className={`w-2 h-2 rounded-full ${selectedFriend.status === 'online' ? 'bg-[#3fb950]' : 'bg-[#8b949e]'}`}></span>
-                           </div>
-                           <div className="text-xs text-[#8b949e]">{selectedFriend.role}</div>
-                        </div>
-                     </div>
-                     <div className="flex items-center gap-4 text-[#8b949e]">
-                        <button className="hover:text-white hover:bg-[#30363d]/50 p-2 rounded-full transition-colors"><Phone size={20} /></button>
-                        <button className="hover:text-white hover:bg-[#30363d]/50 p-2 rounded-full transition-colors"><Video size={20} /></button>
-                        <div className="w-px h-4 bg-[#30363d]"></div>
-                        <button className="hover:text-white hover:bg-[#30363d]/50 p-2 rounded-full transition-colors"><Bell size={20} /></button>
-                        <button className="hover:text-white hover:bg-[#30363d]/50 p-2 rounded-full transition-colors"><MoreHorizontal size={20} /></button>
-                     </div>
-                  </header>
 
                   {/* Messages Area */}
-                  <div className="flex-1 overflow-y-auto p-6 space-y-6">
-                     {/* 날짜 구분선 */}
-                     <div className="flex items-center gap-4 py-4">
-                        <div className="h-px bg-[#30363d] flex-1"></div>
-                        <span className="text-xs text-[#8b949e] font-medium">Today, Jan 30</span>
-                        <div className="h-px bg-[#30363d] flex-1"></div>
-                     </div>
-
-                     {messages.map((msg) => (
-                        <div key={msg.id} className={`flex gap-3 ${msg.sender === 'me' ? 'flex-row-reverse' : ''}`}>
-                           {/* Avatar */}
-                           {msg.sender === 'other' && (
-                              <div className={`w-8 h-8 rounded-full ${selectedFriend.avatarColor} flex items-center justify-center text-white text-xs font-bold mt-1`}>
-                                 {selectedFriend.name.substring(0, 1)}
-                              </div>
-                           )}
-
-                           {/* Bubble */}
-                           <div className={`flex flex-col max-w-[60%] ${msg.sender === 'me' ? 'items-end' : 'items-start'}`}>
-                              <div className={`px-4 py-2.5 rounded-2xl text-sm leading-relaxed shadow-md
-                              ${msg.sender === 'me'
-                                    ? 'bg-[#1f6feb] text-white rounded-tr-none'
-                                    : 'bg-[#161b22] border border-[#30363d] text-[#c9d1d9] rounded-tl-none'}`}>
-                                 {msg.text}
-                              </div>
-                              <div className="flex items-center gap-1 mt-1 px-1">
-                                 <span className="text-[10px] text-[#8b949e]">{msg.time}</span>
-                                 {msg.sender === 'me' && (
-                                    msg.read ? <CheckCheck size={12} className="text-[#1f6feb]" /> : <Check size={12} className="text-[#8b949e]" />
-                                 )}
-                              </div>
-                           </div>
+                  <div
+                     ref={chatContainerRef}
+                     onScroll={handleScroll}
+                     className="flex-1 overflow-y-auto px-6 py-4 space-y-2 custom-scrollbar"
+                  >
+                     {/* Loading Indicator for History */}
+                     {isLoadingHistory && (
+                        <div className="flex justify-center py-2">
+                           <div className="w-5 h-5 border-2 border-[#58a6ff] border-t-transparent rounded-full animate-spin"></div>
                         </div>
-                     ))}
+                     )}
+                     <ChatMessageList
+                        messages={messages.map(msg => ({
+                           id: msg.id || msg.seq,
+                           content: msg.content,
+                           senderId: msg.senderId,
+                           sendAt: msg.sendAt,
+                           user: msg.senderId === currentUser?.id
+                              ? { name: currentUser?.name || 'Me', avatarColor: 'bg-gradient-to-br from-[#1f6feb] to-[#58a6ff]' }
+                              : { name: friendInfo?.displayName || 'Friend', avatarColor: 'bg-gradient-to-br from-[#a371f7] to-[#d2a8ff]' }
+                        } as ChatMessage))}
+                        currentUserId={currentUser?.id || 0}
+                        showAvatars={true}
+                        showUserNames={true}
+                        showDateSeparators={true}
+                        showMarkdown={false}
+                        isLoading={isLoading}
+                        emptyState={
+                           <div className="flex flex-col items-center justify-center h-full text-center">
+                              <div className="w-16 h-16 bg-[#21262d] rounded-full flex items-center justify-center mb-4">
+                                 <Send size={28} className="text-[#8b949e]" />
+                              </div>
+                              <h3 className="text-lg font-bold text-white mb-2">대화를 시작하세요!</h3>
+                              <p className="text-[#8b949e]">{friendInfo?.displayName || '상대방'}에게 첫 메시지를 보내보세요.</p>
+                           </div>
+                        }
+                     />
                      <div ref={messagesEndRef} />
                   </div>
 
                   {/* Input Area */}
-                  <div className="p-6 pt-4 bg-transparent">
-                     <div className="bg-[#161b22] border border-[#30363d] rounded-xl p-2 shadow-lg flex flex-col gap-2">
-                        <textarea
-                           value={inputText}
-                           onChange={(e) => setInputText(e.target.value)}
-                           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) handleSendMessage(e); }}
-                           placeholder={`Message ${selectedFriend.name}...`}
-                           className="w-full bg-transparent text-sm text-[#c9d1d9] placeholder-[#8b949e] p-2 focus:outline-none resize-none min-h-[44px] max-h-[120px]"
+                  <div className="p-4 bg-[#161b22]/80 backdrop-blur-md border-t border-[#30363d]">
+                     <form onSubmit={handleSendMessage} className="max-w-4xl mx-auto relative">
+                        <input
+                           type="text"
+                           value={inputMessage}
+                           onChange={(e) => setInputMessage(e.target.value)}
+                           placeholder="메시지를 입력하세요..."
+                           disabled={!sessionId}
+                           className="w-full bg-[#0d1117] border border-[#30363d] text-white placeholder-[#8b949e] rounded-full py-3 pl-5 pr-12 focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff] transition-all disabled:opacity-50"
                         />
-                        <div className="flex justify-between items-center px-2 pb-1">
-                           <div className="flex gap-2 text-[#8b949e]">
-                              <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Plus size={18} /></button>
-                              <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Image size={18} /></button>
-                              <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Paperclip size={18} /></button>
-                              <button className="hover:text-white p-1 rounded hover:bg-[#30363d] transition-colors"><Smile size={18} /></button>
-                           </div>
-                           <button
-                              onClick={handleSendMessage}
-                              className={`p-2 rounded-lg transition-all flex items-center gap-2
-                           ${inputText.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
-                           >
-                              <span className="text-xs font-bold px-1">Send</span>
-                              <Send size={14} />
-                           </button>
-                        </div>
-                     </div>
+                        <button
+                           type="submit"
+                           disabled={!inputMessage.trim() || !sessionId}
+                           className="absolute right-2 top-1/2 transform -translate-y-1/2 p-2 bg-[#238636] hover:bg-[#2ea043] text-white rounded-full transition-all shadow-md disabled:opacity-0 disabled:scale-95"
+                        >
+                           <Send size={16} />
+                        </button>
+                     </form>
                   </div>
-               </>
-            ) : (
-               // Empty State
-               <div className="flex-1 flex flex-col items-center justify-center text-[#8b949e] opacity-70">
-                  <div className="w-20 h-20 bg-[#30363d]/50 rounded-full flex items-center justify-center mb-4 border border-[#30363d]">
-                     <Send size={32} />
-                  </div>
-                  <h3 className="text-lg font-bold text-[#c9d1d9]">Your Messages</h3>
-                  <p className="text-sm">Select a friend to start chatting</p>
                </div>
             )}
-         </main>
-
+         </div>
       </div>
    );
 };
 
-export default DirectMessagePage;
+export default DirectMessage;

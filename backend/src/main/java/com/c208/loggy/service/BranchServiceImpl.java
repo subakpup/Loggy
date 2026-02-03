@@ -9,6 +9,9 @@ import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.repository.BranchChatStatsRepository.BranchCommitStats;
+import com.c208.loggy.dto.request.NotificationCreateCommand;
+import com.c208.loggy.type.NotificationRefType;
+import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
@@ -29,6 +32,7 @@ public class BranchServiceImpl implements BranchService {
     private final BranchChatStatsRepository branchChatStatsRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final NotificationService notificationService;
 
     /**
      * 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
@@ -54,9 +58,22 @@ public class BranchServiceImpl implements BranchService {
 
         branchRepository.save(branch);
         
-        // WebSocket broadcast to all issue participants
+        // WebSocket broadcast
         BranchResponse response = BranchResponse.from(branch);
         broadcastBranchEvent(issueId, "CREATED", response);
+
+        // Notify Issue Maintainer (if not self)
+        if (!issue.getMaintainer().equals(userId)) {
+            notificationService.create(NotificationCreateCommand.builder()
+                    .userId(issue.getMaintainer())
+                    .type(NotificationType.PROPOSAL)
+                    .title("새로운 브랜치 제안")
+                    .body("새 브랜치 제안이 도착했습니다: " + branch.getName())
+                    .refType(NotificationRefType.REPO)
+                    .refId(issue.getMeetingId())
+                    .refDetailId(issue.getId())
+                    .build());
+        }
         
         return response;
     }
@@ -171,6 +188,18 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.accept();
+        Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
+        
+        // Notify Branch Creator
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(branch.getCreatedBy())
+                .type(NotificationType.MENTION)
+                .title("제안 수락됨")
+                .body("브랜치 제안이 수락되었습니다: " + branch.getName())
+                .refType(NotificationRefType.REPO)
+                .refId(issue.getMeetingId())
+                .refDetailId(issue.getId())
+                .build());
     }
 
     /**
@@ -187,7 +216,18 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.reject();
-    }
+        Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
+
+        // Notify Branch Creator
+        notificationService.create(NotificationCreateCommand.builder()
+                .userId(branch.getCreatedBy())
+                .type(NotificationType.MENTION)
+                .title("제안 기각됨")
+                .body("브랜치 제안이 기각되었습니다: " + branch.getName())
+                .refType(NotificationRefType.REPO)
+                .refId(issue.getMeetingId())
+                .refDetailId(issue.getId())
+                .build());
 
     /**
      * 회의 멤버 여부를 검증한다.
