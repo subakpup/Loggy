@@ -16,6 +16,7 @@ import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.FriendRequestStatus;
 import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,6 +34,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
+@Slf4j
 public class FriendServiceImpl implements FriendService {
 
     private final FriendRequestRepository friendRequestRepository;
@@ -92,6 +94,7 @@ public class FriendServiceImpl implements FriendService {
                 .type(NotificationType.FRIEND_REQ)
                 .title("친구 요청")
                 .body(sender.getDisplayName() + "님이 친구 요청을 보냈습니다")
+                .refDetailId(friendRequest.getId())
                 .build());
 
         return FriendRequestResponse.from(friendRequest, sender, target);
@@ -131,6 +134,17 @@ public class FriendServiceImpl implements FriendService {
         }
 
         friendRequest.cancel();
+
+        try {
+            notificationService.deleteByUserIdAndTypeAndRefDetailId(
+                    friendRequest.getRequestReceiverId(),
+                    NotificationType.FRIEND_REQ,
+                    friendRequest.getId()
+            );
+        } catch (Exception e) {
+            log.warn("Failed to delete friend request notification. senderId={}, receiverId={}, requestId={}",
+                    senderId, receiverId, friendRequest.getId(), e);
+        }
     }
 
     @Override

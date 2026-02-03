@@ -38,6 +38,7 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
     private final IssueRepository issueRepository;
     private final UserRepository userRepository;
     private final DecisionRecordRepository decisionRecordRepository;
+    private final TeamMemberRepository teamMemberRepository;
 
     //날짜와 시간 포맷 지정
     private static final DateTimeFormatter MEETING_TIME_FORMAT =
@@ -137,9 +138,11 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
         //meetingId가 유효한지 확인
         if(!meetingRepository.existsById(meetingId))
             throw new CustomException(ErrorCode.MEETING_NOT_FOUND);
-        //user가 meeting에 포함된 인원인지 확인하기
-        if(!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId,userId))
-            throw new CustomException(ErrorCode.NOT_MEETING_MEMBER);
+        //Meeting 가져오기
+        Meeting meeting = meetingRepository.findById(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETING_NOT_FOUND));
+        //user가 meeting이 속한 팀에 속해있는지 확인
+        if(!teamMemberRepository.existsByTeamIdAndUserId(meeting.getTeamId(),userId))
+            throw new CustomException(ErrorCode.TEAM_NOT_MEMBER_BY_MEETINGID);
         return meetingRecordRepository.findByMeetingId(meetingId).orElseThrow(() -> new CustomException(ErrorCode.MEETINGRECORD_NOT_FOUND));
 
     }

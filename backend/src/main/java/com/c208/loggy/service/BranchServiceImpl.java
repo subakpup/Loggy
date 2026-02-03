@@ -4,11 +4,13 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.request.BranchCreateRequest;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.entity.Chat;
 import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.repository.BranchChatStatsRepository.BranchCommitStats;
+import com.c208.loggy.type.ChatScopeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -27,6 +29,7 @@ public class BranchServiceImpl implements BranchService {
     private final MeetingMemberRepository meetingMemberRepository;
     private final BranchChatStatsRepository branchChatStatsRepository;
     private final UserRepository userRepository;
+    private final ChatRepository chatRepository;
 
     /**
      * 브랜치 생성: 안건 존재/회의 참여자 여부/중복 이름을 검증한다.
@@ -189,5 +192,13 @@ public class BranchServiceImpl implements BranchService {
         if (!meetingMemberRepository.existsByMeetingIdAndUserId(meetingId, userId)) {
             throw new CustomException(ErrorCode.MEETING_NOT_MEMBER);
         }
+    }
+
+    /**
+     * 브랜치에서 일어났던 커밋채팅들을 조회한다.
+     */
+    @Override
+    public List<Chat> getBranchChats(Long branchId) {
+        return chatRepository.findByScopeTypeAndScopeIdOrderBySeqAsc(ChatScopeType.BRANCH,branchId);
     }
 }

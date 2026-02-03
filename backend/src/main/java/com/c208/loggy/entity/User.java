@@ -3,6 +3,8 @@ package com.c208.loggy.entity;
 import com.c208.loggy.type.UserStatus;
 import jakarta.persistence.*; // JPA 핵심 어노테이션 묶음 : @Entity, @Id, @Column, @Enumerated
 import lombok.*;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.LastModifiedDate;
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -35,7 +37,8 @@ public class User {
     private String displayName;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "user_status")
     private UserStatus status = UserStatus.OFFLINE;
 
     @CreatedDate
