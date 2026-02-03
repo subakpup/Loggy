@@ -10,6 +10,7 @@ import com.c208.loggy.entity.meeting.*;
 import com.c208.loggy.entity.team.TeamMember;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.type.*;
+import com.c208.loggy.dto.redis.ChatMessageDto;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,6 +30,8 @@ public class MeetingServiceImpl implements MeetingService {
     private final UserRepository userRepository;
     private final IssueRepository issueRepository;
     private final NotificationService notificationService;
+    private final ChatService chatService;
+    private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     /**
      * 회의를 생성하고 생성자를 OWNER, 참여자를 MEMBER로 등록한다.
@@ -90,7 +93,7 @@ public class MeetingServiceImpl implements MeetingService {
     }
 
     /**
-     * 팀 기준 회의 목록을 최신순으로 조회한다.
+     * 팀 기준 회의 목록을 최신순으로 조회한다. (사용자가 멤버인 회의만)
      */
     @Override
     public List<MeetingListResponse> findByTeamId(Long teamId, Long userId) {
@@ -101,13 +104,26 @@ public class MeetingServiceImpl implements MeetingService {
             return List.of();
         }
 
-        List<Long> meetingIds = meetings.stream().map(Meeting::getId).toList();
+        // Filter to only meetings where user is a member
+        Set<Long> userMeetingIds = meetingMemberRepository.findByUserId(userId).stream()
+                .map(mm -> mm.getMeetingId())
+                .collect(Collectors.toSet());
+        
+        List<Meeting> userMeetings = meetings.stream()
+                .filter(m -> userMeetingIds.contains(m.getId()))
+                .toList();
+        
+        if (userMeetings.isEmpty()) {
+            return List.of();
+        }
+
+        List<Long> meetingIds = userMeetings.stream().map(Meeting::getId).toList();
         Map<Long, Long> counts = meetingMemberRepository.countByMeetingIdIn(meetingIds).stream()
                 .collect(Collectors.toMap(
                         MeetingMemberRepository.MeetingMemberCountView::getMeetingId,
                         MeetingMemberRepository.MeetingMemberCountView::getMemberCount));
 
-        return meetings.stream()
+        return userMeetings.stream()
                 .map(m -> MeetingListResponse.from(
                         m,
                         counts.getOrDefault(m.getId(), 0L).intValue()))
@@ -172,6 +188,30 @@ public class MeetingServiceImpl implements MeetingService {
         }
         meeting.start();
         notifyMeetingStarted(meeting, userId);
+
+        // 회의 상태 변경 WebSocket 브로드캐스트
+        broadcastMeetingStatusChange(meeting, "STARTED");
+
+        // 시스템 메시지 전송
+        try {
+            ChatMessageDto systemMessage = ChatMessageDto.builder()
+                    .scopeType(ChatScopeType.MEETING)
+                    .scopeId(meetingId)
+                    .userId(userId) // 스타터 ID 사용 (시스템 메시지로 표시됨)
+                    .content("회의가 시작 되었습니다. (" + java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").format(java.time.LocalDateTime.now()) + ")")
+                    .chatType(ChatType.SYSTEM)
+                    .build();
+
+            // 1. Redis 저장
+            chatService.sendMessage(systemMessage);
+
+            // 2. WebSocket 브로드캐스트
+            messagingTemplate.convertAndSend("/sub/chats/meeting/" + meetingId, systemMessage);
+
+        } catch (Exception e) {
+            // 시스템 메시지 전송 실패해도 회의 시작은 유지
+            System.err.println("Failed to send system message: " + e.getMessage());
+        }
     }
 
     /**
@@ -188,7 +228,30 @@ public class MeetingServiceImpl implements MeetingService {
             throw new CustomException(ErrorCode.MEETING_NOT_STARTED);
         }
         meeting.end();
+
+        // 회의 상태 변경 WebSocket 브로드캐스트
+        broadcastMeetingStatusChange(meeting, "ENDED");
+
         return MeetingResponse.from(meeting);
+    }
+
+    /**
+     * 회의 상태 변경 WebSocket 브로드캐스트
+     */
+    private void broadcastMeetingStatusChange(Meeting meeting, String eventType) {
+        try {
+            String destination = "/sub/meetings/" + meeting.getId() + "/status";
+            MeetingStatusEventResponse response = MeetingStatusEventResponse.builder()
+                    .eventType(eventType)
+                    .meetingId(meeting.getId())
+                    .status(meeting.getStatus().name())
+                    .startedAt(meeting.getStartedAt())
+                    .finishedAt(meeting.getFinishedAt())
+                    .build();
+            messagingTemplate.convertAndSend(destination, response);
+        } catch (Exception e) {
+            System.err.println("Failed to broadcast meeting status change: " + e.getMessage());
+        }
     }
 
     /**

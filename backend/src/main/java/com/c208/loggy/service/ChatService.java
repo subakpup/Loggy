@@ -11,10 +11,15 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +33,8 @@ public class ChatService {
      */
     @Transactional
     public ChatMessageDto sendMessage(ChatMessageDto message) {
-        if (message.getChatType() != null && message.getScopeType() == ChatScopeType.MEETING) {
+        // MEETING scope can have ChatType (e.g., SYSTEM), but must be stored in Redis
+        if (message.getChatType() != null && message.getScopeType() == ChatScopeType.MEETING && message.getChatType() != ChatType.SYSTEM) {
             throw new CustomException(ErrorCode.INVALID_CHAT_SCOPE);
         }
 
@@ -48,8 +54,9 @@ public class ChatService {
                 .seq(nextSeq)
                 .build();
 
-        // chatType이 null이면 휘발성, 아니면 영구 저장
-        if (message.getChatType() == null) {
+        // MEETING 스코프는 무조건 Redis에 저장 (휘발성 및 시스템 메시지 포함)
+        // 그 외 스코프에서 chatType이 null이면 휘발성(Redis), 아니면 영구 저장(DB)
+        if (message.getScopeType() == ChatScopeType.MEETING || message.getChatType() == null) {
             return chatRedisService.saveMessageWithSeq(messageWithSeq);
         } else {
             return saveToDatabase(messageWithSeq);
@@ -88,35 +95,70 @@ public class ChatService {
     }
 
     /**
-     * 채팅 내역 조회 (무한 스크롤)
-     * @param lastSeq 마지막으로 받은 seq (0이면 처음부터)
-     * @param limit 가져올 개수 (0이면 전체)
+     * 채팅 내역 조회 (무한 스크롤 통합)
+     * - beforeSeq: 과거 데이터 로딩
+     * - lastSeq: 미래 데이터 로딩 (실시간)
+     * - 둘 다 없으면: 최신 데이터 로딩
      */
     @Transactional(readOnly = true)
-    public List<ChatMessageDto> getChatHistoryAfterSeq(
-            ChatScopeType scopeType, Long scopeId, Long lastSeq, int limit) {
+    public List<ChatMessageDto> getChatHistory(
+            ChatScopeType scopeType, Long scopeId, Long lastSeq, Long beforeSeq, int limit) {
 
-        // 1. DB에서 커밋된 채팅 조회 (seq > lastSeq)
-        List<ChatMessageDto> dbChats = chatRepository
-                .findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(scopeType, scopeId, lastSeq)
-                .stream()
-                .map(this::toDto)
-                .toList();
+        List<ChatMessageDto> messages;
 
-        // 2. Redis에서 휘발성 채팅 조회 (seq > lastSeq)
-        List<ChatMessageDto> redisChats = chatRedisService.getMessagesAfterSeq(scopeType, scopeId,
-                lastSeq);
+        // 1. MEETING (Redis Only) - Redis는 전체 조회 후 메모리 필터링
+        if (scopeType == ChatScopeType.MEETING) {
+            List<ChatMessageDto> all = chatRedisService.getAllMessages(scopeType, scopeId);
+            Stream<ChatMessageDto> stream = all.stream();
 
-        // 3. 통합 후 seq 기준 정렬
-        List<ChatMessageDto> combined = new ArrayList<>(dbChats);
-        combined.addAll(redisChats);
-        combined.sort(Comparator.comparing(ChatMessageDto::getSeq));
-
-        // 4. limit 적용 (0이면 전체 반환)
-        if (limit > 0 && combined.size() > limit) {
-            return combined.subList(0, limit);
+            if (beforeSeq != null) {
+                // 과거 메시지 (seq < beforeSeq) -> 내림차순 정렬 후 limit -> 다시 오름차순
+                messages = stream.filter(m -> m.getSeq() < beforeSeq)
+                        .sorted(Comparator.comparing(ChatMessageDto::getSeq).reversed())
+                        .limit(limit)
+                        .sorted(Comparator.comparing(ChatMessageDto::getSeq))
+                        .collect(Collectors.toList());
+            } else if (lastSeq != null && lastSeq > 0) {
+                // 미래 메시지 (seq > lastSeq) -> 오름차순 정렬 후 limit
+                messages = stream.filter(m -> m.getSeq() > lastSeq)
+                        .sorted(Comparator.comparing(ChatMessageDto::getSeq))
+                        .limit(limit > 0 ? limit : Integer.MAX_VALUE)
+                        .collect(Collectors.toList());
+            } else {
+                // 최신 메시지 -> 내림차순 정렬 후 limit -> 다시 오름차순
+                messages = stream.sorted(Comparator.comparing(ChatMessageDto::getSeq).reversed())
+                        .limit(limit)
+                        .sorted(Comparator.comparing(ChatMessageDto::getSeq))
+                        .collect(Collectors.toList());
+            }
+            return messages;
         }
-        return combined;
+
+        // 2. Others (DB Paging)
+        // ISSUE, BRANCH 등은 DB에 영구 저장되므로 DB 페이징 사용
+        Pageable pageable = PageRequest.of(0, limit);
+        List<Chat> dbChats;
+
+        if (beforeSeq != null) {
+            // 과거 메시지 (역방향)
+            dbChats = chatRepository.findByScopeTypeAndScopeIdAndSeqLessThanOrderBySeqDesc(
+                    scopeType, scopeId, beforeSeq, pageable);
+        } else if (lastSeq != null && lastSeq > 0) {
+            // 미래 메시지 (정방향)
+            dbChats = chatRepository.findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(
+                    scopeType, scopeId, lastSeq, pageable);
+        } else {
+            // 초기 로딩 (최신)
+            dbChats = chatRepository.findByScopeTypeAndScopeIdOrderBySeqDesc(
+                    scopeType, scopeId, pageable);
+        }
+
+        messages = dbChats.stream()
+                .map(this::toDto)
+                .sorted(Comparator.comparing(ChatMessageDto::getSeq)) // 시간순 정렬
+                .collect(Collectors.toList());
+        
+        return messages;
     }
 
     /**
@@ -131,21 +173,24 @@ public class ChatService {
             throw new CustomException(ErrorCode.ANSWER_REQUIRES_REF);
         }
 
-        // 2. refChatId가 있으면 검증
+        // 2. refChatId가 있으면 검증 (refChatId는 실제로는 seq 값임)
         if (message.getRefChatId() != null) {
             // 2-1. ANSWER 타입만 refChatId 사용 가능
             if (message.getChatType() != ChatType.ANSWER) {
                 throw new CustomException(ErrorCode.INVALID_REF_CHAT);
             }
 
-            Chat refChat = chatRepository.findById(message.getRefChatId()).orElseThrow(() -> new CustomException(ErrorCode.REF_CHAT_NOT_FOUND));
+            // refChatId는 seq 값이므로 scopeType, scopeId, seq로 조회
+            Chat refChat = chatRepository.findByScopeTypeAndScopeIdAndSeq(
+                    message.getScopeType(), message.getScopeId(), message.getRefChatId()
+            ).orElseThrow(() -> new CustomException(ErrorCode.REF_CHAT_NOT_FOUND));
 
             // 2-2. 참조 대상은 QUESTION이어야 함
             if (refChat.getChatType() != ChatType.QUESTION) {
                 throw new CustomException(ErrorCode.INVALID_ANSWER_TARGET);
             }
 
-            // 2-3. 같은 Scope 내에서만 참조 가능
+            // 2-3. 같은 Scope 내에서만 참조 가능 (이미 같은 scope로 조회했으므로 검증 불필요하지만 안전을 위해 유지)
             if (!refChat.getScopeType().equals(message.getScopeType()) || !refChat.getScopeId().equals(message.getScopeId())) {
                 throw new CustomException(ErrorCode.CROSS_SCOPE_REF_NOT_ALLOWED);
             }

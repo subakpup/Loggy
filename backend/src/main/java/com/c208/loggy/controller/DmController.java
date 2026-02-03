@@ -65,11 +65,12 @@ public class DmController {
 	@Operation(summary = "DM 메시지 조회", description = "lastSeq 이후 메시지를 limit개 조회합니다")
 	public ResponseEntity<ApiResponseDto<Map<String, List<DmMessageResponse>>>> getMessages(
 		@PathVariable Long sessionId,
-		@RequestParam(defaultValue = "0") Integer lastSeq,
+		@RequestParam(required = false, defaultValue = "0") Integer lastSeq,
+		@RequestParam(required = false) Integer beforeSeq,
 		@RequestParam(defaultValue = "50") int limit,
 		@AuthenticationPrincipal CustomUserDetails userDetails) {
 		Long userId = userDetails.getUser().getId();
-		List<DmMessageResponse> messages = dmService.getMessages(sessionId, lastSeq, limit, userId);
+		List<DmMessageResponse> messages = dmService.getMessages(sessionId, lastSeq, beforeSeq, limit, userId);
 		return ResponseEntity.ok(ApiResponseDto.success(Map.of("messages", messages)));
 	}
 
@@ -86,5 +87,18 @@ public class DmController {
 		Long userId = userDetails.getUser().getId();
 		dmService.markAsRead(sessionId, userId);
 		return ResponseEntity.ok(ApiResponseDto.success("읽음 처리되었습니다"));
+	}
+	/**
+	 * DM 세션 나가기
+	 * DELETE /api/v1/dm/{sessionId}
+	 */
+	@DeleteMapping("/{sessionId}")
+	@Operation(summary = "DM 세션 나가기", description = "대화방을 나갑니다. 상대방에게는 영향을 주지 않으며, 재입장 시 대화 내용이 복구됩니다.")
+	public ResponseEntity<ApiResponseDto<String>> leaveSession(
+		@PathVariable Long sessionId,
+		@AuthenticationPrincipal CustomUserDetails userDetails) {
+		Long userId = userDetails.getUser().getId();
+		dmService.leaveSession(sessionId, userId);
+		return ResponseEntity.ok(ApiResponseDto.success("대화방을 나갔습니다"));
 	}
 }

@@ -17,6 +17,7 @@ import com.c208.loggy.type.FriendRequestStatus;
 import com.c208.loggy.type.NotificationType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,6 +42,7 @@ public class FriendServiceImpl implements FriendService {
     private final FriendshipRepository friendshipRepository;
     private final UserRepository userRepository;
     private final NotificationService notificationService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     @Override
     @Transactional
@@ -206,6 +208,35 @@ public class FriendServiceImpl implements FriendService {
                 .build();
         friendshipRepository.save(friendship);
 
+        // 양쪽 사용자 정보 조회
+        User sender = userRepository.findById(friendRequest.getRequestSenderId())
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        User receiver = userRepository.findById(friendRequest.getRequestReceiverId())
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+
+        // WebSocket: 요청 보낸 사람에게 친구 추가 알림 (수락한 사람 정보)
+        Map<String, Object> senderEvent = Map.of(
+                "type", "FRIEND_ADDED",
+                "userId", sender.getId(),
+                "friendId", receiver.getId(),
+                "friendDisplayName", receiver.getDisplayName(),
+                "friendEmail", receiver.getEmail(),
+                "friendStatus", receiver.getStatus().name()
+        );
+        messagingTemplate.convertAndSend("/sub/friends/" + sender.getId(), senderEvent);
+
+        // WebSocket: 요청 받은 사람에게 친구 추가 알림 (요청 보낸 사람 정보)
+        Map<String, Object> receiverEvent = Map.of(
+                "type", "FRIEND_ADDED",
+                "userId", receiver.getId(),
+                "friendId", sender.getId(),
+                "friendDisplayName", sender.getDisplayName(),
+                "friendEmail", sender.getEmail(),
+                "friendStatus", sender.getStatus().name()
+        );
+        messagingTemplate.convertAndSend("/sub/friends/" + receiver.getId(), receiverEvent);
+
+        // 기존 알림 서비스 호출
         notificationService.create(NotificationCreateCommand.builder()
                 .userId(friendRequest.getRequestSenderId())
                 .type(NotificationType.FRIEND_REQ)

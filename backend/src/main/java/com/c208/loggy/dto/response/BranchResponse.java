@@ -11,20 +11,24 @@ import java.time.LocalDateTime;
 public class BranchResponse {
     private Long id;
     private String name;
+    private String description;
     private String status;
     private CreatorResponse createdBy;
     private LocalDateTime createdAt;
+    private int commitCount;
 
     public static BranchResponse from(Branch branch) {
         return BranchResponse.builder()
                 .id(branch.getId())
                 .name(branch.getName())
+                .description(branch.getDescription())
                 .status(branch.getStatus().name())
                 .createdBy(CreatorResponse.builder()
                         .id(branch.getCreatedBy())
                         .displayName("User" + branch.getCreatedBy())
                         .build())
                 .createdAt(branch.getCreatedAt())
+                .commitCount(0)
                 .build();
     }
 }

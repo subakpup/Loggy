@@ -85,6 +85,9 @@ public class ProposalServiceImpl implements ProposalService {
                 .toList();
         acceptedBranchRepository.saveAll(acceptedBranches);
 
+        // PR 생성 시 안건 상태를 IN_REVIEW로 변경
+        issue.toInReview();
+
         return ProposalResponse.from(proposal);
     }
 
