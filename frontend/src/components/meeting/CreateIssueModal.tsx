@@ -28,7 +28,7 @@ export const CreateIssueModal = ({
     const [maintainerId, setMaintainerId] = useState<number | null>(null);
     const [parentId, setParentId] = useState<number | null>(null);
     const [issues, setIssues] = useState<IssueListResponse[]>([]);
-    const [loadingIssues, setLoadingIssues] = useState(false);
+    const [_loadingIssues, setLoadingIssues] = useState(false);
 
     useEffect(() => {
         if (isOpen && meetingId) {

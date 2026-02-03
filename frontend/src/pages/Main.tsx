@@ -1,181 +1,71 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Plus, Search, GitPullRequest, Monitor, LayoutGrid, Zap, Users } from 'lucide-react';
-import type { Notification, NotiType } from '../types';
+
 import { CreateTeamModal } from '../components/team';
 import { Sidebar } from '../components/layout';
 import { NotificationDropdown } from '../components/common';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
-import { useNotifications } from '../hooks/useNotifications';
-import { getReceivedInvites, respondToInvite } from '../api/team';
-import {
-   getNotifications,
-   markNotificationAsRead,
-   deleteNotification,
-   markAllNotificationsAsRead,
-   deleteAllNotifications,
-   type NotificationDto
-} from '../api/notification';
+import { useNotificationContext } from '../contexts/NotificationContext';
+// Remvoed api imports as they are handled in context now
 
-// 백엔드 알림 타입을 프론트엔드 NotiType으로 매핑
-// 백엔드 NotificationType: PROPOSAL | FRIEND_REQ | TEAM_INVITE | MEETING_INVITE | MEETING_START | MENTION | REOPEN
-const mapNotificationType = (backendType: string): NotiType => {
-   const typeMap: Record<string, NotiType> = {
-      'PROPOSAL': 'PR',
-      'FRIEND_REQ': 'FRIEND_REQ',
-      'TEAM_INVITE': 'TEAM_INVITE',
-      'MEETING_INVITE': 'MEETING_INVITE',
-      'MEETING_START': 'MEETING_START',
-      'MENTION': 'MENTION',
-      'REOPEN': 'ISSUE_REOPEN',
-   };
-   return typeMap[backendType] || 'MENTION';
-};
+
 
 const MainPage = () => {
    const navigate = useNavigate();
+
    const { user } = useAuth();
    const { teams, loading: teamsLoading, addTeam, refreshTeams } = useTeams();
+
+   const {
+      notifications,
+      unreadCount,
+      markAsRead,
+      deleteNoti,
+      markAllRead,
+      deleteAll,
+      acceptInvite,
+      rejectInvite,
+      refreshNotifications
+   } = useNotificationContext();
+
    const [isNotiOpen, setIsNotiOpen] = useState(false);
-   const [notifications, setNotifications] = useState<Notification[]>([]);
    const [isCreateTeamModalOpen, setIsCreateTeamModalOpen] = useState(false);
    const [searchTerm, setSearchTerm] = useState("");
-
-   // 시간을 상대적 시간 문자열로 변환
-   const formatRelativeTime = (dateString: string): string => {
-      const date = new Date(dateString);
-      const now = new Date();
-      const diffMs = now.getTime() - date.getTime();
-      const diffMins = Math.floor(diffMs / 60000);
-      const diffHours = Math.floor(diffMins / 60);
-      const diffDays = Math.floor(diffHours / 24);
-
-      if (diffMins < 1) return 'Now';
-      if (diffMins < 60) return `${diffMins}m ago`;
-      if (diffHours < 24) return `${diffHours}h ago`;
-      return `${diffDays}d ago`;
-   };
-
-   // Fetch Invites & Notifications (teams are managed by TeamContext)
-   useEffect(() => {
-      const fetchNotifications = async () => {
-         let inviteNotifications: Notification[] = [];
-         let uiNotifications: Notification[] = [];
-
-         try {
-            const invites = await getReceivedInvites();
-            inviteNotifications = invites
-               .filter(inv => inv.status === 'PENDING')
-               .map(inv => ({
-                  id: inv.id + 100000,
-                  type: 'TEAM_INVITE' as NotiType,
-                  content: `'${inv.teamName}' 팀에서 초대가 도착했습니다. (from ${inv.inviterName})`,
-                  time: formatRelativeTime(inv.createdAt),
-                  read: false
-               }));
-         } catch (error) {
-            console.error("Failed to load invites:", error);
-         }
-
-         try {
-            const notificationsData = await getNotifications(20);
-            // Filter out TEAM_INVITE since we already get invites from getReceivedInvites
-            uiNotifications = notificationsData
-               .filter((n: NotificationDto) => n.type !== 'TEAM_INVITE')
-               .map((n: NotificationDto) => ({
-                  id: n.id,
-                  type: mapNotificationType(n.type),
-                  content: n.body || n.title,
-                  time: formatRelativeTime(n.createdAt),
-                  read: n.isRead
-               }));
-         } catch (error) {
-            console.error("Failed to load notifications:", error);
-         }
-
-         setNotifications([...inviteNotifications, ...uiNotifications]);
-      };
-
-      fetchNotifications();
-   }, []);
-
-   // Real-time notification subscription
-   const handleNewNotification = useCallback((notification: NotificationDto) => {
-      // Skip TEAM_INVITE - handled by invite list
-      if (notification.type === 'TEAM_INVITE') {
-         // TODO: Could refresh invites here via getReceivedInvites
-         return;
-      }
-      const newNoti: Notification = {
-         id: notification.id,
-         type: mapNotificationType(notification.type),
-         content: notification.body || notification.title,
-         time: formatRelativeTime(notification.createdAt),
-         read: notification.isRead
-      };
-      setNotifications(prev => [newNoti, ...prev]);
-   }, []);
-
-   useNotifications(user?.id, handleNewNotification);
-
-   const unreadCount = notifications.filter(n => !n.read).length;
 
    // 검색 필터링된 팀 목록
    const filteredTeams = teams.filter(team =>
       team.name.toLowerCase().includes(searchTerm.toLowerCase())
    );
 
-   // 알림 핸들러 logic
+   // Refresh notifications when entering Main (optional but good practice)
+   useEffect(() => {
+      refreshNotifications();
+   }, [refreshNotifications]);
+
+   // Handlers using Context
    const handleMarkAsRead = async (id: number) => {
-      try {
-         // Team invite notifications have offset IDs (100000+)
-         if (id < 100000) {
-            await markNotificationAsRead(id);
-         }
-         setNotifications(notifications.map(n => n.id === id ? { ...n, read: true } : n));
-      } catch (error) {
-         console.error("Failed to mark notification as read:", error);
-      }
+      await markAsRead(id);
    };
 
    const handleDelete = async (id: number) => {
-      try {
-         if (id < 100000) {
-            await deleteNotification(id);
-         }
-         setNotifications(notifications.filter(n => n.id !== id));
-      } catch (error) {
-         console.error("Failed to delete notification:", error);
-      }
+      await deleteNoti(id);
    };
 
    const handleMarkAllRead = async () => {
-      try {
-         await markAllNotificationsAsRead();
-         setNotifications(notifications.map(n => ({ ...n, read: true })));
-      } catch (error) {
-         console.error("Failed to mark all notifications as read:", error);
-      }
+      await markAllRead();
    };
 
    const handleDeleteAll = async () => {
-      try {
-         await deleteAllNotifications();
-         // Keep only team invite notifications (they're managed separately)
-         setNotifications(notifications.filter(n => n.id >= 100000));
-      } catch (error) {
-         console.error("Failed to delete all notifications:", error);
-      }
+      await deleteAll();
    };
 
    // Team Invite Response Handlers
    const handleAcceptInvite = async (notificationId: number) => {
-      const inviteId = notificationId - 100000;  // Reverse the offset
       try {
-         await respondToInvite(inviteId, true);
-         setNotifications(notifications.filter(n => n.id !== notificationId));
-         await refreshTeams();  // Refresh team list to show the new team
+         await acceptInvite(notificationId);
+         await refreshTeams();
          alert('팀 초대를 수락했습니다.');
       } catch (error) {
          console.error("Failed to accept invite:", error);
@@ -184,10 +74,8 @@ const MainPage = () => {
    };
 
    const handleRejectInvite = async (notificationId: number) => {
-      const inviteId = notificationId - 100000;  // Reverse the offset
       try {
-         await respondToInvite(inviteId, false);
-         setNotifications(notifications.filter(n => n.id !== notificationId));
+         await rejectInvite(notificationId);
          alert('팀 초대를 거절했습니다.');
       } catch (error) {
          console.error("Failed to reject invite:", error);
@@ -316,37 +204,73 @@ const MainPage = () => {
 
                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
 
-                  {filteredTeams.map((team) => (
-                     <div key={team.id} onClick={() => navigate(`/team/${team.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md overflow-hidden hover:shadow-[0_0_30px_rgba(0,0,0,0.3)] h-80 flex flex-col justify-between">
+                  {filteredTeams.length > 0 ? (
+                     filteredTeams.map((team) => (
+                        <div key={team.id} onClick={() => navigate(`/team/${team.id}`)} className="group relative bg-[#161b22]/60 border border-[#30363d] rounded-xl p-6 hover:border-[#58a6ff]/50 transition-all cursor-pointer backdrop-blur-md overflow-hidden hover:shadow-[0_0_30px_rgba(0,0,0,0.3)] h-80 flex flex-col justify-between">
 
-                        <div>
-                           <div className="flex justify-between items-start mb-6">
-                              <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#21262d] to-[#161b22] border border-[#30363d] flex items-center justify-center text-2xl font-bold text-white shadow-inner group-hover:text-[#58a6ff] transition-colors">
-                                 {team.name.substring(0, 1)}
+                           <div>
+                              <div className="flex justify-between items-start mb-6">
+                                 <div className="w-14 h-14 rounded-2xl bg-gradient-to-br from-[#21262d] to-[#161b22] border border-[#30363d] flex items-center justify-center text-2xl font-bold text-white shadow-inner group-hover:text-[#58a6ff] transition-colors">
+                                    {team.name.substring(0, 1)}
+                                 </div>
+                                 <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${team.myRole === 'LEADER' ? 'border-[#f78166]/30 text-[#f78166] bg-[#f78166]/10' : 'border-[#30363d] text-[#8b949e]'}`}>
+                                    {team.myRole}
+                                 </span>
                               </div>
-                              <span className={`text-xs font-bold px-2.5 py-1 rounded-md border ${team.myRole === 'LEADER' ? 'border-[#f78166]/30 text-[#f78166] bg-[#f78166]/10' : 'border-[#30363d] text-[#8b949e]'}`}>
-                                 {team.myRole}
+
+                              <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors mb-2 truncate">
+                                 {team.name}
+                              </h3>
+
+                              <div className="text-xs text-[#8b949e] flex items-center gap-2">
+                                 <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
+                                 Created {team.createdAt ? new Date(team.createdAt).toLocaleDateString() : 'Unknown'}
+                              </div>
+                           </div>
+
+                           <div className="pt-6 border-t border-[#30363d]/50 flex items-center justify-between">
+                              <div className="text-sm text-[#c9d1d9] font-medium flex items-center gap-2">
+                                 <Users size={16} className="text-[#8b949e]" />
+                                 {team.memberCount} members
+                              </div>
+                           </div>
+                        </div>
+                     ))
+                  ) : (
+                     <div className="col-span-full flex flex-col items-center justify-center p-12 text-center bg-[#161b22]/40 border border-[#30363d] border-dashed rounded-xl backdrop-blur-sm animate-in fade-in zoom-in-95 duration-300">
+                        <div className="w-24 h-24 rounded-full bg-[#161b22] border-2 border-[#30363d] flex items-center justify-center mb-6 relative group overflow-hidden shadow-lg">
+                           <div className="absolute inset-0 bg-gradient-to-tr from-blue-500/20 to-purple-500/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
+                           {searchTerm ? (
+                              <Search size={36} className="text-[#8b949e] group-hover:text-[#c9d1d9] transition-colors" />
+                           ) : (
+                              <>
+                                 <Users size={36} className="text-[#8b949e] group-hover:text-[#c9d1d9] transition-colors" />
+                                 <div className="absolute top-6 right-6 w-3 h-3 bg-[#f78166] rounded-full animate-ping opacity-75"></div>
+                              </>
+                           )}
+                        </div>
+                        <h3 className="text-xl font-bold text-white mb-2">
+                           {searchTerm ? 'No teams match your search' : 'No Teams Found'}
+                        </h3>
+                        <p className="text-[#8b949e] text-sm max-w-md mb-8 leading-relaxed">
+                           {searchTerm
+                              ? `We couldn't find any teams matching "${searchTerm}". Try different keywords.`
+                              : "You aren't a member of any teams yet. Create a new team to start collaborating with others!"}
+                        </p>
+
+                        {!searchTerm && (
+                           <button
+                              onClick={() => setIsCreateTeamModalOpen(true)}
+                              className="group relative inline-flex items-center justify-center px-8 py-3 font-bold text-white transition-all duration-200 bg-[#238636] rounded-full focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-[#238636] hover:bg-[#2ea043] hover:scale-105 shadow-[0_0_20px_rgba(46,160,67,0.4)] overflow-hidden"
+                           >
+                              <span className="relative flex items-center gap-2">
+                                 <Plus size={20} className="group-hover:rotate-90 transition-transform duration-300" />
+                                 Create New Team
                               </span>
-                           </div>
-
-                           <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors mb-2 truncate">
-                              {team.name}
-                           </h3>
-
-                           <div className="text-xs text-[#8b949e] flex items-center gap-2">
-                              <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
-                              Created {team.createdAt ? new Date(team.createdAt).toLocaleDateString() : 'Unknown'}
-                           </div>
-                        </div>
-
-                        <div className="pt-6 border-t border-[#30363d]/50 flex items-center justify-between">
-                           <div className="text-sm text-[#c9d1d9] font-medium flex items-center gap-2">
-                              <Users size={16} className="text-[#8b949e]" />
-                              {team.memberCount} members
-                           </div>
-                        </div>
+                           </button>
+                        )}
                      </div>
-                  ))}
+                  )}
                </div>
             </div>
 

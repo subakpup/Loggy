@@ -1,7 +1,20 @@
 import { useState } from 'react';
 import { Search, Calendar, User, ChevronDown, ArrowRight } from 'lucide-react';
-import { searchResults } from '../data/search';
-import type { SearchResultItem } from '../data/search';
+
+// Inline type and placeholder data (previously from data/search.ts)
+interface SearchResultItem {
+    id: number;
+    type: 'DECISION' | 'ISSUE' | 'MEETING';
+    title: string;
+    preview: string;
+    team: string;
+    date: string;
+    author: string;
+    tags: string[];
+    matchRate: number;
+}
+
+const searchResults: SearchResultItem[] = [];
 
 const SearchPage = () => {
    const [query, setQuery] = useState("");

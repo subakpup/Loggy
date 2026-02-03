@@ -1,11 +1,5 @@
 import { client } from './client';
-
-interface ApiResponse<T> {
-    success: boolean;
-    data: T;
-    msg: string;
-    errorCode?: string;
-}
+import type { ApiResponse } from '../types/api';
 
 export interface MeetingCreateRequest {
     name: string;

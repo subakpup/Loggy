@@ -1,11 +1,35 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams } from 'react-router-dom';
 import { GitPullRequest, CheckCircle2, MessageSquare, Sparkles, User, ArrowLeft, GitMerge, ThumbsUp } from 'lucide-react';
-import { prInfo, prReviewsInitial } from '../data/pullRequests';
-import type { ReviewWithAvatar } from '../data/pullRequests';
-import { selectedBranches } from '../data/branches';
-import type { ReviewStatus, PRStatus } from '../types';
+import type { ReviewStatus, PRStatus, Review } from '../types';
 import { useTeams } from '../contexts/TeamContext';
+
+// Inline types and placeholder data (previously from data/pullRequests.ts and data/branches.ts)
+interface PRInfo {
+    id: number;
+    title: string;
+    author: string;
+}
+
+interface ReviewWithAvatar extends Review {
+    avatarColor: string;
+}
+
+interface SelectedBranch {
+    id: number;
+    name: string;
+    author: string;
+}
+
+const prInfo: PRInfo = {
+    id: 0,
+    title: "PR 없음",
+    author: "-"
+};
+
+const prReviewsInitial: ReviewWithAvatar[] = [];
+
+const selectedBranches: SelectedBranch[] = [];
 
 const PullRequestPage = () => {
    const { teamId } = useParams();
