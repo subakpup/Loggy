@@ -1,6 +1,4 @@
 import { X, Info, MessageSquare, HelpCircle, CheckSquare, FileText, GitBranch } from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
 import type { CommitChat, ChatType, IssueDetailResponse, BranchDetailResponse } from '../../api/history';
 
 interface DetailPanelProps {
@@ -64,27 +62,6 @@ const getChatTypeStyle = (chatType: ChatType) => {
                 icon: null,
             };
     }
-};
-
-const markdownComponents = {
-    h1: ({ ...props }) => <h1 className="text-xl font-bold text-white border-b border-[#30363d] pb-2 mb-3 mt-4" {...props} />,
-    h2: ({ ...props }) => <h2 className="text-lg font-bold text-white border-b border-[#30363d] pb-2 mb-2 mt-3" {...props} />,
-    h3: ({ ...props }) => <h3 className="text-base font-bold text-[#c9d1d9] mb-2 mt-3" {...props} />,
-    p: ({ ...props }) => <p className="text-[#c9d1d9] leading-relaxed mb-2 text-sm" {...props} />,
-    ul: ({ ...props }) => <ul className="list-disc list-outside pl-5 mb-2 space-y-1 text-[#c9d1d9] text-sm" {...props} />,
-    ol: ({ ...props }) => <ol className="list-decimal list-outside pl-5 mb-2 space-y-1 text-[#c9d1d9] text-sm" {...props} />,
-    li: ({ ...props }) => <li className="leading-relaxed" {...props} />,
-    blockquote: ({ ...props }) => <blockquote className="border-l-4 border-[#30363d] pl-3 py-1 text-[#8b949e] italic mb-3 text-sm" {...props} />,
-    a: ({ ...props }) => <a className="text-[#58a6ff] hover:underline cursor-pointer" {...props} />,
-    code: ({ inline, children, ...props }: { inline?: boolean; children?: React.ReactNode }) => {
-        return inline ? (
-            <code className="bg-[rgba(110,118,129,0.4)] text-[85%] rounded px-1.5 py-0.5 font-mono text-[#c9d1d9]" {...props}>{children}</code>
-        ) : (
-            <div className="bg-[#0d1117] rounded-md p-3 mb-3 overflow-x-auto border border-[#30363d]">
-                <code className="font-mono text-xs text-[#c9d1d9] block" {...props}>{children}</code>
-            </div>
-        );
-    },
 };
 
 const ChatItem = ({ chat }: { chat: CommitChat }) => {
@@ -160,13 +137,66 @@ const DetailPanel = ({ type, id, name, data, isLoading, onClose }: DetailPanelPr
                                     <FileText size={14} className="text-[#a371f7]" />
                                     Decision Record
                                 </h3>
-                                <div className="bg-[#0d1117] border border-[#30363d] rounded-lg p-4">
-                                    <ReactMarkdown
-                                        remarkPlugins={[remarkGfm]}
-                                        components={markdownComponents}
-                                    >
-                                        {issueData.decisionRecord}
-                                    </ReactMarkdown>
+                                <div className="bg-[#0d1117] border border-[#30363d] rounded-lg p-4 space-y-3 text-sm">
+                                    <div>
+                                        <span className="text-[#8b949e]">안건:</span>
+                                        <span className="text-white ml-2 font-medium">{issueData.decisionRecord.issueName}</span>
+                                    </div>
+                                    {issueData.decisionRecord.routes && (
+                                        <div>
+                                            <span className="text-[#8b949e]">경로:</span>
+                                            <span className="text-[#c9d1d9] ml-2">{issueData.decisionRecord.routes}</span>
+                                        </div>
+                                    )}
+                                    <div>
+                                        <span className="text-[#8b949e]">결정자:</span>
+                                        <span className="text-[#58a6ff] ml-2 font-medium">{issueData.decisionRecord.decider}</span>
+                                    </div>
+                                    {issueData.decisionRecord.decisionOpinion && issueData.decisionRecord.decisionOpinion.length > 0 && (
+                                        <div>
+                                            <span className="text-[#8b949e]">결정 의견:</span>
+                                            <div className="ml-4 mt-1">
+                                                {issueData.decisionRecord.decisionOpinion.map((opinion, i) => (
+                                                    <div key={i} className="text-[#3fb950]">• {opinion}</div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {issueData.decisionRecord.decisionReason && (
+                                        <div>
+                                            <span className="text-[#8b949e]">결정 이유:</span>
+                                            <div className="text-[#c9d1d9] ml-4 mt-1">{issueData.decisionRecord.decisionReason}</div>
+                                        </div>
+                                    )}
+                                    {issueData.decisionRecord.prReason && issueData.decisionRecord.prReason.length > 0 && (
+                                        <div>
+                                            <span className="text-[#8b949e]">PR 근거:</span>
+                                            <div className="ml-4 mt-1">
+                                                {issueData.decisionRecord.prReason.map((reason, i) => (
+                                                    <div key={i} className="text-[#d29922]">• {reason}</div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {issueData.decisionRecord.todos && issueData.decisionRecord.todos.length > 0 && (
+                                        <div>
+                                            <span className="text-[#8b949e]">TODO:</span>
+                                            <div className="ml-4 mt-1">
+                                                {issueData.decisionRecord.todos.map((todo, i) => (
+                                                    <div key={i} className="text-[#f78166]">☐ {todo}</div>
+                                                ))}
+                                            </div>
+                                        </div>
+                                    )}
+                                    {issueData.decisionRecord.aiCommitSummary && (
+                                        <div>
+                                            <span className="text-[#8b949e]">AI 요약:</span>
+                                            <div className="text-[#c9d1d9] ml-4 mt-1 italic">{issueData.decisionRecord.aiCommitSummary}</div>
+                                        </div>
+                                    )}
+                                    <div className="text-xs text-[#484f58] pt-2 border-t border-[#30363d]">
+                                        {new Date(issueData.decisionRecord.createdAt).toLocaleString()}
+                                    </div>
                                 </div>
                             </section>
                         )}
