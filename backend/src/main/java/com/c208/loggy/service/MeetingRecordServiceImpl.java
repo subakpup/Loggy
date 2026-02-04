@@ -205,7 +205,9 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                     if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
 
                     // branches를 보기 좋게
-                    return Arrays.stream(record.getAcceptedBranches())
+                    String[] branches = record.getAcceptedBranches();
+                    if (branches == null || branches.length == 0) return "- 없음";
+                    return Arrays.stream(branches)
                             .map(branch -> "- " + branch)
                             .collect(Collectors.joining("\n"));
 
@@ -222,9 +224,12 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                     DecisionRecord record = recordMap.get(issue.getId());
                     if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
 
-                    String todos = Arrays.stream(record.getTodos())
-                            .map(todo -> "- [ ] " + todo)
-                            .collect(Collectors.joining("\n"));
+                    String[] todosArr = record.getTodos();
+                    String todos = (todosArr == null || todosArr.length == 0)
+                            ? ""
+                            : Arrays.stream(todosArr)
+                                .map(todo -> "- [ ] " + todo)
+                                .collect(Collectors.joining("\n"));
 
                     if (todos.isBlank()) todos = "- 없음";
 
@@ -241,17 +246,46 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                     DecisionRecord record = recordMap.get(issue.getId());
                     if (record == null) throw new CustomException(ErrorCode.ISSUE_RECORD_NOT_FOUND);
 
-                    String accepted = Arrays.stream(record.getAcceptedBranches())
-                            .map(b -> "- " + b)
-                            .collect(Collectors.joining("\n"));
+                    String[] acceptedArr = record.getAcceptedBranches();
+                    String accepted = (acceptedArr == null || acceptedArr.length == 0)
+                            ? ""
+                            : Arrays.stream(acceptedArr)
+                                .map(b -> "- " + b)
+                                .collect(Collectors.joining("\n"));
 
-                    String prReason = Arrays.stream(record.getPrReason())
-                            .map(r -> "- " + r)
-                            .collect(Collectors.joining("\n"));
+                    String[] prReasonArr = record.getPrReason();
+                    String prReason = (prReasonArr == null || prReasonArr.length == 0)
+                            ? ""
+                            : Arrays.stream(prReasonArr)
+                                .map(r -> "- " + r)
+                                .collect(Collectors.joining("\n"));
 
-                    String todos = Arrays.stream(record.getTodos())
-                            .map(t -> "- " + t)
-                            .collect(Collectors.joining("\n"));
+                    String[] todosArr = record.getTodos();
+                    String todos = (todosArr == null || todosArr.length == 0)
+                            ? ""
+                            : Arrays.stream(todosArr)
+                                .map(t -> "- " + t)
+                                .collect(Collectors.joining("\n"));
+
+                    // 회의 내용 요약: 개행으로 분리하여 ul 형식으로 변환
+                    String aiSummary = record.getAiCommitSummary();
+                    String formattedSummary;
+                    if (aiSummary == null || aiSummary.isBlank()) {
+                        formattedSummary = "- 없음";
+                    } else {
+                        formattedSummary = Arrays.stream(aiSummary.split("\n"))
+                                .filter(line -> !line.isBlank())
+                                .map(line -> {
+                                    String trimmed = line.trim();
+                                    // 헤딩(#으로 시작)이나 이미 리스트(-)인 경우 그대로 유지
+                                    if (trimmed.startsWith("#") || trimmed.startsWith("-")) {
+                                        return trimmed;
+                                    }
+                                    return "- " + trimmed;
+                                })
+                                .collect(Collectors.joining("\n"));
+                        if (formattedSummary.isBlank()) formattedSummary = "- 없음";
+                    }
 
                     String renderedRecord =
                             "- **경로**: " + record.getIssueRoute() + "\n" +
@@ -260,9 +294,9 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                                     "- **결정 이유**: " + (record.getReviewComment() == null ? "" : record.getReviewComment()) + "\n\n" +
                                     "**제안 근거**\n" + (prReason.isBlank() ? "- 없음" : prReason) + "\n\n" +
                                     "**추후 할 일**\n" + (todos.isBlank() ? "- 없음" : todos) + "\n\n" +
-                                    "**회의 내용 요약**\n" + (record.getAiCommitSummary() == null ? "" : record.getAiCommitSummary());
+                                    "### 회의 내용 요약\n\n" + formattedSummary;
 
-                    return "### 안건: " + issue.getIssueName() + "\n\n" + renderedRecord;
+                    return "### [안건] " + issue.getIssueName() + "\n\n" + renderedRecord;
                 })
                 .collect(Collectors.joining("\n\n")) + "\n\n";
     }

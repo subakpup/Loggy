@@ -1,0 +1,212 @@
+/* Milkdown 에디터 다크 테마 커스터마이징 */
+
+.milkdown-wrapper {
+   width: 100%;
+   height: 100%;
+}
+
+.milkdown-wrapper .milkdown {
+   background: #161b22;
+   border: 1px solid #30363d;
+   border-radius: 0.75rem;
+   padding: 1.5rem;
+   min-height: 400px;
+   color: #c9d1d9;
+   font-size: 0.9375rem;
+   line-height: 1.7;
+}
+
+.milkdown-wrapper .milkdown:focus-within {
+   border-color: #58a6ff;
+   outline: none;
+}
+
+.milkdown-wrapper.read-only .milkdown {
+   background: #161b22;
+   cursor: default;
+}
+
+/* 에디터 내부 콘텐츠 */
+.milkdown .editor {
+   outline: none;
+}
+
+/* 헤딩 스타일 */
+.milkdown h1 {
+   font-size: 2em;
+   font-weight: 600;
+   color: #ffffff;
+   margin: 1.5rem 0 1rem 0;
+   padding-bottom: 0.3em;
+   border-bottom: 1px solid #30363d;
+}
+
+.milkdown h2 {
+   font-size: 1.5em;
+   font-weight: 600;
+   color: #ffffff;
+   margin: 1.25rem 0 0.75rem 0;
+   padding-bottom: 0.3em;
+   border-bottom: 1px solid #30363d;
+}
+
+.milkdown h3 {
+   font-size: 1.25em;
+   font-weight: 600;
+   color: #ffffff;
+   margin: 1rem 0 0.5rem 0;
+}
+
+.milkdown h4, .milkdown h5, .milkdown h6 {
+   font-weight: 600;
+   color: #ffffff;
+   margin: 0.75rem 0 0.5rem 0;
+}
+
+/* 단락 */
+.milkdown p {
+   margin: 0.75rem 0;
+}
+
+/* 굵은 글씨, 기울임 */
+.milkdown strong {
+   color: #ffffff;
+   font-weight: 600;
+}
+
+.milkdown em {
+   font-style: italic;
+   color: #c9d1d9;
+}
+
+/* 링크 */
+.milkdown a {
+   color: #58a6ff;
+   text-decoration: none;
+}
+
+.milkdown a:hover {
+   text-decoration: underline;
+}
+
+/* 리스트 */
+.milkdown ul, .milkdown ol {
+   margin: 0.75rem 0;
+   padding-left: 1.5rem;
+}
+
+.milkdown li {
+   margin: 0.25rem 0;
+}
+
+.milkdown ul {
+   list-style-type: disc;
+}
+
+.milkdown ol {
+   list-style-type: decimal;
+}
+
+/* 체크박스 리스트 (GFM) */
+.milkdown li.task-list-item {
+   list-style-type: none;
+   margin-left: -1.5rem;
+   padding-left: 1.5rem;
+}
+
+.milkdown li.task-list-item input[type="checkbox"] {
+   margin-right: 0.5rem;
+   accent-color: #238636;
+}
+
+/* 인용구 */
+.milkdown blockquote {
+   margin: 1rem 0;
+   padding: 0.5rem 1rem;
+   border-left: 4px solid #3b82f6;
+   background: rgba(59, 130, 246, 0.1);
+   color: #8b949e;
+}
+
+.milkdown blockquote p {
+   margin: 0;
+}
+
+/* 코드 (인라인) */
+.milkdown code {
+   background: #0d1117;
+   padding: 0.2em 0.4em;
+   border-radius: 0.25rem;
+   font-family: 'JetBrains Mono', 'Fira Code', monospace;
+   font-size: 0.875em;
+   color: #f97583;
+}
+
+/* 코드 블록 */
+.milkdown pre {
+   background: #0d1117;
+   border: 1px solid #30363d;
+   border-radius: 0.5rem;
+   padding: 1rem;
+   overflow-x: auto;
+   margin: 1rem 0;
+}
+
+.milkdown pre code {
+   background: transparent;
+   padding: 0;
+   color: #c9d1d9;
+}
+
+/* 구분선 */
+.milkdown hr {
+   border: none;
+   border-top: 1px solid #30363d;
+   margin: 1.5rem 0;
+}
+
+/* 테이블 (GFM) */
+.milkdown table {
+   width: 100%;
+   border-collapse: collapse;
+   margin: 1rem 0;
+}
+
+.milkdown th, .milkdown td {
+   border: 1px solid #30363d;
+   padding: 0.5rem 0.75rem;
+   text-align: left;
+}
+
+.milkdown th {
+   background: #21262d;
+   font-weight: 600;
+   color: #ffffff;
+}
+
+.milkdown tr:nth-child(even) {
+   background: rgba(48, 54, 61, 0.3);
+}
+
+/* 이미지 */
+.milkdown img {
+   max-width: 100%;
+   border-radius: 0.5rem;
+   margin: 1rem 0;
+}
+
+/* 플레이스홀더 */
+.milkdown .ProseMirror-placeholder {
+   color: #8b949e;
+   pointer-events: none;
+}
+
+/* 선택 영역 */
+.milkdown .ProseMirror-selectednode {
+   outline: 2px solid #58a6ff;
+}
+
+/* 포커스 시 커서 */
+.milkdown .ProseMirror-focused {
+   outline: none;
+}

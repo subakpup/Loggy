@@ -7,6 +7,8 @@ import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
 import com.c208.loggy.dto.response.ProposalReviewResponse;
+
+import java.util.List;
 import com.c208.loggy.service.ProposalService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -64,5 +66,18 @@ public class ProposalController {
                 .status(HttpStatus.ACCEPTED)
                 .body(ApiResponseDto.success(data,"pr이 review되었습니다."));
 
+    }
+
+    /**
+     * Issue의 PR 목록 조회
+     */
+    @GetMapping("/issues/{issueId}/proposals")
+    @Operation(summary = "Issue의 PR 목록 조회", description = "안건에 속한 PR 목록을 조회합니다")
+    public ResponseEntity<ApiResponseDto<List<ProposalResponse>>> getProposalsByIssue(
+            @PathVariable Long issueId,
+            @AuthenticationPrincipal CustomUserDetails userDetails) {
+        Long userId = userDetails.getUser().getId();
+        return ResponseEntity.ok(
+                ApiResponseDto.success(proposalService.getProposalsByIssueId(issueId, userId)));
     }
 }
