@@ -2,6 +2,7 @@ package com.c208.loggy.repository;
 
 import com.c208.loggy.entity.Chat;
 import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.type.ChatType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 
@@ -33,4 +34,7 @@ public interface ChatRepository extends JpaRepository<Chat, Long> {
     // ANSWER 검증용: scopeType + scopeId + seq로 특정 채팅 조회
     Optional<Chat> findByScopeTypeAndScopeIdAndSeq(ChatScopeType scopeType, Long scopeId, Long seq);
 
+    // 특정 스코프의 여러 ID에서 특정 chatType인 커밋 조회 (PR 생성 시 TODO 커밋 수집용)
+    List<Chat> findByScopeTypeAndScopeIdInAndChatType(
+            ChatScopeType scopeType, List<Long> scopeIds, ChatType chatType);
 }
