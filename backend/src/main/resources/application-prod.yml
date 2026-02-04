@@ -83,7 +83,7 @@ logging:
     org.springframework.web.socket: WARN
     org.springframework.messaging: WARN
     org.springframework.web.socket.sockjs: WARN
-
+    org.c208.loggy.config.WebSocketEventListener: WARN
     # JPA / Hibernate
     org.hibernate: WARN
     org.hibernate.SQL: OFF
@@ -92,3 +92,4 @@ logging:
 
     # 트랜잭션 로그 소음 제거
     org.springframework.transaction: WARN
+
