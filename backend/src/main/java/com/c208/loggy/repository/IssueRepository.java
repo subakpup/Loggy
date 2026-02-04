@@ -38,6 +38,17 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
             """)
     int closeIssue(@Param("issueId") Long issueId);
 
+    //이슈 열기
+    @Modifying
+    @Query("""
+            update Issue i
+                   set i.status = 'OPEN',
+                       i.updatedAt = current_timestamp,
+                       i.closedAt = current_timestamp
+                 where i.id = :issueId
+                   and i.status <> 'OPEN'
+            """)
+    int openIssue(@Param("issueId") Long issueId);
     //이슈 루트 생성 쿼리
     @Query(value = """
       WITH RECURSIVE path AS (
@@ -53,4 +64,6 @@ public interface IssueRepository extends JpaRepository<Issue, Long> {
       FROM path
       """, nativeQuery = true)
     String findIssueRoute(@Param("issueId") Long issueId);
+
+
 }
