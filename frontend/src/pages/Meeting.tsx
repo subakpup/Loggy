@@ -68,7 +68,7 @@ const MeetingPage = () => {
          if (!prev) return null;
          return {
             ...prev,
-            status: event.status as "SCHEDULED" | "ACTIVE" | "ENDED" | "STARTED",
+            status: event.status as "CREATED" | "STARTED" | "FINISHED",
             startedAt: event.startedAt || prev.startedAt,
             finishedAt: event.finishedAt || prev.finishedAt
          };
@@ -297,7 +297,7 @@ const MeetingPage = () => {
          try {
             await startMeeting(numericMeetingId);
             // Optimistic update or refetch
-            setMeetingDetail(prev => prev ? { ...prev, status: 'ACTIVE', startedAt: new Date().toISOString() } : null);
+            setMeetingDetail(prev => prev ? { ...prev, status: 'STARTED', startedAt: new Date().toISOString() } : null);
          } catch (error: any) {
             console.error("Failed to start meeting", error);
             const errorMsg = error.response?.data?.msg || "Failed to start meeting";
@@ -315,8 +315,9 @@ const MeetingPage = () => {
    const handleEndMeeting = async () => {
       if (confirm("End the meeting? Access will be read-only.")) {
          try {
-            const result = await endMeeting(numericMeetingId);
-            setMeetingDetail(result);
+            await endMeeting(numericMeetingId);
+            // Navigate to team page after ending meeting
+            navigate(`/team/${teamId}`);
          } catch (error: any) {
             console.error("Failed to end meeting", error);
             const errorMsg = error.response?.data?.msg || "Failed to end meeting";
