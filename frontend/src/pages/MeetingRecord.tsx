@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { ChevronRight, FileText, Edit3, Save, Calendar, Users, Clock } from 'lucide-react';
+import { ChevronRight, FileText, Edit3, Save, Calendar, Users, Clock, Network } from 'lucide-react';
 import { MilkdownEditor } from '../components/common';
 import { Sidebar } from '../components/layout';
 import { useTeams } from '../contexts/TeamContext';
@@ -13,6 +13,8 @@ import {
    type MeetingDetailResponse,
    type MeetingRecordResponse
 } from '../api/meeting';
+import { getGitGraph, type GitGraphResponse } from '../api/history';
+import GitGraph from '../components/history/GitGraph';
 
 const MeetingRecordPage = () => {
    const { teamId, meetingId } = useParams();
@@ -30,6 +32,11 @@ const MeetingRecordPage = () => {
    const [isLoading, setIsLoading] = useState(true);
    const [isSaving, setIsSaving] = useState(false);
    const [error, setError] = useState<string | null>(null);
+
+   // Tab & History State
+   const [activeTab, setActiveTab] = useState<'record' | 'history'>('history');
+   const [gitGraphData, setGitGraphData] = useState<GitGraphResponse | null>(null);
+   const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
    const isLeader = meeting && String(meeting.ownerId) === String(currentUser?.id);
 
@@ -74,6 +81,24 @@ const MeetingRecordPage = () => {
 
       fetchData();
    }, [numericMeetingId]);
+
+   // Load History Data when tab switches to history
+   useEffect(() => {
+      if (activeTab !== 'history' || !numericMeetingId || gitGraphData) return;
+
+      const loadHistoryData = async () => {
+         setIsLoadingHistory(true);
+         try {
+            const graphData = await getGitGraph(numericMeetingId);
+            setGitGraphData(graphData);
+         } catch (e) {
+            console.error("Failed to load history data", e);
+         } finally {
+            setIsLoadingHistory(false);
+         }
+      };
+      loadHistoryData();
+   }, [activeTab, numericMeetingId, gitGraphData]);
 
    const handleSave = async () => {
       if (!content.trim()) {
@@ -180,135 +205,181 @@ const MeetingRecordPage = () => {
                </div>
             </header>
 
+            {/* Tab Navigation */}
+            <div className="h-14 border-b border-[#30363d]/50 flex items-center px-8 gap-2 bg-[#0d1117]/60 shrink-0">
+               <button
+                  onClick={() => setActiveTab('history')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${activeTab === 'history'
+                     ? 'bg-[#a371f7] text-white shadow-lg'
+                     : 'text-[#8b949e] hover:text-white hover:bg-[#30363d]/50'
+                     }`}
+               >
+                  <Network size={16} />
+                  History
+               </button>
+               <button
+                  onClick={() => setActiveTab('record')}
+                  className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium text-sm transition-all ${activeTab === 'record'
+                     ? 'bg-[#1f6feb] text-white shadow-lg'
+                     : 'text-[#8b949e] hover:text-white hover:bg-[#30363d]/50'
+                     }`}
+               >
+                  <FileText size={16} />
+                  회의록
+               </button>
+            </div>
+
             {/* Content Area */}
             <div className="flex-1 overflow-y-auto scrollbar-thin scrollbar-thumb-[#30363d] scrollbar-track-transparent">
-               <div className="max-w-[1400px] mx-auto p-6 lg:p-10 flex flex-col min-h-full">
+               {activeTab === 'record' ? (
+                  // Meeting Record Tab Content
+                  <div className="max-w-[1400px] mx-auto p-6 lg:p-10 flex flex-col min-h-full">
 
-                  {/* Title Header */}
-                  <div className="border-b border-[#30363d] pb-6 mb-6">
-                     <div className="flex items-start justify-between gap-4">
-                        <div>
-                           <h1 className="text-3xl font-semibold text-white tracking-tight mb-2 flex items-center gap-3">
-                              <FileText size={28} className="text-[#a371f7]" />
-                              Meeting Record
-                           </h1>
-                           <div className="flex items-center gap-4 text-sm text-[#8b949e]">
-                              <span className="flex items-center gap-1">
-                                 <Calendar size={14} />
-                                 {meeting?.finishedAt ? new Date(meeting.finishedAt).toLocaleDateString() : 'N/A'}
-                              </span>
-                              <span className="flex items-center gap-1">
-                                 <Users size={14} />
-                                 {meeting?.members.length || 0} participants
-                              </span>
-                              {getDuration() && (
+                     {/* Title Header */}
+                     <div className="border-b border-[#30363d] pb-6 mb-6">
+                        <div className="flex items-start justify-between gap-4">
+                           <div>
+                              <h1 className="text-3xl font-semibold text-white tracking-tight mb-2 flex items-center gap-3">
+                                 <FileText size={28} className="text-[#a371f7]" />
+                                 Meeting Record
+                              </h1>
+                              <div className="flex items-center gap-4 text-sm text-[#8b949e]">
                                  <span className="flex items-center gap-1">
-                                    <Clock size={14} />
-                                    {getDuration()}
+                                    <Calendar size={14} />
+                                    {meeting?.finishedAt ? new Date(meeting.finishedAt).toLocaleDateString() : 'N/A'}
                                  </span>
-                              )}
-                           </div>
-                        </div>
-                     </div>
-                  </div>
-
-                  {/* Two Column Layout */}
-                  <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 flex-1">
-
-                     {/* LEFT: Main Content - Milkdown WYSIWYG Editor */}
-                     <div className="flex-1 min-w-0">
-                        {isEditing && (
-                           <div className="flex items-center gap-2 mb-2 text-sm text-[#8b949e]">
-                              <Edit3 size={14} />
-                              <span className="font-bold">Editor</span>
-                              <span className="text-xs text-[#6e7681]">• 마크다운 입력 시 즉시 렌더링됩니다</span>
-                           </div>
-                        )}
-                        <MilkdownEditor
-                           key={isEditing ? 'edit' : 'view'}
-                           value={content}
-                           onChange={setContent}
-                           readOnly={!isEditing}
-                        />
-                     </div>
-
-                     {/* RIGHT: Sidebar Metadata */}
-                     <aside className="w-full lg:w-72 shrink-0 space-y-6 pt-1">
-
-                        {/* Meeting Info */}
-                        <div className="border-b border-[#30363d] pb-4">
-                           <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting</h3>
-                           <div className="text-sm text-[#c9d1d9]">
-                              <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || 'Unknown Meeting'}</div>
-                              <div className="text-xs text-[#8b949e] mt-0.5">{teamName}</div>
-                           </div>
-                        </div>
-
-                        {/* Owner */}
-                        <div className="border-b border-[#30363d] pb-4">
-                           <h3 className="text-xs font-bold text-[#8b949e] mb-2">Owner</h3>
-                           <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
-                              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
-                                 {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName[0] || 'O'}
+                                 <span className="flex items-center gap-1">
+                                    <Users size={14} />
+                                    {meeting?.members.length || 0} participants
+                                 </span>
+                                 {getDuration() && (
+                                    <span className="flex items-center gap-1">
+                                       <Clock size={14} />
+                                       {getDuration()}
+                                    </span>
+                                 )}
                               </div>
-                              {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || 'Owner'}
                            </div>
                         </div>
+                     </div>
 
-                        {/* Date */}
-                        <div className="border-b border-[#30363d] pb-4">
-                           <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting Date</h3>
-                           <div className="text-sm text-[#c9d1d9]">
-                              {meeting?.finishedAt
-                                 ? new Date(meeting.finishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-                                 : 'N/A'}
-                           </div>
-                        </div>
+                     {/* Two Column Layout */}
+                     <div className="flex flex-col lg:flex-row gap-8 lg:gap-12 flex-1">
 
-                        {/* Record Status */}
-                        <div className="border-b border-[#30363d] pb-4">
-                           <h3 className="text-xs font-bold text-[#8b949e] mb-2">Record Status</h3>
-                           <div className="text-sm">
-                              {isSaved ? (
-                                 <span className="text-[#3fb950] font-medium">Saved</span>
-                              ) : (
-                                 <span className="text-[#d29922] font-medium">Draft (Unsaved)</span>
-                              )}
-                           </div>
-                           {record?.createdAt && (
-                              <div className="text-xs text-[#8b949e] mt-1">
-                                 Last saved: {new Date(record.createdAt).toLocaleString()}
+                        {/* LEFT: Main Content - Milkdown WYSIWYG Editor */}
+                        <div className="flex-1 min-w-0">
+                           {isEditing && (
+                              <div className="flex items-center gap-2 mb-2 text-sm text-[#8b949e]">
+                                 <Edit3 size={14} />
+                                 <span className="font-bold">Editor</span>
+                                 <span className="text-xs text-[#6e7681]">• 마크다운 입력 시 즉시 렌더링됩니다</span>
                               </div>
                            )}
+                           <MilkdownEditor
+                              key={isEditing ? 'edit' : 'view'}
+                              value={content}
+                              onChange={setContent}
+                              readOnly={!isEditing}
+                           />
                         </div>
 
-                        {/* Participants */}
-                        <div>
-                           <div className="flex items-center justify-between mb-2">
-                              <h3 className="text-xs font-bold text-[#8b949e]">Participants</h3>
-                              <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">{meeting?.members.length || 0}</span>
+                        {/* RIGHT: Sidebar Metadata */}
+                        <aside className="w-full lg:w-72 shrink-0 space-y-6 pt-1">
+
+                           {/* Meeting Info */}
+                           <div className="border-b border-[#30363d] pb-4">
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting</h3>
+                              <div className="text-sm text-[#c9d1d9]">
+                                 <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || 'Unknown Meeting'}</div>
+                                 <div className="text-xs text-[#8b949e] mt-0.5">{teamName}</div>
+                              </div>
                            </div>
-                           <div className="flex flex-wrap gap-2">
-                              {meeting?.members.slice(0, 8).map((member) => (
-                                 <div
-                                    key={member.userId}
-                                    className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#c9d1d9]"
-                                    title={member.displayName}
-                                 >
-                                    {member.displayName[0]}
+
+                           {/* Owner */}
+                           <div className="border-b border-[#30363d] pb-4">
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Owner</h3>
+                              <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
+                                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
+                                    {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName[0] || 'O'}
                                  </div>
-                              ))}
-                              {(meeting?.members.length || 0) > 8 && (
-                                 <div className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#8b949e]">
-                                    +{(meeting?.members.length || 0) - 8}
+                                 {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || 'Owner'}
+                              </div>
+                           </div>
+
+                           {/* Date */}
+                           <div className="border-b border-[#30363d] pb-4">
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting Date</h3>
+                              <div className="text-sm text-[#c9d1d9]">
+                                 {meeting?.finishedAt
+                                    ? new Date(meeting.finishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+                                    : 'N/A'}
+                              </div>
+                           </div>
+
+                           {/* Record Status */}
+                           <div className="border-b border-[#30363d] pb-4">
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Record Status</h3>
+                              <div className="text-sm">
+                                 {isSaved ? (
+                                    <span className="text-[#3fb950] font-medium">Saved</span>
+                                 ) : (
+                                    <span className="text-[#d29922] font-medium">Draft (Unsaved)</span>
+                                 )}
+                              </div>
+                              {record?.createdAt && (
+                                 <div className="text-xs text-[#8b949e] mt-1">
+                                    Last saved: {new Date(record.createdAt).toLocaleString()}
                                  </div>
                               )}
                            </div>
-                        </div>
 
-                     </aside>
+                           {/* Participants */}
+                           <div>
+                              <div className="flex items-center justify-between mb-2">
+                                 <h3 className="text-xs font-bold text-[#8b949e]">Participants</h3>
+                                 <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">{meeting?.members.length || 0}</span>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                 {meeting?.members.slice(0, 8).map((member) => (
+                                    <div
+                                       key={member.userId}
+                                       className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#c9d1d9]"
+                                       title={member.displayName}
+                                    >
+                                       {member.displayName[0]}
+                                    </div>
+                                 ))}
+                                 {(meeting?.members.length || 0) > 8 && (
+                                    <div className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#8b949e]">
+                                       +{(meeting?.members.length || 0) - 8}
+                                    </div>
+                                 )}
+                              </div>
+                           </div>
+
+                        </aside>
+                     </div>
                   </div>
-               </div>
+               ) : (
+                  // History Tab Content
+                  isLoadingHistory ? (
+                     <div className="flex items-center justify-center h-full py-20">
+                        <div className="flex flex-col items-center gap-4">
+                           <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a371f7]"></div>
+                           <p className="text-sm text-[#8b949e]">Loading History...</p>
+                        </div>
+                     </div>
+                  ) : gitGraphData ? (
+                     <GitGraph
+                        meetingName={gitGraphData.meeting.name}
+                        issues={gitGraphData.issues}
+                     />
+                  ) : (
+                     <div className="flex items-center justify-center h-full py-20 text-[#8b949e]">
+                        히스토리 데이터를 불러올 수 없습니다.
+                     </div>
+                  )
+               )}
             </div>
          </main>
       </div>
