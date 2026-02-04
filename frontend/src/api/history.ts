@@ -5,6 +5,7 @@ import type { ApiResponse } from '../types/api';
 export type IssueStatus = 'OPEN' | 'IN_REVIEW' | 'CLOSED' | 'REOPENED';
 export type BranchStatus = 'INPROGRESS' | 'ACCEPTED' | 'REJECTED';
 export type ChatType = 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM';
+export type ReviewStatus = 'ACCEPTED' | 'REJECTED';
 
 export interface HistoryBranch {
     id: number;
@@ -35,13 +36,47 @@ export interface CommitChat {
     sendAt: string;
 }
 
+// Decision Record 타입
+export interface DecisionRecord {
+    id: number;
+    issueName: string;
+    routes: string | null;
+    decider: string;
+    decisionOpinion: string[] | null;
+    decisionReason: string | null;
+    prReason: string[] | null;
+    todos: string[] | null;
+    aiCommitSummary: string | null;
+    createdAt: string;
+}
+
+// Review 정보
+export interface ReviewHistory {
+    id: number;
+    status: ReviewStatus;
+    comment: string | null;
+    reviewerName: string;
+    createdAt: string;
+}
+
+// PR 정보
+export interface ProposalHistory {
+    id: number;
+    title: string;
+    creatorName: string;
+    prReason: string[] | null;
+    createdAt: string;
+    review: ReviewHistory | null;
+}
+
 export interface IssueDetailResponse {
-    decisionRecord: string | null;
+    decisionRecord: DecisionRecord | null;
     commitChats: CommitChat[];
 }
 
 export interface BranchDetailResponse {
     commitChats: CommitChat[];
+    proposal: ProposalHistory | null;
 }
 
 // API 함수
@@ -63,5 +98,13 @@ export const getHistoryBranchDetail = async (branchId: number): Promise<BranchDe
     const response = await client.get<ApiResponse<BranchDetailResponse>>(
         `/history/branch-detail/${branchId}`
     ) as unknown as ApiResponse<BranchDetailResponse>;
+    return response.data;
+};
+
+// 회의록 조회 API
+export const getMeetingRecord = async (meetingId: number): Promise<{ content: string | null }> => {
+    const response = await client.get<ApiResponse<{ content: string | null }>>(
+        `/history/meeting-detail/${meetingId}`
+    ) as unknown as ApiResponse<{ content: string | null }>;
     return response.data;
 };
