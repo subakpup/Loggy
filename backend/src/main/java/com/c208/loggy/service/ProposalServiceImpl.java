@@ -18,11 +18,13 @@ import com.c208.loggy.repository.*;
 import com.c208.loggy.type.ReviewStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
 @RequiredArgsConstructor
 @Service
@@ -39,6 +41,7 @@ public class ProposalServiceImpl implements ProposalService {
     private final UserRepository userRepository;
     private final DecisionStatusRedisService decisionStatusRedisService;
     private final ApplicationEventPublisher eventPublisher;
+    private final SimpMessagingTemplate messagingTemplate;
 
     /**
      * PR 생성.
@@ -87,6 +90,18 @@ public class ProposalServiceImpl implements ProposalService {
 
         // PR 생성 시 안건 상태를 IN_REVIEW로 변경
         issue.toInReview();
+
+        // WebSocket으로 Issue 상태 변경 이벤트 발행
+        messagingTemplate.convertAndSend(
+                "/sub/issues/" + issueId + "/status",
+                Map.of(
+                        "eventType", "STATUS_CHANGED",
+                        "data", Map.of(
+                                "issueId", issueId,
+                                "status", "IN_REVIEW"
+                        )
+                )
+        );
 
         return ProposalResponse.from(proposal);
     }
@@ -221,6 +236,21 @@ public class ProposalServiceImpl implements ProposalService {
         if(updated== 0){
             //이미 close거나 없는경우
         }
+    }
+
+    /**
+     * Issue에 속한 PR 목록 조회
+     */
+    @Override
+    public List<ProposalResponse> getProposalsByIssueId(Long issueId, Long userId) {
+        Issue issue = issueRepository.findById(issueId)
+                .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+        validateMeetingMember(issue.getMeetingId(), userId);
+
+        List<Proposal> proposals = proposalRepository.findByIssueIdOrderByCreatedAtDesc(issueId);
+        return proposals.stream()
+                .map(ProposalResponse::from)
+                .toList();
     }
 
 }

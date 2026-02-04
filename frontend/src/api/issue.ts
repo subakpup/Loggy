@@ -111,3 +111,66 @@ export const getDecisionRecord = async (issueId: number): Promise<DecisionRecord
 export const reopenIssue = async (issueId: number): Promise<void> => {
     await client.put(`/issues/${issueId}/reopen`);
 };
+
+export interface ProposalCreateRequest {
+    branches: number[];
+    prReason: string[];
+}
+
+// PR 생성 API
+export const createProposal = async (issueId: number, data: ProposalCreateRequest): Promise<void> => {
+    await client.post(`/issues/${issueId}/proposals`, data);
+};
+
+// PR 상세 조회
+export interface ProposalDetailResponse {
+    id: number;
+    branches: number[];
+    prReason: string[];
+}
+
+export const getProposalDetail = async (proposalId: number): Promise<ProposalDetailResponse> => {
+    const response = await client.get<ApiResponse<ProposalDetailResponse>>(
+        `/proposals/${proposalId}`
+    ) as unknown as ApiResponse<ProposalDetailResponse>;
+    return response.data;
+};
+
+// PR 검토 (승인/거절)
+export type ReviewStatus = 'ACCEPTED' | 'REJECTED';
+
+export interface ProposalReviewRequest {
+    status: ReviewStatus;
+    comment: string;
+}
+
+export interface ProposalReviewResponse {
+    reviewId: number;
+    statusUrl: string | null;
+}
+
+export const reviewProposal = async (proposalId: number, data: ProposalReviewRequest): Promise<ProposalReviewResponse> => {
+    const response = await client.post<ApiResponse<ProposalReviewResponse>>(
+        `/proposals/${proposalId}/decision-record`,
+        data
+    ) as unknown as ApiResponse<ProposalReviewResponse>;
+    return response.data;
+};
+
+// 결정문 상태 조회 (폴링용)
+export type DecisionStatus = 'NOT_STARTED' | 'PENDING' | 'PROCESSING' | 'COMPLETED' | 'FAILED' | 'UNKNOWN';
+
+export interface DecisionStatusResponse {
+    issueId: number;
+    decisionRecordId: number;
+    status: DecisionStatus;
+    ready: boolean;
+    errorMessage: string | null;
+}
+
+export const getDecisionRecordStatus = async (issueId: number): Promise<DecisionStatusResponse> => {
+    const response = await client.get<ApiResponse<DecisionStatusResponse>>(
+        `/issues/${issueId}/decision-record/status`
+    ) as unknown as ApiResponse<DecisionStatusResponse>;
+    return response.data;
+};

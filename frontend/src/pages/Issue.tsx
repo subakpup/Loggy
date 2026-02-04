@@ -1,14 +1,18 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X } from 'lucide-react';
+import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText } from 'lucide-react';
 import type { CommitType } from '../types';
 import { Sidebar } from '../components/layout';
-import { CreateBranchModal, EditIssueModal } from '../components/issue';
-import { getIssueDetail, getBranches, createBranch, joinBranch, updateIssue, reopenIssue, type IssueDetailResponse, type BranchResponse } from '../api';
+import { CreateBranchModal, EditIssueModal, CreatePRModal, PRReviewModal } from '../components/issue';
+import {
+   getIssueDetail, getBranches, createBranch, joinBranch, updateIssue, reopenIssue, getDecisionRecordStatus,
+   type IssueDetailResponse, type BranchResponse, type DecisionStatusResponse
+} from '../api';
 import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
 import { useTeams } from '../contexts/TeamContext';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { useIssueEvents } from '../hooks/useIssueEvents';
+import { useIssueStatusEvents } from '../hooks/useIssueStatusEvents';
 import { useAuth } from '../contexts/AuthContext';
 import { useUI } from '../contexts/UIContext';
 import { getChatHistory } from '../api/chat';
@@ -40,7 +44,10 @@ const IssuePage = () => {
    const [activeBranch, setActiveBranch] = useState<BranchResponse | null>(null);
    const [isSettingsOpen, setIsSettingsOpen] = useState(false);
    const [isCreateBranchOpen, setIsCreateBranchOpen] = useState(false);
+   const [isCreatePROpen, setIsCreatePROpen] = useState(false);
+   const [isReviewPROpen, setIsReviewPROpen] = useState(false);
    const [isEditIssueOpen, setIsEditIssueOpen] = useState(false);
+   const [decisionStatus, setDecisionStatus] = useState<DecisionStatusResponse | null>(null);
 
    // Data State
    const [issueDetail, setIssueDetail] = useState<IssueDetailResponse | null>(null);
@@ -62,6 +69,13 @@ const IssuePage = () => {
    }, [numericIssueId]);
 
    useIssueEvents(numericIssueId, refreshBranches);
+
+   // Issue 상태 변경 이벤트 구독 (다른 사용자가 PR 생성 시 실시간 반영)
+   useIssueStatusEvents(numericIssueId, (event) => {
+      if (event.eventType === 'STATUS_CHANGED' && issueDetail) {
+         setIssueDetail({ ...issueDetail, status: event.data.status });
+      }
+   });
 
    // Issue 채팅용 WebSocket
    const {
@@ -109,6 +123,39 @@ const IssuePage = () => {
       };
       fetchData();
    }, [numericIssueId, numericMeetingId]);
+
+   // Decision Status Polling
+   useEffect(() => {
+      // Only poll for decision record if the issue is CLOSED (implying decision process started)
+      if (!numericIssueId || issueDetail?.status !== 'CLOSED') return;
+
+      const checkStatus = async () => {
+         try {
+            const status = await getDecisionRecordStatus(numericIssueId);
+            setDecisionStatus(status);
+
+            // Stop polling if completed or failed
+            if (status.status === 'COMPLETED' || status.status === 'FAILED') {
+               return true; // stop
+            }
+         } catch (e) {
+            console.error("Failed to check decision status", e);
+         }
+         return false;
+      };
+
+      // Initial check
+      checkStatus();
+
+      // Poll every 5s if processing
+      const interval = setInterval(async () => {
+         const stop = await checkStatus();
+         if (stop) clearInterval(interval);
+      }, 5000);
+
+      return () => clearInterval(interval);
+   }, [numericIssueId, issueDetail?.status]);
+
 
 
    // 초기 Issue 채팅 히스토리 로드 (최신 50개)
@@ -347,6 +394,14 @@ const IssuePage = () => {
       setSelectedBranchIds(prev => prev.includes(id) ? prev.filter(bid => bid !== id) : [...prev, id]);
    };
 
+   const handlePRCreated = () => {
+      setSelectedBranchIds([]);
+      // PR 생성 성공 시 issueDetail 상태를 IN_REVIEW로 변경
+      if (issueDetail) {
+         setIssueDetail({ ...issueDetail, status: 'IN_REVIEW' });
+      }
+   };
+
    const toggleMainTag = (type: CommitType) => setSelectedTag(prev => prev === type ? 'NONE' : type);
    const toggleBranchTag = (type: CommitType) => setSelectedBranchTag(prev => prev === type ? 'NONE' : type);
 
@@ -389,6 +444,33 @@ const IssuePage = () => {
             />
          )}
 
+         {/* Create PR Modal */}
+         {issueDetail && isCreatePROpen && (
+            <CreatePRModal
+               isOpen={isCreatePROpen}
+               onClose={() => setIsCreatePROpen(false)}
+               issueDetail={issueDetail}
+               selectedBranchIds={selectedBranchIds}
+               branches={branches}
+               onSuccess={handlePRCreated}
+            />
+         )}
+
+         {/* PR Review Modal */}
+         {issueDetail && isReviewPROpen && (
+            <PRReviewModal
+               isOpen={isReviewPROpen}
+               onClose={() => setIsReviewPROpen(false)}
+               issueId={issueDetail.id}
+               issueName={issueDetail.name}
+               branches={branches}
+               onReviewed={() => {
+                  setIssueDetail({ ...issueDetail, status: 'CLOSED' });
+                  setIsReviewPROpen(false);
+               }}
+            />
+         )}
+
          {/* Main Content Area */}
          <main className="flex-1 flex flex-col min-w-0 z-10 relative">
             {/* Header - Consistent with Meeting.tsx */}
@@ -410,6 +492,12 @@ const IssuePage = () => {
                                     'bg-[#1f6feb]/20 text-[#58a6ff] border-[#1f6feb]/40'}`}>
                               {issueDetail.status}
                            </span>
+                           {issueDetail.maintainer && (
+                              <span className="flex items-center gap-1 text-xs text-[#8b949e] font-normal ml-2 border-l border-[#30363d] pl-3">
+                                 <User size={12} />
+                                 Maintainer: <span className="text-[#c9d1d9]">{issueDetail.maintainer.displayName}</span>
+                              </span>
+                           )}
                         </>
                      ) : 'Loading...'}
                   </span>
@@ -561,52 +649,60 @@ const IssuePage = () => {
 
                   {/* Input Area */}
                   <div className="p-6 pt-4 bg-transparent border-t border-[#30363d]/50">
-                     <div className="bg-[#161b22] border border-[#30363d] rounded-xl shadow-lg flex flex-col overflow-hidden w-full">
-                        {/* 답글 대상 표시 */}
-                        {replyTo && (
-                           <div className="px-3 py-2 text-xs font-bold bg-[#a371f7]/20 text-[#a371f7] border-b border-[#a371f7] flex items-center gap-2 max-w-full">
-                              <HelpCircle size={12} className="shrink-0" />
-                              <span className="shrink-0">Reply to {replyTo.user}:</span>
-                              <span className="italic truncate flex-1 min-w-0 font-normal opacity-80">"{replyTo.content}"</span>
-                              <button onClick={() => setReplyTo(null)} className="hover:text-white transition-colors shrink-0 ml-auto p-1 hover:bg-[#a371f7]/20 rounded">
-                                 <X size={12} />
-                              </button>
-                           </div>
-                        )}
-
-                        <div className="p-2 flex flex-col gap-2">
-                           {/* Commit Type Toggles (답글 모드가 아닐 때만 표시) */}
-                           {!replyTo && (
-                              <div className="flex gap-1.5 px-1 pt-1">
-                                 {(['INFO', 'OPINION', 'QUESTION', 'TODO'] as CommitType[]).map(type => {
-                                    const style = getTagStyle(type);
-                                    const isSelected = selectedTag === type;
-                                    return (
-                                       <button key={type} onClick={() => toggleMainTag(type)}
-                                          className={`px-2.5 py-1 rounded text-[10px] font-bold border transition-all flex items-center gap-1.5
-                                             ${isSelected ? `${style.bg} ${style.border} ${style.text} ring-1 ring-opacity-50` : `bg-[#0d1117] text-[#8b949e] border-[#30363d] hover:border-[#8b949e] hover:text-[#c9d1d9]`}`}>
-                                          {type === 'INFO' && <Info size={10} />}
-                                          {type === 'OPINION' && <MessageSquare size={10} />}
-                                          {type === 'QUESTION' && <HelpCircle size={10} />}
-                                          {type === 'TODO' && <CheckSquare size={10} />}
-                                          {type}
-                                       </button>
-                                    );
-                                 })}
+                     {issueDetail?.status === 'CLOSED' || issueDetail?.status === 'IN_REVIEW' ? (
+                        <div className="bg-[#161b22] border border-[#30363d] rounded-xl p-4 text-center">
+                           <p className="text-sm text-[#8b949e]">
+                              This issue is {issueDetail?.status === 'CLOSED' ? 'closed' : 'under review'}. Chat is disabled.
+                           </p>
+                        </div>
+                     ) : (
+                        <div className="bg-[#161b22] border border-[#30363d] rounded-xl shadow-lg flex flex-col overflow-hidden w-full">
+                           {/* 답글 대상 표시 */}
+                           {replyTo && (
+                              <div className="px-3 py-2 text-xs font-bold bg-[#a371f7]/20 text-[#a371f7] border-b border-[#a371f7] flex items-center gap-2 max-w-full">
+                                 <HelpCircle size={12} className="shrink-0" />
+                                 <span className="shrink-0">Reply to {replyTo.user}:</span>
+                                 <span className="italic truncate flex-1 min-w-0 font-normal opacity-80">"{replyTo.content}"</span>
+                                 <button onClick={() => setReplyTo(null)} className="hover:text-white transition-colors shrink-0 ml-auto p-1 hover:bg-[#a371f7]/20 rounded">
+                                    <X size={12} />
+                                 </button>
                               </div>
                            )}
 
-                           <form onSubmit={handleMainSend} className="flex gap-2">
-                              <input type="text" value={messageInput} onChange={(e) => setMessageInput(e.target.value)}
-                                 placeholder={replyTo ? '답글을 입력하세요...' : `Message as ${selectedTag === 'NONE' ? 'Chat' : selectedTag}...`}
-                                 className="flex-1 bg-transparent text-sm text-[#c9d1d9] placeholder-[#8b949e] px-3 py-2 focus:outline-none"
-                              />
-                              <button type="submit" disabled={!messageInput.trim()} className={`p-2 rounded-lg transition-colors ${messageInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e]'}`}>
-                                 <Send size={14} />
-                              </button>
-                           </form>
+                           <div className="p-2 flex flex-col gap-2">
+                              {/* Commit Type Toggles (답글 모드가 아닐 때만 표시) */}
+                              {!replyTo && (
+                                 <div className="flex gap-1.5 px-1 pt-1">
+                                    {(['INFO', 'OPINION', 'QUESTION', 'TODO'] as CommitType[]).map(type => {
+                                       const style = getTagStyle(type);
+                                       const isSelected = selectedTag === type;
+                                       return (
+                                          <button key={type} onClick={() => toggleMainTag(type)}
+                                             className={`px-2.5 py-1 rounded text-[10px] font-bold border transition-all flex items-center gap-1.5
+                                                ${isSelected ? `${style.bg} ${style.border} ${style.text} ring-1 ring-opacity-50` : `bg-[#0d1117] text-[#8b949e] border-[#30363d] hover:border-[#8b949e] hover:text-[#c9d1d9]`}`}>
+                                             {type === 'INFO' && <Info size={10} />}
+                                             {type === 'OPINION' && <MessageSquare size={10} />}
+                                             {type === 'QUESTION' && <HelpCircle size={10} />}
+                                             {type === 'TODO' && <CheckSquare size={10} />}
+                                             {type}
+                                          </button>
+                                       );
+                                    })}
+                                 </div>
+                              )}
+
+                              <form onSubmit={handleMainSend} className="flex gap-2">
+                                 <input type="text" value={messageInput} onChange={(e) => setMessageInput(e.target.value)}
+                                    placeholder={replyTo ? '답글을 입력하세요...' : `Message as ${selectedTag === 'NONE' ? 'Chat' : selectedTag}...`}
+                                    className="flex-1 bg-transparent text-sm text-[#c9d1d9] placeholder-[#8b949e] px-3 py-2 focus:outline-none"
+                                 />
+                                 <button type="submit" disabled={!messageInput.trim()} className={`p-2 rounded-lg transition-colors ${messageInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e]'}`}>
+                                    <Send size={14} />
+                                 </button>
+                              </form>
+                           </div>
                         </div>
-                     </div>
+                     )}
                   </div>
                </div>
 
@@ -633,19 +729,45 @@ const IssuePage = () => {
                   {/* Branch List Content */}
                   {sidebarMode === 'LIST' && (
                      <div className="flex-1 overflow-y-auto p-4 space-y-3 scrollbar-thin scrollbar-thumb-[#30363d]">
-                        {/* CTA */}
+                        {/* CTA - Dynamic based on Status */}
                         <div className="p-3 rounded-lg border border-[#30363d] bg-[#161b22]/50 mb-4">
-                           {selectedBranchIds.length > 0 ? (
-                              <button onClick={() => navigate(`/team/${teamId}/meeting/${meetingId}/issue/${issueId}/pr/1`)} className="w-full py-2 text-xs font-bold text-white bg-[#238636] rounded-md hover:bg-[#2ea043] flex items-center justify-center gap-2 transition-all">
-                                 <GitPullRequest size={14} /> Create PR ({selectedBranchIds.length})
+                           {issueDetail?.status === 'OPEN' ? (
+                              selectedBranchIds.length > 0 ? (
+                                 <button onClick={() => setIsCreatePROpen(true)} className="w-full py-2 text-xs font-bold text-white bg-[#238636] rounded-md hover:bg-[#2ea043] flex items-center justify-center gap-2 transition-all">
+                                    <GitPullRequest size={14} /> Create PR ({selectedBranchIds.length})
+                                 </button>
+                              ) : (
+                                 <button
+                                    onClick={() => setIsCreateBranchOpen(true)}
+                                    className="w-full py-2 text-xs font-bold text-[#c9d1d9] bg-[#30363d]/50 hover:bg-[#30363d] rounded-md flex items-center justify-center gap-2 transition-colors"
+                                 >
+                                    <Plus size={14} /> New Branch
+                                 </button>
+                              )
+                           ) : issueDetail?.status === 'IN_REVIEW' ? (
+                              currentUser?.id === issueDetail.maintainer?.id ? (
+                                 <button
+                                    onClick={() => setIsReviewPROpen(true)}
+                                    className="w-full py-2 text-xs font-bold text-white bg-[#a371f7] rounded-md hover:bg-[#b088ff] flex items-center justify-center gap-2 transition-all"
+                                 >
+                                    <GitPullRequest size={14} /> Review PR
+                                 </button>
+                              ) : (
+                                 <div className="w-full py-2 text-xs font-bold text-[#8b949e] bg-[#161b22] border border-[#30363d] rounded-md flex items-center justify-center gap-2 cursor-not-allowed">
+                                    <GitPullRequest size={14} /> Waiting for Review
+                                 </div>
+                              )
+                           ) : decisionStatus?.status === 'COMPLETED' ? (
+                              <button
+                                 onClick={() => navigate(`/team/${teamId}/meeting/${meetingId}/decision/${numericIssueId}`)}
+                                 className="w-full py-2 text-xs font-bold text-white bg-[#1f6feb] rounded-md hover:bg-[#388bfd] flex items-center justify-center gap-2 transition-all"
+                              >
+                                 <FileText size={14} /> View Decision
                               </button>
                            ) : (
-                              <button
-                                 onClick={() => setIsCreateBranchOpen(true)}
-                                 className="w-full py-2 text-xs font-bold text-[#c9d1d9] bg-[#30363d]/50 hover:bg-[#30363d] rounded-md flex items-center justify-center gap-2 transition-colors"
-                              >
-                                 <Plus size={14} /> New Branch
-                              </button>
+                              <div className="text-center text-xs text-[#8b949e] py-1 flex items-center justify-center gap-2">
+                                 <RefreshCw size={12} className="animate-spin" /> Processing Decision...
+                              </div>
                            )}
                         </div>
 
@@ -747,52 +869,60 @@ const IssuePage = () => {
 
                         {/* Branch Input */}
                         <div className="p-4 border-t border-[#30363d] bg-[#161b22]/50">
-                           <div className="bg-[#161b22] border border-[#30363d] rounded-xl shadow-lg flex flex-col overflow-hidden w-full">
-                              {/* Reply Context Bar for Branch - Moved to Top */}
-                              {branchReplyTo && (
-                                 <div className="px-3 py-2 text-xs font-bold bg-[#a371f7]/20 text-[#a371f7] border-b border-[#a371f7] flex items-center gap-2 max-w-full">
-                                    <HelpCircle size={12} className="shrink-0" />
-                                    <span className="shrink-0">Reply to {branchReplyTo.user}:</span>
-                                    <span className="italic truncate flex-1 min-w-0 font-normal opacity-80">"{branchReplyTo.content}"</span>
-                                    <button onClick={() => setBranchReplyTo(null)} className="hover:text-white transition-colors shrink-0 ml-auto p-1 hover:bg-[#a371f7]/20 rounded">
-                                       <X size={12} />
-                                    </button>
-                                 </div>
-                              )}
-
-                              <div className="p-2 flex flex-col gap-2">
-                                 {!branchReplyTo && (
-                                    <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none px-1">
-                                       {(['INFO', 'OPINION', 'QUESTION', 'TODO'] as CommitType[]).map(type => {
-                                          const style = getTagStyle(type);
-                                          const isSelected = selectedBranchTag === type;
-                                          return (
-                                             <button key={type} onClick={() => toggleBranchTag(type)}
-                                                className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-all flex items-center gap-1 shrink-0
-                                                   ${isSelected ? `${style.bg} ${style.border} ${style.text} ring-1 ring-opacity-50` : `bg-[#0d1117] text-[#8b949e] border-[#30363d] hover:border-[#8b949e] hover:text-[#c9d1d9]`}`}>
-                                                {type === 'INFO' && <Info size={10} />}
-                                                {type === 'OPINION' && <MessageSquare size={10} />}
-                                                {type === 'QUESTION' && <HelpCircle size={10} />}
-                                                {type === 'TODO' && <CheckSquare size={10} />}
-                                                {type}
-                                             </button>
-                                          );
-                                       })}
+                           {issueDetail?.status === 'CLOSED' || issueDetail?.status === 'IN_REVIEW' ? (
+                              <div className="bg-[#161b22] border border-[#30363d] rounded-xl p-3 text-center">
+                                 <p className="text-xs text-[#8b949e]">
+                                    Chat is disabled.
+                                 </p>
+                              </div>
+                           ) : (
+                              <div className="bg-[#161b22] border border-[#30363d] rounded-xl shadow-lg flex flex-col overflow-hidden w-full">
+                                 {/* Reply Context Bar for Branch - Moved to Top */}
+                                 {branchReplyTo && (
+                                    <div className="px-3 py-2 text-xs font-bold bg-[#a371f7]/20 text-[#a371f7] border-b border-[#a371f7] flex items-center gap-2 max-w-full">
+                                       <HelpCircle size={12} className="shrink-0" />
+                                       <span className="shrink-0">Reply to {branchReplyTo.user}:</span>
+                                       <span className="italic truncate flex-1 min-w-0 font-normal opacity-80">"{branchReplyTo.content}"</span>
+                                       <button onClick={() => setBranchReplyTo(null)} className="hover:text-white transition-colors shrink-0 ml-auto p-1 hover:bg-[#a371f7]/20 rounded">
+                                          <X size={12} />
+                                       </button>
                                     </div>
                                  )}
 
-                                 <form onSubmit={handleBranchSend} className="relative flex">
-                                    <input type="text" value={branchInput} onChange={(e) => setBranchInput(e.target.value)}
-                                       className="flex-1 bg-transparent text-xs text-[#c9d1d9] placeholder-[#8b949e] px-2 py-2 focus:outline-none"
-                                       placeholder={branchReplyTo ? '답글을 입력하세요...' : "Message..."}
-                                    />
-                                    <button type="submit" disabled={!branchInput.trim()}
-                                       className={`p-1.5 rounded-lg transition-colors mr-1 ${branchInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e]'}`}>
-                                       <Send size={12} />
-                                    </button>
-                                 </form>
+                                 <div className="p-2 flex flex-col gap-2">
+                                    {!branchReplyTo && (
+                                       <div className="flex gap-1.5 overflow-x-auto pb-1 scrollbar-none px-1">
+                                          {(['INFO', 'OPINION', 'QUESTION', 'TODO'] as CommitType[]).map(type => {
+                                             const style = getTagStyle(type);
+                                             const isSelected = selectedBranchTag === type;
+                                             return (
+                                                <button key={type} onClick={() => toggleBranchTag(type)}
+                                                   className={`px-2 py-0.5 rounded text-[10px] font-bold border transition-all flex items-center gap-1 shrink-0
+                                                      ${isSelected ? `${style.bg} ${style.border} ${style.text} ring-1 ring-opacity-50` : `bg-[#0d1117] text-[#8b949e] border-[#30363d] hover:border-[#8b949e] hover:text-[#c9d1d9]`}`}>
+                                                   {type === 'INFO' && <Info size={10} />}
+                                                   {type === 'OPINION' && <MessageSquare size={10} />}
+                                                   {type === 'QUESTION' && <HelpCircle size={10} />}
+                                                   {type === 'TODO' && <CheckSquare size={10} />}
+                                                   {type}
+                                                </button>
+                                             );
+                                          })}
+                                       </div>
+                                    )}
+
+                                    <form onSubmit={handleBranchSend} className="relative flex">
+                                       <input type="text" value={branchInput} onChange={(e) => setBranchInput(e.target.value)}
+                                          className="flex-1 bg-transparent text-xs text-[#c9d1d9] placeholder-[#8b949e] px-2 py-2 focus:outline-none"
+                                          placeholder={branchReplyTo ? '답글을 입력하세요...' : "Message..."}
+                                       />
+                                       <button type="submit" disabled={!branchInput.trim()}
+                                          className={`p-1.5 rounded-lg transition-colors mr-1 ${branchInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e]'}`}>
+                                          <Send size={12} />
+                                       </button>
+                                    </form>
+                                 </div>
                               </div>
-                           </div>
+                           )}
                         </div>
                      </>
                   )}
