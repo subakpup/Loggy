@@ -112,6 +112,7 @@ def _build_prompt(req: AiDecisionRequest) -> str:
     prompt = (
         "You are an engineering assistant. Produce output in the exact format below.\n"
         "Requirements:\n"
+        "- Respond in Korean only (all output, including SUMMARY)\n"
         "- Copy highlight lines verbatim (do not rephrase, do not reorder)\n"
         "- One chat per line, format: [chatType] message\n"
         "- After highlights, add a blank line, then a SUMMARY section\n"

@@ -141,12 +141,12 @@ public class ProposalServiceImpl implements ProposalService {
                 .comment(request.getComment())
                 .build();
         reviewRepository.save(review);
-
+        //이슈 찾기
+        Issue issue = issueRepository.findById(proposal.getIssueId())
+                .orElseThrow(()->new CustomException(ErrorCode.ISSUE_NOT_FOUND));
         //채택시 (이슈 close, decisionRecord 생성)
         if(request.getStatus() == ReviewStatus.ACCEPTED){
-            //이슈 찾기
-            Issue issue = issueRepository.findById(proposal.getIssueId())
-                    .orElseThrow(()->new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+
             //이슈 루트 만들기
             String issueRoute = issueRepository.findIssueRoute(issue.getId());
             //String[] acceptedBranches 만들기
@@ -184,6 +184,8 @@ public class ProposalServiceImpl implements ProposalService {
                     .build();
         }
         //기각시 (accepted branches 삭제)
+        //issue 다시 오픈
+        openIssue(issue.getId());
         int result = acceptedBranchRepository.deleteByPrId(proposal.getId());
         return ProposalReviewResponse.builder()
                 .reviewId(review.getId())
@@ -206,6 +208,16 @@ public class ProposalServiceImpl implements ProposalService {
     @Transactional
     public void closeIssue(Long issueId){
         int updated = issueRepository.closeIssue(issueId);
+        if(updated== 0){
+            //이미 close거나 없는경우
+        }
+    }
+    /**
+     * 이슈 다시 오픈하는 메서드
+     */
+    @Transactional
+    public void openIssue(Long issueId){
+        int updated = issueRepository.openIssue(issueId);
         if(updated== 0){
             //이미 close거나 없는경우
         }
