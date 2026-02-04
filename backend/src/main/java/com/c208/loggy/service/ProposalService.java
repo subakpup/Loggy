@@ -6,6 +6,8 @@ import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
 import com.c208.loggy.dto.response.ProposalReviewResponse;
 
+import java.util.List;
+
 public interface ProposalService {
 
     /** PR 생성 */
@@ -16,4 +18,7 @@ public interface ProposalService {
 
     /** PR 검토 */
     ProposalReviewResponse reviewProposal(ProposalReviewRequest request, Long proposalId, Long userId);
+
+    /** Issue의 PR 목록 조회 */
+    List<ProposalResponse> getProposalsByIssueId(Long issueId, Long userId);
 }

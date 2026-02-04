@@ -9,6 +9,7 @@ export { useMeetingEvents } from './useMeetingEvents';
 export { useIssueEvents } from './useIssueEvents';
 export { useWebSocketSubscription } from './useWebSocketSubscription';
 export { useInfiniteScroll } from './useInfiniteScroll';
+export { useIssueStatusEvents } from './useIssueStatusEvents';
 
 // Type exports
 export type { MeetingStatusEvent } from './useMeetingStatus';
@@ -19,3 +20,4 @@ export type { IssueEventMessage } from './useMeetingEvents';
 export type { BranchEventMessage } from './useIssueEvents';
 export type { WebSocketConfig } from './useWebSocketSubscription';
 export type { UseInfiniteScrollOptions, UseInfiniteScrollResult } from './useInfiniteScroll';
+export type { IssueStatusEventMessage } from './useIssueStatusEvents';
