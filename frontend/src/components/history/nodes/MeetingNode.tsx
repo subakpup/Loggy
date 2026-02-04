@@ -8,7 +8,7 @@ export interface MeetingNodeData {
 }
 
 const MeetingNode = ({ data }: NodeProps) => {
-    const nodeData = data as MeetingNodeData;
+    const nodeData = data as unknown as MeetingNodeData;
 
     return (
         <div className="bg-[#161b22] border-2 border-[#a371f7] rounded-xl px-4 py-3 min-w-[180px] shadow-lg shadow-[#a371f7]/20">
