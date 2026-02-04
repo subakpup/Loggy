@@ -7,14 +7,13 @@ import com.c208.loggy.dto.request.ProposalReviewRequest;
 import com.c208.loggy.dto.response.ProposalDetailResponse;
 import com.c208.loggy.dto.response.ProposalResponse;
 import com.c208.loggy.dto.response.ProposalReviewResponse;
-import com.c208.loggy.entity.AcceptedBranch;
-import com.c208.loggy.entity.DecisionRecord;
-import com.c208.loggy.entity.Proposal;
-import com.c208.loggy.entity.Review;
+import com.c208.loggy.entity.*;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.event.DecisionGenerateRequestedEvent;
 import com.c208.loggy.repository.*;
+import com.c208.loggy.type.ChatScopeType;
+import com.c208.loggy.type.ChatType;
 import com.c208.loggy.type.ReviewStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -42,6 +41,7 @@ public class ProposalServiceImpl implements ProposalService {
     private final DecisionStatusRedisService decisionStatusRedisService;
     private final ApplicationEventPublisher eventPublisher;
     private final SimpMessagingTemplate messagingTemplate;
+    private final ChatRepository chatRepository;
 
     /**
      * PR 생성.
@@ -72,6 +72,13 @@ public class ProposalServiceImpl implements ProposalService {
                 ? String.join("\n", request.getPrReason())
                 : "";
 
+        // 선택된 브랜치들의 TODO 커밋 내용을 수집하여 Proposal.todos에 저장
+        List<String> todos = chatRepository.findByScopeTypeAndScopeIdInAndChatType(
+                        ChatScopeType.BRANCH, request.getBranches(), ChatType.TODO)
+                .stream()
+                .map(Chat::getContent)
+                .toList();
+
         // Proposal 엔티티 생성 및 저장
         Proposal proposal = Proposal.builder()
                 .issueId(issueId)
@@ -79,6 +86,7 @@ public class ProposalServiceImpl implements ProposalService {
                 .title(issue.getIssueName())
                 .prContent(prContent)
                 .prReason(request.getPrReason())
+                .todos(todos)
                 .build();
         proposalRepository.save(proposal);
 

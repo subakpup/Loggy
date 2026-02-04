@@ -53,12 +53,13 @@ public class Proposal {
 
     @Builder
     public Proposal(Long issueId, Long creatorId, String title,
-                    String prContent, List<String> prReason) {
+                    String prContent, List<String> prReason, List<String> todos) {
         this.issueId = issueId;
         this.creatorId = creatorId;
         this.title = title;
         this.prContent = prContent;
         this.prReason = prReason != null ? prReason.toArray(new String[0]) : null;
+        this.todos = todos != null ? todos.toArray(new String[0]) : null;
         this.createdAt = LocalDateTime.now();
     }
 }
