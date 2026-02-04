@@ -55,7 +55,7 @@ const getStatusStyle = (status: IssueStatus) => {
 };
 
 const IssueNode = ({ data }: NodeProps) => {
-    const nodeData = data as IssueNodeData;
+    const nodeData = data as unknown as IssueNodeData;
     const style = getStatusStyle(nodeData.status);
 
     const handleToggle = (e: React.MouseEvent) => {

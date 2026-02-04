@@ -14,7 +14,7 @@ spring:
             enable: true
   profiles:
     include: secret
-    active: dev
+    active: prod
 
   # 1. Database
   datasource:
@@ -24,13 +24,17 @@ spring:
   # 2. JPA
   jpa:
     hibernate:
-      ddl-auto: validate # 개발 중엔 update, 배포 땐 validate/none
+      ddl-auto: validate #배포시 validate
     properties:
       hibernate:
         format_sql: true
         show_sql: true
         default_batch_fetch_size: 100 # N+1 문제 방지
+        jdbc:
+          time_zone: Asia/Seoul
 
+  jackson:
+    time-zone: Asia/Seoul
   # 3. Redis
   data:
     redis:

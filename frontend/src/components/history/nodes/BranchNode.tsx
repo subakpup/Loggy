@@ -44,7 +44,7 @@ const getStatusStyle = (status: BranchStatus) => {
 };
 
 const BranchNode = ({ data }: NodeProps) => {
-    const nodeData = data as BranchNodeData;
+    const nodeData = data as unknown as BranchNodeData;
     const style = getStatusStyle(nodeData.status);
 
     const handleClick = () => {

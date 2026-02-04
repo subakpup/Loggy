@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronRight, ChevronDown, FileText, GitBranch, GitCommit, GitPullRequest, CheckCircle2, XCircle, FileCheck, Flag } from 'lucide-react';
+import { ChevronRight, ChevronDown, FileText, GitBranch, GitCommit, CheckCircle2, XCircle, FileCheck, Flag } from 'lucide-react';
 import type { HistoryIssue, HistoryBranch, CommitChat, ChatType } from '../../api/history';
 
 interface GitGraphProps {

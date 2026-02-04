@@ -31,9 +31,10 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
-        format_sql: true
-        show_sql: true
+        format_sql: false
+        show_sql: false
         default_batch_fetch_size: 100 # N+1 문제 방지
+        use_sql_comments: false
 
 
   data:
@@ -69,3 +70,25 @@ springdoc:
   cache:
     disabled: true
 
+
+logging:
+  level:
+    root: INFO
+    com.c208.loggy: INFO
+    org.springframework: WARN
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+
+    # WebSocket / SockJS (여기 안 줄이면 로그 폭탄)
+    org.springframework.web.socket: WARN
+    org.springframework.messaging: WARN
+    org.springframework.web.socket.sockjs: WARN
+    com.c208.loggy.config.WebSocketEventListener: OFF
+    # JPA / Hibernate
+    org.hibernate: WARN
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF
+    org.hibernate.type.descriptor.sql: OFF
+
+    # 트랜잭션 로그 소음 제거
+    org.springframework.transaction: WARN
