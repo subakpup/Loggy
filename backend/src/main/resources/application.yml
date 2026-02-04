@@ -1,10 +1,20 @@
 spring:
   application:
     name: loggy
-
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: "email"
+    password: "password"
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
   profiles:
     include: secret
-    active: secret
+    active: dev
 
   # 1. Database
   datasource:
@@ -14,7 +24,7 @@ spring:
   # 2. JPA
   jpa:
     hibernate:
-      ddl-auto: update # 개발 중엔 update, 배포 땐 validate/none
+      ddl-auto: validate # 개발 중엔 update, 배포 땐 validate/none
     properties:
       hibernate:
         format_sql: true
@@ -36,3 +46,7 @@ app:
   cors:
     allowed-origins: "*" # 개발 환경: 모든 도메인 허용
   frontend-url: http://localhost:3000
+
+ai:
+  server:
+    url: http://localhost:8000

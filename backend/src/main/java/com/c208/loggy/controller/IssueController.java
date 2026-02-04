@@ -4,6 +4,7 @@ import com.c208.loggy.config.security.auth.CustomUserDetails;
 import com.c208.loggy.dto.ApiResponseDto;
 import com.c208.loggy.dto.request.*;
 import com.c208.loggy.dto.response.*;
+import com.c208.loggy.service.DecisionStatusService;
 import com.c208.loggy.service.IssueService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -26,6 +27,7 @@ import java.util.Map;
 public class IssueController {
 
     private final IssueService issueService;
+    private final DecisionStatusService decisionStatusService;
 
     @Operation(summary = "결정문 조회 api", description = "issue id로 결정문을 조회합니다")
     @GetMapping("/issues/{issueId}/decision-record")
@@ -96,5 +98,12 @@ public class IssueController {
         Long userId = userDetails.getUser().getId();
         issueService.reopen(issueId, userId);
         return ResponseEntity.ok().build();
+    }
+
+    @Operation(summary="결정문 생성여부조회 api",description = "결정문이 생성되었는지 여부를 조회하는 api입니다.(폴링용)")
+    @GetMapping("/issues/{issueId}/decision-record/status")
+    public ResponseEntity<ApiResponseDto<?>> getDecisionStatus(@PathVariable Long issueId){
+        DecisionStatusResponse data = decisionStatusService.getStatusByIssueId(issueId);
+        return ResponseEntity.ok(ApiResponseDto.success(data));
     }
 }

@@ -37,8 +37,8 @@ public class Proposal {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
-    /** PR 본문 (prReason을 합쳐서 저장) */
-    @Column(name = "pr_content", nullable = false, columnDefinition = "text")
+    /** PR 본문  */
+    @Column(name = "pr_content",columnDefinition = "text")
     private String prContent;
 
     /** PR 근거 목록 */
