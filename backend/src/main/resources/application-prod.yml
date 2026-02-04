@@ -83,7 +83,7 @@ logging:
     org.springframework.web.socket: WARN
     org.springframework.messaging: WARN
     org.springframework.web.socket.sockjs: WARN
-    org.c208.loggy.config.WebSocketEventListener: OFF
+    com.c208.loggy.config.WebSocketEventListener: OFF
     # JPA / Hibernate
     org.hibernate: WARN
     org.hibernate.SQL: OFF
