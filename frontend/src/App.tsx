@@ -13,7 +13,6 @@ import {
   Decision,
   DirectMessage,
   Search,
-  History,
 } from './pages';
 // Components
 import { DirectMessagePopup } from './components/chat';
@@ -50,7 +49,6 @@ function AppContent() {
         <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId" element={<ProtectedRoute><Issue /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/branch/:branchId" element={<ProtectedRoute><Branch /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId/decision/:decisionId" element={<ProtectedRoute><Decision /></ProtectedRoute>} />
-        <Route path="/team/:teamId/meeting/:meetingId/history" element={<ProtectedRoute><History /></ProtectedRoute>} />
 
         <Route path="/dm" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
         <Route path="/dm/:friendId" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
