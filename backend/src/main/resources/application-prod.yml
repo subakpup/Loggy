@@ -69,3 +69,25 @@ springdoc:
   cache:
     disabled: true
 
+
+logging:
+  level:
+    root: INFO
+    com.c208.loggy: INFO
+    org.springframework: WARN
+    org.springframework.web: WARN
+    org.springframework.security: WARN
+
+    # WebSocket / SockJS (여기 안 줄이면 로그 폭탄)
+    org.springframework.web.socket: WARN
+    org.springframework.messaging: WARN
+    org.springframework.web.socket.sockjs: WARN
+
+    # JPA / Hibernate
+    org.hibernate: WARN
+    org.hibernate.SQL: OFF
+    org.hibernate.orm.jdbc.bind: OFF
+    org.hibernate.type.descriptor.sql: OFF
+
+    # 트랜잭션 로그 소음 제거
+    org.springframework.transaction: WARN
