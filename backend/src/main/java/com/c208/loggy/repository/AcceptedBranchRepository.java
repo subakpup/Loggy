@@ -14,6 +14,9 @@ public interface AcceptedBranchRepository extends JpaRepository<AcceptedBranch, 
     /** PR에 포함된 브랜치 목록 조회 */
     List<AcceptedBranch> findByPrId(Long prId);
 
+    /** 브랜치가 포함된 PR 조회 */
+    List<AcceptedBranch> findByBranchId(Long branchId);
+
     /** PR에 포함된 브랜치 삭제하기 */
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""
