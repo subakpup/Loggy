@@ -1,7 +1,7 @@
 import { useWebSocketSubscription } from './useWebSocketSubscription';
 
 export interface TeamEvent {
-    eventType: 'MEMBER_JOINED' | 'MEMBER_KICKED' | 'TEAM_DELETED';
+    eventType: 'MEMBER_JOINED' | 'MEMBER_KICKED' | 'TEAM_DELETED' | 'MEETING_CREATED';
     teamId: number;
     teamName: string;
     userId: number;
