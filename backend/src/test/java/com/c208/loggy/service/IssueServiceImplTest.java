@@ -31,6 +31,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -65,6 +66,8 @@ class IssueServiceImplTest {
     private ChatRepository chatRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
 
     // 결정문 조회: 안건이 없으면 ISSUE_NOT_FOUND
     @Test

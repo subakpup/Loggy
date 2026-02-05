@@ -205,39 +205,43 @@ class ChatServiceTest {
         verify(chatRepository).save(any(Chat.class));
     }
 
-    // 채팅 이력 조회: DB+Redis 통합 정렬
+    // 채팅 이력 조회: Redis + DB 병합 정렬
     @Test
-    void getChatHistoryAfterSeq_Success() {
-        Chat dbChat = Chat.builder()
-                .id(1L)
+    void getChatHistory_MergeRedisAndDb_ReturnsSorted() {
+        ChatMessageDto redis1 = ChatMessageDto.builder()
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(2L)
+                .content("r1")
+                .seq(1L)
+                .build();
+        ChatMessageDto redis3 = ChatMessageDto.builder()
+                .scopeType(ChatScopeType.ISSUE)
+                .scopeId(1L)
+                .userId(2L)
+                .content("r3")
+                .seq(3L)
+                .build();
+        when(chatRedisService.getAllMessages(ChatScopeType.ISSUE, 1L))
+                .thenReturn(List.of(redis1, redis3));
+
+        Chat db2 = Chat.builder()
+                .id(10L)
                 .scopeType(ChatScopeType.ISSUE)
                 .scopeId(1L)
                 .userId(1L)
                 .chatType(ChatType.INFO)
-                .content("db")
+                .content("d2")
                 .seq(2L)
                 .sendAt(LocalDateTime.now())
                 .build();
-        when(chatRepository.findByScopeTypeAndScopeIdAndSeqGreaterThanOrderBySeqAsc(
-                ChatScopeType.ISSUE, 1L, 0L)).thenReturn(List.of(dbChat));
-        ChatMessageDto redisChat = ChatMessageDto.builder()
-                .scopeType(ChatScopeType.ISSUE)
-                .scopeId(1L)
-                .userId(2L)
-                .content("redis")
-                .chatType(null)
-                .sendAt(LocalDateTime.now())
-                .seq(1L)
-                .build();
-        when(chatRedisService.getMessagesAfterSeq(ChatScopeType.ISSUE, 1L, 0L))
-                .thenReturn(List.of(redisChat));
+        when(chatRepository.findByScopeTypeAndScopeIdOrderBySeqDesc(any(), any(), any()))
+                .thenReturn(List.of(db2));
 
-        List<ChatMessageDto> responses = chatService.getChatHistoryAfterSeq(
-                ChatScopeType.ISSUE, 1L, 0L, 10);
+        List<ChatMessageDto> result = chatService.getChatHistory(
+                ChatScopeType.ISSUE, 1L, 0L, null, 50);
 
-        assertThat(responses).hasSize(2);
-        assertThat(responses.get(0).getSeq()).isEqualTo(1L);
-        assertThat(responses.get(1).getSeq()).isEqualTo(2L);
+        assertThat(result).extracting(ChatMessageDto::getSeq).containsExactly(1L, 2L, 3L);
     }
 
     private void setField(Object target, String fieldName, Object value) {

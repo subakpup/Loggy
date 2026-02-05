@@ -14,6 +14,7 @@ import com.c208.loggy.entity.meeting.Meeting;
 import com.c208.loggy.entity.meeting.MeetingMember;
 import com.c208.loggy.entity.team.Team;
 import com.c208.loggy.entity.team.TeamMember;
+import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
 import com.c208.loggy.repository.MeetingRepository;
@@ -24,11 +25,13 @@ import com.c208.loggy.type.IssueStatus;
 import com.c208.loggy.type.MeetingMemberRole;
 import com.c208.loggy.type.MeetingStatus;
 import com.c208.loggy.type.TeamMemberRole;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -38,6 +41,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.any;
+import static org.mockito.Mockito.anyLong;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -62,7 +67,21 @@ class MeetingServiceImplTest {
     @Mock
     private IssueRepository issueRepository;
     @Mock
+    private BranchRepository branchRepository;
+    @Mock
     private NotificationService notificationService;
+    @Mock
+    private ChatService chatService;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private ChatRedisService chatRedisService;
+
+    @BeforeEach
+    void setUp() {
+        lenient().when(issueRepository.findByMeetingIdOrderByCreatedAtAsc(anyLong())).thenReturn(List.of());
+        lenient().when(branchRepository.findByIssueIdIn(any())).thenReturn(List.of());
+    }
 
     // 회의 생성: 팀이 없으면 TEAM_NOT_FOUND
     @Test
@@ -240,6 +259,9 @@ class MeetingServiceImplTest {
         Meeting meeting = Meeting.builder().teamId(1L).owner(1L).name("Meet").build();
         setId(meeting, 1L);
         when(meetingRepository.findByTeamIdOrderByCreatedAtDesc(1L)).thenReturn(List.of(meeting));
+        when(meetingMemberRepository.findByUserId(1L)).thenReturn(List.of(
+                MeetingMember.builder().meetingId(1L).userId(1L).role(MeetingMemberRole.MEMBER).build()
+        ));
 
         MeetingMemberRepository.MeetingMemberCountView view = mock(MeetingMemberRepository.MeetingMemberCountView.class);
         when(view.getMeetingId()).thenReturn(1L);

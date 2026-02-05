@@ -1,6 +1,7 @@
 package com.c208.loggy.controller;
 
 import com.c208.loggy.config.error.GlobalExceptionHandler;
+import com.c208.loggy.config.util.SecurityUtil;
 import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.service.ChatService;
 import com.c208.loggy.type.ChatScopeType;
@@ -39,11 +40,13 @@ class ChatControllerTest extends BaseWebMvcTest {
 
     @MockitoBean
     private ChatService chatService;
+    @MockitoBean
+    private SecurityUtil securityUtil;
 
     // 채팅 내역 조회: 정상 요청 성공
     @Test
     void getChatHistory_success() throws Exception {
-        when(chatService.getChatHistoryAfterSeq(ChatScopeType.ISSUE, 1L, 0L, 20))
+        when(chatService.getChatHistory(ChatScopeType.ISSUE, 1L, 0L, null, 20))
                 .thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/chats")
@@ -76,6 +79,7 @@ class ChatControllerTest extends BaseWebMvcTest {
                 .refChatId(null)
                 .build();
         when(chatService.sendMessage(any(ChatMessageDto.class))).thenReturn(saved);
+        when(securityUtil.getCurrentUserIdOrThrow()).thenReturn(1L);
 
         ChatMessageDto request = ChatMessageDto.builder()
                 .scopeType(ChatScopeType.ISSUE)
