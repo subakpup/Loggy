@@ -3,30 +3,24 @@ package com.c208.loggy.service;
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.redis.WhiteboardMetaDto;
-import com.c208.loggy.dto.redis.WhiteboardStrokeDto;
-import com.c208.loggy.dto.request.WhiteboardCursorRequest;
-import com.c208.loggy.dto.request.WhiteboardStrokeRequest;
-import com.c208.loggy.dto.response.WhiteboardBroadcastResponse;
+import com.c208.loggy.dto.request.SignalingMessage;
 import com.c208.loggy.dto.response.WhiteboardResponse;
-import com.c208.loggy.dto.response.WhiteboardStrokeResponse;
-import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
-import com.c208.loggy.repository.UserRepository;
+import com.c208.loggy.type.SignalingType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 
-import java.time.LocalDateTime;
-import java.util.List;
 import java.util.Set;
 
 /**
  * 화이트보드 서비스 구현체
+ * WebRTC 전환으로 시그널링 + 세션 관리만 담당
  */
 @Slf4j
 @Service
@@ -37,7 +31,6 @@ public class WhiteboardServiceImpl implements WhiteboardService {
     private final BranchRepository branchRepository;
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
-    private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
     @Override
@@ -63,10 +56,9 @@ public class WhiteboardServiceImpl implements WhiteboardService {
             throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
         }
 
-        List<WhiteboardStrokeDto> strokes = whiteboardRedisService.getAllStrokes(branchId);
         Set<Long> participants = whiteboardRedisService.getParticipants(branchId);
 
-        return WhiteboardResponse.from(meta, strokes, participants);
+        return WhiteboardResponse.from(meta, participants);
     }
 
     @Override
@@ -91,10 +83,14 @@ public class WhiteboardServiceImpl implements WhiteboardService {
 
         whiteboardRedisService.addParticipant(branchId, userId);
 
-        // 브로드캐스트
-        User user = userRepository.findById(userId).orElse(null);
-        String displayName = user != null ? user.getDisplayName() : "Unknown";
-        broadcast(branchId, WhiteboardBroadcastResponse.join(userId, displayName));
+        // 시그널링: JOIN 메시지를 브로드캐스트하여 다른 참여자들이 새 피어와 연결할 수 있도록 함
+        SignalingMessage joinMessage = SignalingMessage.builder()
+                .type(SignalingType.JOIN)
+                .senderId(userId)
+                .targetId(null)  // 전체 브로드캐스트
+                .payload(null)
+                .build();
+        broadcast(branchId, joinMessage);
 
         log.info("User {} joined whiteboard for branch {}", userId, branchId);
     }
@@ -108,99 +104,54 @@ public class WhiteboardServiceImpl implements WhiteboardService {
 
         whiteboardRedisService.removeParticipant(branchId, userId);
 
-        // 브로드캐스트
-        broadcast(branchId, WhiteboardBroadcastResponse.leave(userId));
+        // 시그널링: LEAVE 메시지를 브로드캐스트하여 다른 참여자들이 해당 피어 연결을 정리할 수 있도록 함
+        SignalingMessage leaveMessage = SignalingMessage.builder()
+                .type(SignalingType.LEAVE)
+                .senderId(userId)
+                .targetId(null)  // 전체 브로드캐스트
+                .payload(null)
+                .build();
+        broadcast(branchId, leaveMessage);
 
         log.info("User {} left whiteboard for branch {}", userId, branchId);
     }
 
     @Override
-    public WhiteboardStrokeResponse addStroke(Long branchId, Long userId, WhiteboardStrokeRequest request) {
-        validateBranchAccess(branchId, userId);
-
-        if (!whiteboardRedisService.exists(branchId)) {
-            throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
-        }
-
-        // Request -> DTO 변환 (points null 체크)
-        List<WhiteboardStrokeDto.PointDto> points = request.getPoints() != null
-                ? request.getPoints().stream()
-                        .map(p -> WhiteboardStrokeDto.PointDto.builder()
-                                .x(p.getX())
-                                .y(p.getY())
-                                .build())
-                        .toList()
-                : List.of();
-
-        WhiteboardStrokeDto stroke = WhiteboardStrokeDto.builder()
-                .strokeId(request.getStrokeId())
-                .userId(userId)
-                .tool(request.getTool())
-                .color(request.getColor())
-                .strokeWidth(request.getStrokeWidth())
-                .points(points)
-                .createdAt(LocalDateTime.now())
-                .build();
-
-        boolean added = whiteboardRedisService.addStroke(branchId, stroke);
-        if (!added) {
-            log.warn("Stroke limit reached for branch {}", branchId);
-            return null; // 추가 실패 시 null 반환, 브로드캐스트 안 함
-        }
-
-        WhiteboardStrokeResponse response = WhiteboardStrokeResponse.from(stroke);
-
-        // 브로드캐스트 (추가 성공 시에만)
-        broadcast(branchId, WhiteboardBroadcastResponse.strokeAdd(userId, response));
-
-        return response;
-    }
-
-    @Override
-    public void deleteStroke(Long branchId, Long userId, String strokeId) {
-        validateBranchAccess(branchId, userId);
-
-        if (!whiteboardRedisService.exists(branchId)) {
-            throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
-        }
-
-        boolean deleted = whiteboardRedisService.deleteStroke(branchId, strokeId);
-        if (deleted) {
-            // 브로드캐스트
-            broadcast(branchId, WhiteboardBroadcastResponse.strokeDelete(userId, strokeId));
-        }
-    }
-
-    @Override
-    public void updateCursor(Long branchId, Long userId, WhiteboardCursorRequest request) {
-        // 화이트보드가 존재하지 않으면 무시 (빈번한 호출이므로 예외 대신 무시)
-        if (!whiteboardRedisService.exists(branchId)) {
+    public void relaySignaling(Long branchId, Long userId, SignalingMessage message) {
+        // 메시지 타입 검증
+        if (message.getType() == null) {
+            log.warn("Signaling message type is null from user {} for branch {}", userId, branchId);
             return;
         }
 
-        Double x = request.getX() != null ? request.getX() : 0.0;
-        Double y = request.getY() != null ? request.getY() : 0.0;
-
-        whiteboardRedisService.updateCursor(branchId, userId, x, y);
-
-        // 브로드캐스트
-        broadcast(branchId, WhiteboardBroadcastResponse.cursorMove(userId, x, y));
-    }
-
-    @Override
-    public void clear(Long branchId, Long userId) {
-        validateBranchAccess(branchId, userId);
-
+        // 화이트보드 존재 여부 확인
         if (!whiteboardRedisService.exists(branchId)) {
-            throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
+            log.warn("Whiteboard not found for branch {} when relaying signal from user {}", branchId, userId);
+            return;
         }
 
-        whiteboardRedisService.clearStrokes(branchId);
+        // 참여자 여부 확인
+        Set<Long> participants = whiteboardRedisService.getParticipants(branchId);
+        if (!participants.contains(userId)) {
+            log.warn("User {} is not a participant of whiteboard for branch {}", userId, branchId);
+            return;
+        }
 
-        // 브로드캐스트
-        broadcast(branchId, WhiteboardBroadcastResponse.clear(userId));
+        // 발신자 ID를 서버에서 검증된 값으로 설정
+        message.setSenderId(userId);
 
-        log.info("Whiteboard cleared for branch {} by user {}", branchId, userId);
+        if (message.getTargetId() != null) {
+            // 특정 사용자에게만 전송
+            String destination = String.format("/sub/whiteboard/%d/user/%d", branchId, message.getTargetId());
+            messagingTemplate.convertAndSend(destination, message);
+            log.debug("Signaling {} from {} to {} for branch {}",
+                    message.getType(), userId, message.getTargetId(), branchId);
+        } else {
+            // 전체 브로드캐스트
+            broadcast(branchId, message);
+            log.debug("Signaling {} broadcast from {} for branch {}",
+                    message.getType(), userId, branchId);
+        }
     }
 
     /**
@@ -221,8 +172,8 @@ public class WhiteboardServiceImpl implements WhiteboardService {
     /**
      * WebSocket 브로드캐스트
      */
-    private void broadcast(Long branchId, WhiteboardBroadcastResponse response) {
-        String destination = String.format("/sub/branches/%d/whiteboard", branchId);
-        messagingTemplate.convertAndSend(destination, response);
+    private void broadcast(Long branchId, SignalingMessage message) {
+        String destination = String.format("/sub/whiteboard/%d", branchId);
+        messagingTemplate.convertAndSend(destination, message);
     }
 }

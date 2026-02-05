@@ -1,12 +1,11 @@
 package com.c208.loggy.service;
 
-import com.c208.loggy.dto.request.WhiteboardCursorRequest;
-import com.c208.loggy.dto.request.WhiteboardStrokeRequest;
+import com.c208.loggy.dto.request.SignalingMessage;
 import com.c208.loggy.dto.response.WhiteboardResponse;
-import com.c208.loggy.dto.response.WhiteboardStrokeResponse;
 
 /**
  * 화이트보드 서비스 인터페이스
+ * WebRTC 전환으로 시그널링 + 세션 관리만 담당
  */
 public interface WhiteboardService {
 
@@ -36,22 +35,7 @@ public interface WhiteboardService {
     void leave(Long branchId, Long userId);
 
     /**
-     * 스트로크 추가
+     * 시그널링 메시지 중계
      */
-    WhiteboardStrokeResponse addStroke(Long branchId, Long userId, WhiteboardStrokeRequest request);
-
-    /**
-     * 스트로크 삭제
-     */
-    void deleteStroke(Long branchId, Long userId, String strokeId);
-
-    /**
-     * 커서 위치 업데이트
-     */
-    void updateCursor(Long branchId, Long userId, WhiteboardCursorRequest request);
-
-    /**
-     * 캔버스 전체 지우기
-     */
-    void clear(Long branchId, Long userId);
+    void relaySignaling(Long branchId, Long userId, SignalingMessage message);
 }
