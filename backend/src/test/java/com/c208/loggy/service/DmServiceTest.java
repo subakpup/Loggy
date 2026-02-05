@@ -115,8 +115,10 @@ class DmServiceTest {
                 .createdAt(LocalDateTime.now())
                 .lastMessageAt(LocalDateTime.now())
                 .build();
-        when(dmSessionRepository.findByUser1IdOrUser2IdOrderByLastMessageAtDesc(1L, 1L))
-                .thenReturn(List.of(session));
+        when(dmSessionMemberRepository.findByUserId(1L)).thenReturn(List.of(
+                DmSessionMember.builder().sessionId(1L).userId(1L).build()
+        ));
+        when(dmSessionRepository.findAllById(List.of(1L))).thenReturn(List.of(session));
         when(userRepository.findById(2L)).thenReturn(Optional.empty());
 
         assertThatThrownBy(() -> dmService.getSessionList(1L))
@@ -124,9 +126,9 @@ class DmServiceTest {
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.USER_NOT_FOUND);
     }
 
-    // DM 세션 목록: 세션 멤버 정보가 없으면 DM_SESSION_NOT_FOUND
+    // DM 세션 목록: 세션 멤버 정보가 없으면 unreadCount=0
     @Test
-    void getSessionList_SessionMemberNotFound_ThrowsException() {
+    void getSessionList_SessionMemberNotFound_ReturnsZeroUnread() {
         DmSession session = DmSession.builder()
                 .id(1L)
                 .user1Id(1L)
@@ -134,17 +136,20 @@ class DmServiceTest {
                 .createdAt(LocalDateTime.now())
                 .lastMessageAt(LocalDateTime.now())
                 .build();
-        when(dmSessionRepository.findByUser1IdOrUser2IdOrderByLastMessageAtDesc(1L, 1L))
-                .thenReturn(List.of(session));
+        when(dmSessionMemberRepository.findByUserId(1L)).thenReturn(List.of(
+                DmSessionMember.builder().sessionId(1L).userId(1L).build()
+        ));
+        when(dmSessionRepository.findAllById(List.of(1L))).thenReturn(List.of(session));
         when(userRepository.findById(2L)).thenReturn(Optional.of(mockUser(2L)));
         when(directMessageRepository.findTopBySessionIdOrderBySeqDesc(1L))
                 .thenReturn(Optional.empty());
         when(dmSessionMemberRepository.findBySessionIdAndUserId(1L, 1L))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> dmService.getSessionList(1L))
-                .isInstanceOf(CustomException.class)
-                .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_NOT_FOUND);
+        List<DmSessionResponse> responses = dmService.getSessionList(1L);
+
+        assertThat(responses).hasSize(1);
+        assertThat(responses.get(0).getUnreadCount()).isEqualTo(0L);
     }
 
     // DM 세션 목록 조회: 마지막 메시지/미읽음 수 포함
@@ -157,8 +162,10 @@ class DmServiceTest {
                 .createdAt(LocalDateTime.now())
                 .lastMessageAt(LocalDateTime.now())
                 .build();
-        when(dmSessionRepository.findByUser1IdOrUser2IdOrderByLastMessageAtDesc(1L, 1L))
-                .thenReturn(List.of(session));
+        when(dmSessionMemberRepository.findByUserId(1L)).thenReturn(List.of(
+                DmSessionMember.builder().sessionId(1L).userId(1L).build()
+        ));
+        when(dmSessionRepository.findAllById(List.of(1L))).thenReturn(List.of(session));
         when(userRepository.findById(2L)).thenReturn(Optional.of(mockUser(2L)));
         DirectMessage lastMessage = DirectMessage.builder()
                 .id(50L)
@@ -189,7 +196,7 @@ class DmServiceTest {
         when(dmSessionMemberRepository.findBySessionIdAndUserId(1L, 1L))
                 .thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> dmService.getMessages(1L, 0, 20, 1L))
+        assertThatThrownBy(() -> dmService.getMessages(1L, 0, null, 20, 1L))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_ACCESS_DENIED);
     }
@@ -201,7 +208,7 @@ class DmServiceTest {
                 .thenReturn(Optional.of(DmSessionMember.builder().sessionId(1L).userId(1L).build()));
         when(dmSessionRepository.findById(1L)).thenReturn(Optional.empty());
 
-        assertThatThrownBy(() -> dmService.getMessages(1L, 0, 20, 1L))
+        assertThatThrownBy(() -> dmService.getMessages(1L, 0, null, 20, 1L))
                 .isInstanceOf(CustomException.class)
                 .hasFieldOrPropertyWithValue("errorCode", ErrorCode.DM_SESSION_NOT_FOUND);
     }
@@ -237,10 +244,10 @@ class DmServiceTest {
                 .seq(2)
                 .sendAt(LocalDateTime.now())
                 .build();
-        when(directMessageRepository.findBySessionIdAndSeqGreaterThanOrderBySeqAsc(1L, 0))
-                .thenReturn(List.of(msg1, msg2));
+        when(directMessageRepository.findBySessionIdOrderBySeqDesc(eq(1L), any()))
+                .thenReturn(new java.util.ArrayList<>(List.of(msg2, msg1)));
 
-        List<DmMessageResponse> responses = dmService.getMessages(1L, 0, 20, 1L);
+        List<DmMessageResponse> responses = dmService.getMessages(1L, 0, null, 20, 1L);
 
         assertThat(responses).hasSize(2);
         assertThat(responses.get(0).getIsRead()).isTrue();

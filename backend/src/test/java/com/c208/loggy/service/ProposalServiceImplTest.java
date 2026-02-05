@@ -11,14 +11,20 @@ import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.AcceptedBranchRepository;
 import com.c208.loggy.repository.BranchRepository;
+import com.c208.loggy.repository.ChatRepository;
+import com.c208.loggy.repository.DecisionRecordRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
 import com.c208.loggy.repository.ProposalRepository;
+import com.c208.loggy.repository.ReviewRepository;
+import com.c208.loggy.repository.UserRepository;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -47,6 +53,22 @@ class ProposalServiceImplTest {
     private BranchRepository branchRepository;
     @Mock
     private MeetingMemberRepository meetingMemberRepository;
+    @Mock
+    private ReviewRepository reviewRepository;
+    @Mock
+    private DecisionRecordRepository decisionRecordRepository;
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private DecisionStatusRedisService decisionStatusRedisService;
+    @Mock
+    private ApplicationEventPublisher eventPublisher;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private ChatRepository chatRepository;
+    @Mock
+    private ChatRedisService chatRedisService;
 
     // PR 생성: 안건이 없으면 ISSUE_NOT_FOUND
     @Test
@@ -103,6 +125,8 @@ class ProposalServiceImplTest {
         setField(branch2, "id", 11L);
         when(branchRepository.findByIssueIdOrderByCreatedAtAsc(1L))
                 .thenReturn(List.of(branch1, branch2));
+        when(chatRepository.findByScopeTypeAndScopeIdInAndChatType(any(), any(), any()))
+                .thenReturn(List.of());
         when(proposalRepository.save(any(Proposal.class))).thenAnswer(invocation -> {
             Proposal proposal = invocation.getArgument(0);
             setField(proposal, "id", 100L);

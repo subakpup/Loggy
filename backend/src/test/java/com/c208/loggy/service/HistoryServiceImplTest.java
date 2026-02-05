@@ -15,6 +15,9 @@ import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.ChatRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingRepository;
+import com.c208.loggy.repository.AcceptedBranchRepository;
+import com.c208.loggy.repository.ProposalRepository;
+import com.c208.loggy.repository.ReviewRepository;
 import com.c208.loggy.repository.TeamMemberRepository;
 import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.ChatScopeType;
@@ -56,6 +59,12 @@ class HistoryServiceImplTest {
     private UserRepository userRepository;
     @Mock
     private BranchService branchService;
+    @Mock
+    private AcceptedBranchRepository acceptedBranchRepository;
+    @Mock
+    private ProposalRepository proposalRepository;
+    @Mock
+    private ReviewRepository reviewRepository;
 
     // GitGraph 조회: 회의가 없으면 MEETING_NOT_FOUND
     @Test
@@ -205,6 +214,7 @@ class HistoryServiceImplTest {
         User user = mockUser(1L);
         setField(user, "id", 1L);
         when(userRepository.findByIdIn(List.of(1L))).thenReturn(List.of(user));
+        when(acceptedBranchRepository.findByBranchId(1L)).thenReturn(List.of());
 
         BranchHistoryResponse response = historyService.getBranchHistory(1L, 1L);
 

@@ -6,6 +6,7 @@ import com.c208.loggy.dto.response.DecisionRecordResponseDto;
 import com.c208.loggy.dto.response.IssueDetailResponse;
 import com.c208.loggy.dto.response.IssueResponse;
 import com.c208.loggy.dto.response.SubIssueResponse;
+import com.c208.loggy.service.DecisionStatusService;
 import com.c208.loggy.service.IssueService;
 import com.c208.loggy.testsupport.TestAuth;
 import com.c208.loggy.testsupport.BaseWebMvcTest;
@@ -45,6 +46,8 @@ class IssueControllerTest extends BaseWebMvcTest {
 
     @MockitoBean
     private IssueService issueService;
+    @MockitoBean
+    private DecisionStatusService decisionStatusService;
 
     // 안건 생성: 정상 요청 성공
     @Test

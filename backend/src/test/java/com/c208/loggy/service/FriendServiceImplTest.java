@@ -20,6 +20,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -48,6 +49,8 @@ class FriendServiceImplTest {
     private UserRepository userRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
 
     // 친구 요청: 자기 자신이면 FRIEND_REQUEST_TO_SELF
     @Test
@@ -219,6 +222,9 @@ class FriendServiceImplTest {
         User receiver = mockUser(1L);
         setField(receiver, "id", 1L);
         when(userRepository.findById(1L)).thenReturn(Optional.of(receiver));
+        User sender = mockUser(2L);
+        setField(sender, "id", 2L);
+        when(userRepository.findById(2L)).thenReturn(Optional.of(sender));
 
         friendService.respondRequest(1L, 2L, request);
 

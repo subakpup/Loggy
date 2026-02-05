@@ -18,10 +18,10 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.when;
+    import static org.mockito.ArgumentMatchers.eq;
+    import static org.mockito.ArgumentMatchers.isNull;
+    import static org.mockito.Mockito.doNothing;
+    import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -78,7 +78,7 @@ class DmControllerTest extends BaseWebMvcTest {
     // DM 메시지 조회: 정상 요청 성공
     @Test
     void getMessages_success() throws Exception {
-        when(dmService.getMessages(eq(10L), eq(0), eq(50), eq(1L))).thenReturn(List.of());
+        when(dmService.getMessages(eq(10L), eq(0), isNull(), eq(50), eq(1L))).thenReturn(List.of());
 
         mockMvc.perform(get("/api/v1/dm/10/messages")
                         .with(TestAuth.user(1L))
