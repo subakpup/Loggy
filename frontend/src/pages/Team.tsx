@@ -124,6 +124,9 @@ const TeamPage = () => {
                setMembers(teamDetail.members);
             }).catch(console.error);
             break;
+         case 'MEETING_CREATED':
+            getMeetings(numericTeamId).then(setMeetings).catch(console.error);
+            break;
          case 'MEMBER_KICKED':
             // If current user was kicked, navigate away
             if (event.userId === user?.id) {

@@ -9,6 +9,7 @@ import com.c208.loggy.entity.User;
 import com.c208.loggy.entity.branch.Branch;
 import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.*;
+import com.c208.loggy.entity.team.Team;
 import com.c208.loggy.entity.team.TeamMember;
 import com.c208.loggy.repository.*;
 import com.c208.loggy.type.*;
@@ -44,7 +45,7 @@ public class MeetingServiceImpl implements MeetingService {
     @Transactional
     public MeetingResponse create(Long teamId, Long userId, MeetingCreateRequest request) {
         // 팀 존재 확인
-        teamRepository.findById(teamId)
+        Team team = teamRepository.findById(teamId)
                 .orElseThrow(() -> new CustomException(ErrorCode.TEAM_NOT_FOUND));
 
         // 요청자가 팀 멤버인지 검증
@@ -92,6 +93,7 @@ public class MeetingServiceImpl implements MeetingService {
         }
 
         sendMeetingInvites(meeting, userId, participantIds);
+        broadcastMeetingCreated(meeting, team.getName(), userId);
 
         return MeetingResponse.from(meeting);
     }
@@ -277,6 +279,29 @@ public class MeetingServiceImpl implements MeetingService {
             messagingTemplate.convertAndSend(destination, response);
         } catch (Exception e) {
             System.err.println("Failed to broadcast meeting status change: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 회의 생성 이벤트 WebSocket 브로드캐스트
+     */
+    private void broadcastMeetingCreated(Meeting meeting, String teamName, Long creatorId) {
+        try {
+            User creator = userRepository.findById(creatorId).orElse(null);
+            List<TeamMember> members = teamMemberRepository.findByTeamId(meeting.getTeamId());
+            TeamEventResponse response = TeamEventResponse.builder()
+                    .eventType("MEETING_CREATED")
+                    .teamId(meeting.getTeamId())
+                    .teamName(teamName)
+                    .userId(creatorId)
+                    .userName(creator != null ? creator.getDisplayName() : "Unknown")
+                    .build();
+
+            for (TeamMember member : members) {
+                messagingTemplate.convertAndSend("/sub/users/" + member.getUserId() + "/teams", response);
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to broadcast meeting created: " + e.getMessage());
         }
     }
 
