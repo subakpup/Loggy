@@ -2,6 +2,7 @@ package com.c208.loggy.controller;
 
 import com.c208.loggy.dto.request.SignalingMessage;
 import com.c208.loggy.service.WhiteboardService;
+import com.c208.loggy.type.ChatScopeType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
@@ -15,11 +16,11 @@ import java.security.Principal;
  * WebRTC 시그널링 메시지 중계
  *
  * Subscribe:
- *   /sub/whiteboard/{branchId} - 시그널링 메시지 수신 (브로드캐스트)
- *   /sub/whiteboard/{branchId}/user/{userId} - 특정 사용자에게 전송된 시그널링 메시지 수신
+ *   /sub/whiteboard/{scopeType}/{scopeId} - 시그널링 메시지 수신 (브로드캐스트)
+ *   /sub/whiteboard/{scopeType}/{scopeId}/user/{userId} - 특정 사용자에게 전송된 시그널링 메시지 수신
  *
  * Publish:
- *   /pub/whiteboard/{branchId}/signal - 시그널링 메시지 전송
+ *   /pub/whiteboard/{scopeType}/{scopeId}/signal - 시그널링 메시지 전송
  */
 @Slf4j
 @Controller
@@ -30,19 +31,23 @@ public class WhiteboardWebSocketController {
 
     /**
      * 시그널링 메시지 처리 (OFFER, ANSWER, ICE_CANDIDATE)
-     * 클라이언트 -> /pub/whiteboard/{branchId}/signal
-     * 서버 -> /sub/whiteboard/{branchId} 또는 /sub/whiteboard/{branchId}/user/{targetId}
+     * 클라이언트 -> /pub/whiteboard/{scopeType}/{scopeId}/signal
+     * 서버 -> /sub/whiteboard/{scopeType}/{scopeId} 또는 .../user/{targetId}
      */
-    @MessageMapping("/whiteboard/{branchId}/signal")
+    @MessageMapping("/whiteboard/{scopeType}/{scopeId}/signal")
     public void handleSignaling(
-            @DestinationVariable Long branchId,
+            @DestinationVariable String scopeType,
+            @DestinationVariable Long scopeId,
             SignalingMessage message,
             Principal principal) {
-        Long userId = extractUserId(principal);
-        log.debug("Signaling received for branch {} from user {}: type={}",
-                branchId, userId, message.getType());
+        log.info("[WS Controller] Received signaling: scopeType={}, scopeId={}, messageType={}",
+                scopeType, scopeId, message.getType());
 
-        whiteboardService.relaySignaling(branchId, userId, message);
+        Long userId = extractUserId(principal);
+        log.info("[WS Controller] Extracted userId={} from principal", userId);
+
+        ChatScopeType type = ChatScopeType.valueOf(scopeType.toUpperCase());
+        whiteboardService.relaySignaling(type, scopeId, userId, message);
     }
 
     /**

@@ -18,7 +18,7 @@ import java.util.Set;
 @NoArgsConstructor
 @AllArgsConstructor
 public class WhiteboardResponse {
-    private Long branchId;                  // 브랜치 ID
+    private Long scopeId;                   // Scope ID (Issue 또는 Branch ID)
     private Long createdBy;                 // 생성자 ID
     private LocalDateTime createdAt;        // 생성 시간
     private Set<Long> participants;         // 참여자 목록
@@ -31,7 +31,7 @@ public class WhiteboardResponse {
         Set<Long> participantSet = participants != null ? participants : Set.of();
 
         return WhiteboardResponse.builder()
-                .branchId(meta.getBranchId())
+                .scopeId(meta.getScopeId())
                 .createdBy(meta.getCreatedBy())
                 .createdAt(meta.getCreatedAt())
                 .participants(participantSet)
