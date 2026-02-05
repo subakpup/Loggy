@@ -42,6 +42,7 @@ public class ProposalServiceImpl implements ProposalService {
     private final ApplicationEventPublisher eventPublisher;
     private final SimpMessagingTemplate messagingTemplate;
     private final ChatRepository chatRepository;
+    private final ChatRedisService chatRedisService;
 
     /**
      * PR 생성.
@@ -195,6 +196,12 @@ public class ProposalServiceImpl implements ProposalService {
 
             //이슈 닫기
             closeIssue(issue.getId());
+            chatRedisService.deleteAllMessages(ChatScopeType.ISSUE, issue.getId());
+            // 이슈에 속한 브랜치 채팅도 모두 휘발 처리
+            List<Branch> issueBranches = branchRepository.findByIssueIdOrderByCreatedAtAsc(issue.getId());
+            for (Branch branch : issueBranches) {
+                chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branch.getId());
+            }
             decisionRecordRepository.save(decisionRecord);
             //redis 상태 pending 저장
             decisionStatusRedisService.setPending(decisionRecord.getId());

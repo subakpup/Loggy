@@ -2,6 +2,7 @@ package com.c208.loggy.controller;
 
 import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.GlobalExceptionHandler;
+import com.c208.loggy.config.util.SecurityUtil;
 import com.c208.loggy.dto.response.PageResponse;
 import com.c208.loggy.dto.response.TeamDetailResponse;
 import com.c208.loggy.dto.response.TeamInviteResponse;
@@ -13,6 +14,7 @@ import com.c208.loggy.service.TeamService;
 import com.c208.loggy.testsupport.TestAuth;
 import com.c208.loggy.testsupport.BaseWebMvcTest;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -51,6 +53,13 @@ class TeamControllerTest extends BaseWebMvcTest {
 
     @MockitoBean
     private TeamService teamService;
+    @MockitoBean
+    private SecurityUtil securityUtil;
+
+    @BeforeEach
+    void setUp() {
+        when(securityUtil.getCurrentUserIdOrThrow()).thenReturn(1L);
+    }
 
     // 팀 생성: 정상 요청 성공
     @Test

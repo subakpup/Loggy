@@ -22,6 +22,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.util.List;
@@ -52,6 +53,12 @@ class BranchServiceImplTest {
     private UserRepository userRepository;
     @Mock
     private ChatRepository chatRepository;
+    @Mock
+    private ChatRedisService chatRedisService;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
+    @Mock
+    private NotificationService notificationService;
 
     // 브랜치 생성: 안건이 없으면 ISSUE_NOT_FOUND
     @Test
@@ -305,6 +312,7 @@ class BranchServiceImplTest {
     void accept_Success_UpdatesStatus() {
         Branch branch = mockBranch(1L);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(mockIssue(1L)));
 
         branchService.accept(1L);
 
@@ -316,6 +324,7 @@ class BranchServiceImplTest {
     void reject_Success_UpdatesStatus() {
         Branch branch = mockBranch(1L);
         when(branchRepository.findById(1L)).thenReturn(Optional.of(branch));
+        when(issueRepository.findById(1L)).thenReturn(Optional.of(mockIssue(1L)));
 
         branchService.reject(1L);
 

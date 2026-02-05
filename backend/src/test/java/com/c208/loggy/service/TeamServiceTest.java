@@ -31,6 +31,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 
 import java.lang.reflect.Field;
 import java.time.LocalDateTime;
@@ -62,6 +63,8 @@ class TeamServiceTest {
     private UserRepository userRepository;
     @Mock
     private NotificationService notificationService;
+    @Mock
+    private SimpMessagingTemplate messagingTemplate;
 
     // 내 팀 목록 조회: 팀이 없으면 TEAM_NOT_FOUND
     @Test
@@ -427,6 +430,13 @@ class TeamServiceTest {
     void deleteTeam_Success_DeletesTeam() {
         when(teamMemberRepository.findByTeamIdAndUserId(1L, 1L))
                 .thenReturn(Optional.of(teamMember(1L, 1L, TeamMemberRole.LEADER)));
+        Team team = Team.builder().name("Team").build();
+        setId(team, 1L);
+        when(teamRepository.findById(1L)).thenReturn(Optional.of(team));
+        when(teamMemberRepository.findByTeamId(1L)).thenReturn(List.of(
+                teamMember(1L, 1L, TeamMemberRole.LEADER),
+                teamMember(1L, 2L, TeamMemberRole.MEMBER)
+        ));
 
         teamService.deleteTeam(1L, 1L);
 

@@ -11,6 +11,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 
+import java.security.Principal;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -49,7 +51,8 @@ class ChatWebSocketControllerTest {
 
         when(chatService.sendMessage(any(ChatMessageDto.class))).thenReturn(saved);
 
-        controller.handleMessage(input, null);
+        Principal principal = () -> "3";
+        controller.handleMessage(input, principal);
 
         verify(messagingTemplate).convertAndSend("/sub/chats/issue/1", saved);
     }

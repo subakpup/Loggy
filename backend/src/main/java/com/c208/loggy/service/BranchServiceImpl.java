@@ -34,6 +34,7 @@ public class BranchServiceImpl implements BranchService {
     private final BranchChatStatsRepository branchChatStatsRepository;
     private final UserRepository userRepository;
     private final ChatRepository chatRepository;
+    private final ChatRedisService chatRedisService;
     private final SimpMessagingTemplate messagingTemplate;
     private final NotificationService notificationService;
 
@@ -191,6 +192,7 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.accept();
+        chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branchId);
         Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
         
         // Notify Branch Creator
@@ -219,6 +221,7 @@ public class BranchServiceImpl implements BranchService {
         }
 
         branch.reject();
+        chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branchId);
         Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
 
         // Notify Branch Creator
