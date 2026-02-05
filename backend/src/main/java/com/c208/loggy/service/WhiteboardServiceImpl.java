@@ -10,6 +10,7 @@ import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.repository.BranchRepository;
 import com.c208.loggy.repository.IssueRepository;
 import com.c208.loggy.repository.MeetingMemberRepository;
+import com.c208.loggy.type.ChatScopeType;
 import com.c208.loggy.type.SignalingType;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -20,7 +21,7 @@ import java.util.Set;
 
 /**
  * 화이트보드 서비스 구현체
- * WebRTC 전환으로 시그널링 + 세션 관리만 담당
+ * WebRTC 시그널링 + 세션 관리
  */
 @Slf4j
 @Service
@@ -34,146 +35,199 @@ public class WhiteboardServiceImpl implements WhiteboardService {
     private final SimpMessagingTemplate messagingTemplate;
 
     @Override
-    public void create(Long branchId, Long userId) {
-        validateBranchAccess(branchId, userId);
+    public void create(ChatScopeType scopeType, Long scopeId, Long userId) {
+        validateAccess(scopeType, scopeId, userId);
 
-        if (whiteboardRedisService.exists(branchId)) {
+        if (whiteboardRedisService.exists(scopeType, scopeId)) {
             throw new CustomException(ErrorCode.WHITEBOARD_ALREADY_EXISTS);
         }
 
-        whiteboardRedisService.createMeta(branchId, userId);
-        whiteboardRedisService.addParticipant(branchId, userId);
+        whiteboardRedisService.createMeta(scopeType, scopeId, userId);
+        whiteboardRedisService.addParticipant(scopeType, scopeId, userId);
 
-        log.info("Whiteboard created for branch {} by user {}", branchId, userId);
+        log.info("Whiteboard created for {} {} by user {}", scopeType, scopeId, userId);
     }
 
     @Override
-    public WhiteboardResponse getWhiteboard(Long branchId, Long userId) {
-        validateBranchAccess(branchId, userId);
+    public WhiteboardResponse getWhiteboard(ChatScopeType scopeType, Long scopeId, Long userId) {
+        validateAccess(scopeType, scopeId, userId);
 
-        WhiteboardMetaDto meta = whiteboardRedisService.getMeta(branchId);
+        WhiteboardMetaDto meta = whiteboardRedisService.getMeta(scopeType, scopeId);
         if (meta == null) {
             throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
         }
 
-        Set<Long> participants = whiteboardRedisService.getParticipants(branchId);
+        Set<Long> participants = whiteboardRedisService.getParticipants(scopeType, scopeId);
 
         return WhiteboardResponse.from(meta, participants);
     }
 
     @Override
-    public void delete(Long branchId, Long userId) {
-        validateBranchAccess(branchId, userId);
+    public void delete(ChatScopeType scopeType, Long scopeId, Long userId) {
+        validateAccess(scopeType, scopeId, userId);
 
-        if (!whiteboardRedisService.exists(branchId)) {
+        if (!whiteboardRedisService.exists(scopeType, scopeId)) {
             throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
         }
 
-        whiteboardRedisService.deleteWhiteboard(branchId);
-        log.info("Whiteboard deleted for branch {} by user {}", branchId, userId);
+        whiteboardRedisService.deleteWhiteboard(scopeType, scopeId);
+        log.info("Whiteboard deleted for {} {} by user {}", scopeType, scopeId, userId);
     }
 
     @Override
-    public void join(Long branchId, Long userId) {
-        validateBranchAccess(branchId, userId);
+    public void join(ChatScopeType scopeType, Long scopeId, Long userId) {
+        validateAccess(scopeType, scopeId, userId);
 
-        if (!whiteboardRedisService.exists(branchId)) {
+        if (!whiteboardRedisService.exists(scopeType, scopeId)) {
             throw new CustomException(ErrorCode.WHITEBOARD_NOT_FOUND);
         }
 
-        whiteboardRedisService.addParticipant(branchId, userId);
+        whiteboardRedisService.addParticipant(scopeType, scopeId, userId);
 
-        // 시그널링: JOIN 메시지를 브로드캐스트하여 다른 참여자들이 새 피어와 연결할 수 있도록 함
+        // 시그널링: JOIN 메시지 브로드캐스트
         SignalingMessage joinMessage = SignalingMessage.builder()
                 .type(SignalingType.JOIN)
                 .senderId(userId)
-                .targetId(null)  // 전체 브로드캐스트
+                .targetId(null)
                 .payload(null)
                 .build();
-        broadcast(branchId, joinMessage);
+        broadcast(scopeType, scopeId, joinMessage);
 
-        log.info("User {} joined whiteboard for branch {}", userId, branchId);
+        log.info("User {} joined whiteboard for {} {}", userId, scopeType, scopeId);
     }
 
     @Override
-    public void leave(Long branchId, Long userId) {
-        // 화이트보드가 존재하지 않으면 무시
-        if (!whiteboardRedisService.exists(branchId)) {
+    public void leave(ChatScopeType scopeType, Long scopeId, Long userId) {
+        if (!whiteboardRedisService.exists(scopeType, scopeId)) {
             return;
         }
 
-        whiteboardRedisService.removeParticipant(branchId, userId);
+        whiteboardRedisService.removeParticipant(scopeType, scopeId, userId);
 
-        // 시그널링: LEAVE 메시지를 브로드캐스트하여 다른 참여자들이 해당 피어 연결을 정리할 수 있도록 함
+        // 시그널링: LEAVE 메시지 브로드캐스트
         SignalingMessage leaveMessage = SignalingMessage.builder()
                 .type(SignalingType.LEAVE)
                 .senderId(userId)
-                .targetId(null)  // 전체 브로드캐스트
+                .targetId(null)
                 .payload(null)
                 .build();
-        broadcast(branchId, leaveMessage);
+        broadcast(scopeType, scopeId, leaveMessage);
 
-        log.info("User {} left whiteboard for branch {}", userId, branchId);
+        log.info("User {} left whiteboard for {} {}", userId, scopeType, scopeId);
     }
 
     @Override
-    public void relaySignaling(Long branchId, Long userId, SignalingMessage message) {
-        // 메시지 타입 검증
+    public void relaySignaling(ChatScopeType scopeType, Long scopeId, Long userId, SignalingMessage message) {
+        log.info("[Signaling] Received: type={}, senderId={}, targetId={}, from user {}",
+                message.getType(), message.getSenderId(), message.getTargetId(), userId);
+
         if (message.getType() == null) {
-            log.warn("Signaling message type is null from user {} for branch {}", userId, branchId);
+            log.warn("[Signaling] Message type is null, ignoring");
             return;
         }
 
-        // 화이트보드 존재 여부 확인
-        if (!whiteboardRedisService.exists(branchId)) {
-            log.warn("Whiteboard not found for branch {} when relaying signal from user {}", branchId, userId);
+        // JOIN 타입: 자동으로 화이트보드 생성 및 참여자 추가
+        if (message.getType() == SignalingType.JOIN) {
+            try {
+                validateAccess(scopeType, scopeId, userId);
+            } catch (CustomException e) {
+                log.warn("[Signaling] Access denied for user {} to whiteboard {} {}", userId, scopeType, scopeId);
+                return;
+            }
+
+            // 화이트보드가 없으면 자동 생성
+            if (!whiteboardRedisService.exists(scopeType, scopeId)) {
+                whiteboardRedisService.createMeta(scopeType, scopeId, userId);
+                log.info("[Signaling] Whiteboard auto-created for {} {} by user {}", scopeType, scopeId, userId);
+            }
+
+            // 참여자 추가
+            whiteboardRedisService.addParticipant(scopeType, scopeId, userId);
+            Set<Long> participants = whiteboardRedisService.getParticipants(scopeType, scopeId);
+            log.info("[Signaling] User {} joined whiteboard {} {}, current participants: {}",
+                    userId, scopeType, scopeId, participants);
+
+            // JOIN 브로드캐스트
+            message.setSenderId(userId);
+            String destination = String.format("/sub/whiteboard/%s/%d", scopeType.name().toLowerCase(), scopeId);
+            log.info("[Signaling] Broadcasting JOIN to {}", destination);
+            broadcast(scopeType, scopeId, message);
             return;
         }
 
-        // 참여자 여부 확인
-        Set<Long> participants = whiteboardRedisService.getParticipants(branchId);
+        // LEAVE 타입: 참여자 제거
+        if (message.getType() == SignalingType.LEAVE) {
+            if (whiteboardRedisService.exists(scopeType, scopeId)) {
+                whiteboardRedisService.removeParticipant(scopeType, scopeId, userId);
+                log.info("[Signaling] User {} left whiteboard {} {} via WebSocket", userId, scopeType, scopeId);
+
+                message.setSenderId(userId);
+                broadcast(scopeType, scopeId, message);
+            }
+            return;
+        }
+
+        // 기타 시그널링 (OFFER, ANSWER, ICE_CANDIDATE)
+        if (!whiteboardRedisService.exists(scopeType, scopeId)) {
+            log.warn("[Signaling] Whiteboard not found for {} {}", scopeType, scopeId);
+            return;
+        }
+
+        Set<Long> participants = whiteboardRedisService.getParticipants(scopeType, scopeId);
+        log.info("[Signaling] Checking participant: user={}, participants={}", userId, participants);
+
         if (!participants.contains(userId)) {
-            log.warn("User {} is not a participant of whiteboard for branch {}", userId, branchId);
+            log.warn("[Signaling] User {} is not a participant of whiteboard for {} {}", userId, scopeType, scopeId);
             return;
         }
 
-        // 발신자 ID를 서버에서 검증된 값으로 설정
         message.setSenderId(userId);
 
         if (message.getTargetId() != null) {
-            // 특정 사용자에게만 전송
-            String destination = String.format("/sub/whiteboard/%d/user/%d", branchId, message.getTargetId());
+            // 특정 사용자에게 전송
+            String destination = String.format("/sub/whiteboard/%s/%d/user/%d",
+                    scopeType.name().toLowerCase(), scopeId, message.getTargetId());
+            log.info("[Signaling] Sending {} to specific user: {}", message.getType(), destination);
             messagingTemplate.convertAndSend(destination, message);
-            log.debug("Signaling {} from {} to {} for branch {}",
-                    message.getType(), userId, message.getTargetId(), branchId);
         } else {
-            // 전체 브로드캐스트
-            broadcast(branchId, message);
-            log.debug("Signaling {} broadcast from {} for branch {}",
-                    message.getType(), userId, branchId);
+            // 브로드캐스트
+            String destination = String.format("/sub/whiteboard/%s/%d", scopeType.name().toLowerCase(), scopeId);
+            log.info("[Signaling] Broadcasting {} to {}", message.getType(), destination);
+            broadcast(scopeType, scopeId, message);
         }
     }
 
     /**
-     * 브랜치 접근 권한 검증 (회의 참여자인지 확인)
+     * 접근 권한 검증
      */
-    private void validateBranchAccess(Long branchId, Long userId) {
-        Branch branch = branchRepository.findById(branchId)
-                .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
-
-        Issue issue = issueRepository.findById(branch.getIssueId())
-                .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
-
-        if (!meetingMemberRepository.existsByMeetingIdAndUserId(issue.getMeetingId(), userId)) {
-            throw new CustomException(ErrorCode.WHITEBOARD_ACCESS_DENIED);
+    private void validateAccess(ChatScopeType scopeType, Long scopeId, Long userId) {
+        if (scopeType == ChatScopeType.BRANCH) {
+            Branch branch = branchRepository.findById(scopeId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.BRANCH_NOT_FOUND));
+            Issue issue = issueRepository.findById(branch.getIssueId())
+                    .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+            
+            if (!meetingMemberRepository.existsByMeetingIdAndUserId(issue.getMeetingId(), userId)) {
+                throw new CustomException(ErrorCode.WHITEBOARD_ACCESS_DENIED);
+            }
+        } else if (scopeType == ChatScopeType.ISSUE) {
+            Issue issue = issueRepository.findById(scopeId)
+                    .orElseThrow(() -> new CustomException(ErrorCode.ISSUE_NOT_FOUND));
+            
+            if (!meetingMemberRepository.existsByMeetingIdAndUserId(issue.getMeetingId(), userId)) {
+                throw new CustomException(ErrorCode.WHITEBOARD_ACCESS_DENIED);
+            }
+        } else {
+           // MEETING 등 미지원 scopeType
+           throw new CustomException(ErrorCode.WHITEBOARD_ACCESS_DENIED);
         }
     }
 
     /**
      * WebSocket 브로드캐스트
      */
-    private void broadcast(Long branchId, SignalingMessage message) {
-        String destination = String.format("/sub/whiteboard/%d", branchId);
+    private void broadcast(ChatScopeType scopeType, Long scopeId, SignalingMessage message) {
+        String destination = String.format("/sub/whiteboard/%s/%d", scopeType.name().toLowerCase(), scopeId);
         messagingTemplate.convertAndSend(destination, message);
     }
 }
