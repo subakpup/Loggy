@@ -267,7 +267,7 @@ export const useWebRTCWhiteboard = ({
     // Cleanup WebRTC
     const cleanupWebRTC = useCallback(() => {
         console.log('[WebRTC] Cleaning up all connections');
-        peersRef.current.forEach((pc, id) => {
+        peersRef.current.forEach((pc, _id) => {
             pc.close();
         });
         peersRef.current.clear();

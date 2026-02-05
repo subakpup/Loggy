@@ -6,13 +6,6 @@ interface Point {
     y: number;
 }
 
-interface Stroke {
-    points: Point[];
-    color: string;
-    width: number;
-    isFinished: boolean; // True if stroke is complete (mouseup)
-}
-
 interface WhiteboardProps {
     scopeType: 'ISSUE' | 'BRANCH';
     scopeId: number;
