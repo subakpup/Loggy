@@ -269,6 +269,7 @@ public class TeamService {
 
         if (request.getAccept()) {
             invite.accept();
+            teamInviteRepository.save(invite);
 
             // 팀 멤버로 추가
             TeamMember member = TeamMember.builder()
@@ -282,6 +283,7 @@ public class TeamService {
             broadcastTeamEvent(invite.getTeamId(), "MEMBER_JOINED", userId);
         } else {
             invite.reject();
+            teamInviteRepository.save(invite);
         }
     }
 
