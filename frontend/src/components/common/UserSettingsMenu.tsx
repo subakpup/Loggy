@@ -112,19 +112,19 @@ export const UserSettingsMenu: React.FC<UserSettingsMenuProps> = ({ isOpen, onCl
                         onClick={() => handleStatusChange('online')}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded text-xs font-bold transition-all ${status === 'online' ? 'bg-[#30363d] text-white shadow-sm' : 'text-[#8b949e] hover:text-[#c9d1d9]'}`}
                     >
-                        <div className="w-2 h-2 rounded-full bg-[#3fb950]"></div> Online
+                        <div className="w-2 h-2 rounded-full bg-[#3fb950]"></div> 온라인
                     </button>
                     <button
                         onClick={() => handleStatusChange('away')}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded text-xs font-bold transition-all ${status === 'away' ? 'bg-[#30363d] text-white shadow-sm' : 'text-[#8b949e] hover:text-[#c9d1d9]'}`}
                     >
-                        <div className="w-2 h-2 rounded-full bg-[#d29922]"></div> Away
+                        <div className="w-2 h-2 rounded-full bg-[#d29922]"></div> 자리비움
                     </button>
                     <button
                         onClick={() => handleStatusChange('busy')}
                         className={`flex-1 flex items-center justify-center gap-1.5 py-1 rounded text-xs font-bold transition-all ${status === 'busy' ? 'bg-[#30363d] text-white shadow-sm' : 'text-[#8b949e] hover:text-[#c9d1d9]'}`}
                     >
-                        <div className="w-2 h-2 rounded-full bg-[#f85149]"></div> Busy
+                        <div className="w-2 h-2 rounded-full bg-[#f85149]"></div> 회의중
                     </button>
                 </div>
             </div>
@@ -135,7 +135,7 @@ export const UserSettingsMenu: React.FC<UserSettingsMenuProps> = ({ isOpen, onCl
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-[#f85149] hover:bg-[#30363d]/50 transition-colors text-sm font-bold"
                 >
-                    <LogOut size={16} /> Sign out
+                    <LogOut size={16} /> 로그아웃
                 </button>
             </div>
         </div>

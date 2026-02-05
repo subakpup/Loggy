@@ -9,7 +9,7 @@ export const SidebarTeamList: React.FC = () => {
 
     return (
         <div className="mt-6">
-            <div className="px-3 py-2 text-xs font-bold text-[#8b949e] uppercase tracking-wider mb-1">My Teams</div>
+            <div className="px-3 py-2 text-xs font-bold text-[#8b949e] uppercase tracking-wider mb-1">내 팀</div>
             <div className="space-y-1">
                 {teams.length > 0 ? (
                     teams.map((team) => {
@@ -37,7 +37,7 @@ export const SidebarTeamList: React.FC = () => {
                     })
                 ) : (
                     <div className="px-3 py-4 text-center border border-dashed border-[#30363d] rounded-md">
-                        <p className="text-xs text-[#8b949e]">No teams yet</p>
+                        <p className="text-xs text-[#8b949e]">아직 팀이 없습니다</p>
                     </div>
                 )}
             </div>

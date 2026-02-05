@@ -36,7 +36,7 @@ const MeetingPage = () => {
    const numericMeetingId = Number(meetingId);
    const { user: currentUser } = useAuth();
    const { teams } = useTeams();
-   const teamName = teams.find(t => t.id === Number(teamId))?.name || 'Team';
+   const teamName = teams.find(t => t.id === Number(teamId))?.name || '팀';
 
    // API State
    const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
@@ -105,7 +105,7 @@ const MeetingPage = () => {
    const messages = useMemo(() => {
       return wsMessages.map((msg, idx) => {
          const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
-         const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
+         const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || '나') : `사용자 ${msg.userId}`);
          const isMe = String(msg.userId) === String(currentUser?.id);
 
          return {
@@ -454,7 +454,7 @@ const MeetingPage = () => {
       );
    }
 
-   if (!meetingDetail) return <div className="text-white p-8">Meeting not found</div>;
+   if (!meetingDetail) return <div className="text-white p-8">회의를 찾을 수 없습니다</div>;
 
    return (
       <div className="flex h-screen bg-[#0d1117] text-[#c9d1d9] font-sans selection:bg-[#58a6ff] selection:text-white overflow-hidden relative">
@@ -468,7 +468,7 @@ const MeetingPage = () => {
             {/* Header */}
             <header className="h-16 px-8 flex items-center justify-between backdrop-blur-sm bg-transparent border-b border-[#30363d]/30 relative z-50">
                <nav className="flex items-center text-sm text-[#8b949e]">
-                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">Main</span>
+                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">메인</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span onClick={() => navigate(`/team/${teamId}`)} className="hover:text-white cursor-pointer transition-colors">{teamName}</span>
                   <ChevronRight size={16} className="mx-2" />
@@ -480,17 +480,17 @@ const MeetingPage = () => {
                   {isOpen ? (
                      <div className="flex items-center gap-2 bg-[#1f6feb]/20 text-[#58a6ff] px-3 py-1 rounded-full border border-[#1f6feb]/40 animate-pulse">
                         <span className="w-2 h-2 rounded-full bg-[#58a6ff]"></span>
-                        <span className="font-bold text-sm">OPEN</span>
+                        <span className="font-bold text-sm">회의중</span>
                      </div>
                   ) : isPlanned ? (
                      <div className="flex items-center gap-2 bg-[#d29922]/20 text-[#d29922] px-3 py-1 rounded-full border border-[#d29922]/40">
                         <Clock size={14} />
-                        <span className="font-bold text-sm">Ready to Start</span>
+                        <span className="font-bold text-sm">회의예정</span>
                      </div>
                   ) : (
                      <div className="flex items-center gap-2 bg-[#238636]/20 text-[#3fb950] px-3 py-1 rounded-full border border-[#238636]/40">
                         <CheckCircle2 size={14} />
-                        <span className="font-bold text-sm">Ended</span>
+                        <span className="font-bold text-sm">회의종료</span>
                      </div>
                   )}
 
@@ -501,7 +501,7 @@ const MeetingPage = () => {
                            onClick={handleStartMeeting}
                            className="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
                         >
-                           <Play size={16} fill="currentColor" /> Start Meeting
+                           <Play size={16} fill="currentColor" /> 회의 시작
                         </button>
                      )}
                      {isLeader && isOpen && (
@@ -509,12 +509,12 @@ const MeetingPage = () => {
                            onClick={handleEndMeeting}
                            className="bg-[#da3633] hover:bg-[#b62324] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
                         >
-                           <Square size={16} fill="currentColor" /> End Meeting
+                           <Square size={16} fill="currentColor" /> 회의 종료
                         </button>
                      )}
                      {isClosed && finalDuration && (
                         <span className="text-[#8b949e] text-sm flex items-center gap-2">
-                           Duration: {finalDuration}
+                           진행 시간: {finalDuration}
                         </span>
                      )}
                   </div>
@@ -535,7 +535,7 @@ const MeetingPage = () => {
                            className="flex-1 overflow-y-auto p-6 space-y-2"
                         >
                            {isLoadingHistory && (
-                              <div className="text-center text-[#8b949e] text-sm py-2">Loading...</div>
+                              <div className="text-center text-[#8b949e] text-sm py-2">불러오는 중...</div>
                            )}
                            {messages.map((msg, index) => {
                               const isMe = String(msg.userId) === String(currentUser?.id);
@@ -628,7 +628,7 @@ const MeetingPage = () => {
                            {/* Mention Popup */}
                            {mentionQuery !== null && filteredMembers.length > 0 && (
                               <div className="absolute bottom-full left-6 mb-2 w-64 bg-[#161b22] border border-[#30363d] rounded-xl shadow-2xl overflow-hidden z-50">
-                                 <div className="px-3 py-2 text-xs font-bold text-[#8b949e] border-b border-[#30363d]">Members</div>
+                                 <div className="px-3 py-2 text-xs font-bold text-[#8b949e] border-b border-[#30363d]">구성원</div>
                                  {filteredMembers.map((member) => (
                                     <button
                                        key={member.userId}
@@ -660,8 +660,8 @@ const MeetingPage = () => {
                                     }
                                  }}
                                  placeholder={
-                                    currentStatus !== 'ACTIVE' ? "Meeting is not live." :
-                                       "Type a message... (@ to mention)"
+                                    currentStatus !== 'ACTIVE' ? "회의가 진행 중이 아닙니다." :
+                                       "메시지를 입력하세요... (@로 멘션)"
                                  }
                                  disabled={currentStatus !== 'ACTIVE'}
                                  className="w-full bg-transparent text-sm text-[#c9d1d9] placeholder-[#8b949e] p-2 focus:outline-none resize-none min-h-[44px] max-h-[120px] disabled:opacity-50 disabled:cursor-not-allowed"
@@ -674,7 +674,7 @@ const MeetingPage = () => {
                                     className={`p-2 rounded-lg transition-all flex items-center gap-2
                                      ${currentStatus === 'ACTIVE' && chatInput.trim() ? 'bg-[#1f6feb] text-white hover:bg-[#388bfd]' : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
                                  >
-                                    <span className="text-xs font-bold px-1">Send</span>
+                                    <span className="text-xs font-bold px-1">보내기</span>
                                     <Send size={14} />
                                  </button>
                               </div>
@@ -685,10 +685,10 @@ const MeetingPage = () => {
                      <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
                         <div className="max-w-4xl mx-auto">
                            <h2 className="text-xl font-bold text-white mb-6 flex items-center gap-2">
-                              <FileText size={20} className="text-[#8b949e]" /> Meeting Record
+                              <FileText size={20} className="text-[#8b949e]" /> 회의록
                            </h2>
                            <div className="prose prose-invert prose-sm max-w-none bg-[#0d1117] border border-[#30363d] rounded-xl p-8 shadow-sm">
-                              <ReactMarkdown>{"*No meeting record available.*"}</ReactMarkdown>
+                              <ReactMarkdown>{"*회의록이 없습니다.*"}</ReactMarkdown>
                            </div>
                         </div>
                      </div>
@@ -708,7 +708,7 @@ const MeetingPage = () => {
                            }`}
                      >
                         <CircleDot size={16} className={sidebarTab === 'agenda' ? "text-[#a371f7]" : ""} />
-                        Agenda
+                        안건
                         {issues.length > 0 && <span className="bg-[#a371f7]/20 text-[#a371f7] text-[10px] px-1.5 rounded-full">{issues.length}</span>}
                      </button>
                      <button
@@ -719,7 +719,7 @@ const MeetingPage = () => {
                            }`}
                      >
                         <Users size={16} className={sidebarTab === 'participants' ? "text-[#58a6ff]" : ""} />
-                        Participants
+                        참가자
                         <span className="bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] px-1.5 rounded-full">{meetingDetail.members.length}</span>
                      </button>
                   </div>
@@ -732,11 +732,11 @@ const MeetingPage = () => {
                               className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#238636] hover:bg-[#2ea043] text-white rounded-lg font-medium text-sm transition-colors"
                            >
                               <Plus size={16} />
-                              Create Issue
+                              안건 만들기
                            </button>
                            {issues.length === 0 ? (
                               <div className="text-center py-10 text-[#8b949e] border border-dashed border-[#30363d] rounded-xl">
-                                 No agenda items.
+                                 안건이 없습니다.
                               </div>
                            ) : (
                               issues.map(issue => (
@@ -763,10 +763,10 @@ const MeetingPage = () => {
 
                               const getStatusLabel = (status: string) => {
                                  switch (status) {
-                                    case 'ONLINE': return 'Online';
-                                    case 'EMPTY': return 'Away';
-                                    case 'MEETING': return 'Busy';
-                                    default: return 'Offline';
+                                    case 'ONLINE': return '온라인';
+                                    case 'EMPTY': return '자리비움';
+                                    case 'MEETING': return '회의중';
+                                    default: return '오프라인';
                                  }
                               };
 
@@ -778,16 +778,16 @@ const MeetingPage = () => {
                                     <div>
                                        <div className="flex items-center gap-2">
                                           <span className={`font-bold ${isMe ? 'text-[#58a6ff]' : 'text-[#c9d1d9]'}`}>{member.displayName}</span>
-                                          {isMe && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">ME</span>}
+                                          {isMe && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">나</span>}
                                        </div>
                                     </div>
 
                                     {/* Right Side: Role & Status */}
                                     <div className="ml-auto flex items-center gap-3">
                                        {isMemberOwner ? (
-                                          <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">OWNER</span>
+                                          <span className="text-[10px] border border-[#d29922]/40 bg-[#d29922]/10 text-[#d29922] px-2 py-0.5 rounded font-bold">회의장</span>
                                        ) : (
-                                          <span className="text-[10px] border border-[#30363d] bg-[#161b22] text-[#8b949e] px-2 py-0.5 rounded font-bold">MEMBER</span>
+                                          <span className="text-[10px] border border-[#30363d] bg-[#161b22] text-[#8b949e] px-2 py-0.5 rounded font-bold">구성원</span>
                                        )}
 
                                        {/* Status Dot */}

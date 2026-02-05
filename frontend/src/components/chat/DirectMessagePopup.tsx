@@ -141,7 +141,7 @@ const DirectMessagePopup = () => {
                   <>
                      {/* Header */}
                      <div className="p-4 border-b border-[#30363d]/50 flex justify-between items-center bg-[#161b22]/50">
-                        <h3 className="font-bold text-white text-lg">Messages</h3>
+                        <h3 className="font-bold text-white text-lg">메시지</h3>
                         <button onClick={closePopup}>
                            <X size={20} className="text-[#8b949e] hover:text-white transition-colors" />
                         </button>
@@ -155,7 +155,7 @@ const DirectMessagePopup = () => {
                               type="text"
                               value={searchTerm}
                               onChange={(e) => setSearchTerm(e.target.value)}
-                              placeholder="Search conversations..."
+                              placeholder="대화 검색..."
                               className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg py-2 pl-9 pr-3 text-sm text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] placeholder-[#8b949e]"
                            />
                         </div>

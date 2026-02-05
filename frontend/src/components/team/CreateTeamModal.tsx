@@ -18,12 +18,12 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
         e.preventDefault();
 
         if (!name.trim()) {
-            setError("Team name is required");
+            setError("팀 이름을 입력해 주세요.");
             return;
         }
 
         if (name.length > 80) {
-            setError("Team name must be less than 80 characters");
+            setError("팀 이름은 80자 이하로 입력해 주세요.");
             return;
         }
 
@@ -50,7 +50,7 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
                         <div className="p-1.5 rounded-lg bg-[#238636]/20 text-[#3fb950]">
                             <Users size={18} />
                         </div>
-                        Create New Team
+                        새 팀 만들기
                     </h3>
                     <button
                         onClick={onClose}
@@ -64,7 +64,7 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
                 <form onSubmit={handleSubmit} className="p-6 space-y-6">
                     <div className="space-y-2">
                         <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
-                            Team Name
+                            팀 이름
                             <span className={`text-xs ${name.length > 80 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
                                 {name.length}/80
                             </span>
@@ -75,13 +75,13 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
                                 setName(e.target.value);
                                 if (error) setError("");
                             }}
-                            placeholder="e.g. Loggy Developers"
+                            placeholder="예: Loggy 개발팀"
                             className={error ? "border-[#f78166] focus:border-[#f78166]" : ""}
                             autoFocus
                         />
                         {error && <p className="text-xs text-[#f78166] mt-1 flex items-center gap-1"><X size={12} /> {error}</p>}
                         <p className="text-xs text-[#8b949e]">
-                            Great team names are short and memorable.
+                            좋은 팀 이름은 짧고 기억하기 쉽습니다.
                         </p>
                     </div>
 
@@ -91,7 +91,7 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
                             onClick={onClose}
                             type="button"
                         >
-                            Cancel
+                            취소
                         </Button>
                         <Button
                             variant="primary"
@@ -99,7 +99,7 @@ const CreateTeamModal = ({ isOpen, onClose, onCreate }: CreateTeamModalProps) =>
                             disabled={!name.trim() || name.length > 80}
                             className="bg-[#238636] hover:bg-[#2ea043] border-[#238636] text-white"
                         >
-                            Create Team
+                            팀 만들기
                         </Button>
                     </div>
                 </form>

@@ -59,7 +59,7 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
             <div className="relative w-full max-w-lg bg-[#0d1117] border border-[#30363d] rounded-xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden animate-scale-in">
                 {/* Header */}
                 <div className="px-6 py-4 border-b border-[#30363d] flex items-center justify-between bg-[#161b22]/50">
-                    <h3 className="font-bold text-white text-lg">Create New Meeting</h3>
+                    <h3 className="font-bold text-white text-lg">새 회의 만들기</h3>
                     <button onClick={onClose} className="text-[#8b949e] hover:text-white transition-colors">
                         <X size={20} />
                     </button>
@@ -69,12 +69,12 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
                     <div className="p-6 space-y-6">
                         {/* Meeting Name Input */}
                         <div className="space-y-2">
-                            <label className="block text-sm font-bold text-[#c9d1d9]">Meeting Name</label>
+                            <label className="block text-sm font-bold text-[#c9d1d9]">회의 이름</label>
                             <input
                                 type="text"
                                 value={name}
                                 onChange={(e) => setName(e.target.value)}
-                                placeholder="e.g. Weekly Sync, Project Kickoff"
+                                placeholder="예: 주간 싱크, 프로젝트 킥오프"
                                 className="w-full bg-[#0d1117] border border-[#30363d] rounded-md px-3 py-2 text-white focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff] outline-none transition-all placeholder-[#484f58]"
                                 autoFocus
                             />
@@ -83,14 +83,14 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
                         {/* Participants Selection */}
                         <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                                <label className="block text-sm font-bold text-[#c9d1d9]">Participants <span className="text-[#8b949e] font-normal">({selectedMemberIds.length} selected)</span></label>
+                                <label className="block text-sm font-bold text-[#c9d1d9]">참가자 <span className="text-[#8b949e] font-normal">({selectedMemberIds.length}명 선택됨)</span></label>
                                 {selectedMemberIds.length > 0 && (
                                     <button
                                         type="button"
                                         onClick={() => setSelectedMemberIds([])}
                                         className="text-xs text-[#58a6ff] hover:underline"
                                     >
-                                        Clear all
+                                        전체 해제
                                     </button>
                                 )}
                             </div>
@@ -102,7 +102,7 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
                                         <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" />
                                         <input
                                             type="text"
-                                            placeholder="Search members..."
+                                            placeholder="구성원 검색..."
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
                                             className="w-full bg-[#0d1117] border border-[#30363d] rounded-md py-1.5 pl-9 pr-3 text-xs text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff]"
@@ -135,13 +135,13 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
                                                     </div>
                                                 </div>
                                                 {member.role === 'LEADER' && (
-                                                    <span className="text-[10px] bg-[#30363d] text-[#8b949e] px-1.5 py-0.5 rounded border border-[#30363d]">Title</span>
+                                                    <span className="text-[10px] bg-[#30363d] text-[#8b949e] px-1.5 py-0.5 rounded border border-[#30363d]">팀장</span>
                                                 )}
                                             </div>
                                         );
                                     })}
                                     {filteredMembers.length === 0 && (
-                                        <div className="p-4 text-center text-[#8b949e] text-xs">No members found</div>
+                                        <div className="p-4 text-center text-[#8b949e] text-xs">구성원을 찾을 수 없습니다</div>
                                     )}
                                 </div>
                             </div>
@@ -155,14 +155,14 @@ const CreateMeetingModal: React.FC<CreateMeetingModalProps> = ({ isOpen, onClose
                             onClick={onClose}
                             className="px-4 py-2 border border-[#30363d] rounded-md text-[#c9d1d9] font-bold text-sm hover:bg-[#30363d] hover:text-white transition-colors"
                         >
-                            Cancel
+                            취소
                         </button>
                         <button
                             type="submit"
                             disabled={!name.trim() || selectedMemberIds.length === 0}
                             className="px-4 py-2 bg-[#238636] hover:bg-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-md font-bold text-sm shadow-[0_0_10px_rgba(35,134,54,0.4)] transition-all flex items-center gap-2"
                         >
-                            Create Meeting
+                            회의 만들기
                         </button>
                     </div>
                 </form>

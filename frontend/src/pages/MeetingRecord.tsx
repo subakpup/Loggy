@@ -73,7 +73,7 @@ const MeetingRecordPage = () => {
             }
          } catch (e) {
             console.error("Failed to load meeting record data", e);
-            setError("Failed to load meeting record.");
+            setError("회의록을 불러오지 못했습니다.");
          } finally {
             setIsLoading(false);
          }
@@ -141,7 +141,7 @@ const MeetingRecordPage = () => {
          <div className="flex h-screen items-center justify-center bg-[#0d1117] text-[#c9d1d9]">
             <div className="flex flex-col items-center gap-4">
                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#58a6ff]"></div>
-               <p className="text-sm font-medium animate-pulse">Loading Meeting Record...</p>
+               <p className="text-sm font-medium animate-pulse">회의록 불러오는 중...</p>
             </div>
          </div>
       );
@@ -152,7 +152,7 @@ const MeetingRecordPage = () => {
          <div className="flex h-screen items-center justify-center bg-[#0d1117] text-[#c9d1d9]">
             <div className="text-center">
                <h2 className="text-xl font-bold mb-2 text-[#f85149]">{error}</h2>
-               <button onClick={() => navigate(-1)} className="text-[#58a6ff] hover:underline text-sm">Go Back</button>
+               <button onClick={() => navigate(-1)} className="text-[#58a6ff] hover:underline text-sm">뒤로가기</button>
             </div>
          </div>
       );
@@ -169,13 +169,13 @@ const MeetingRecordPage = () => {
             {/* Header */}
             <header className="h-16 px-8 flex items-center justify-between backdrop-blur-sm bg-transparent border-b border-[#30363d]/30 relative z-50 shrink-0">
                <nav className="flex items-center text-sm text-[#8b949e]">
-                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">Main</span>
+                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">메인</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span onClick={() => navigate(`/team/${teamId}`)} className="hover:text-white cursor-pointer transition-colors">{teamName}</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span className="font-bold text-white flex items-center gap-2">
                      <FileText size={16} className="text-[#a371f7]" />
-                     {meeting?.name || 'Meeting'} - Record
+                     {meeting?.name || '회의'} - 회의록
                   </span>
                </nav>
 
@@ -183,11 +183,11 @@ const MeetingRecordPage = () => {
                   {/* Status Badge */}
                   {isSaved ? (
                      <div className="flex items-center gap-2 bg-[#238636]/20 text-[#3fb950] px-3 py-1 rounded-full border border-[#238636]/40 text-xs font-bold">
-                        <Save size={12} /> Saved
+                        <Save size={12} /> 저장됨
                      </div>
                   ) : (
                      <div className="flex items-center gap-2 bg-[#d29922]/20 text-[#d29922] px-3 py-1 rounded-full border border-[#d29922]/40 text-xs font-bold">
-                        <Edit3 size={12} /> Draft
+                        <Edit3 size={12} /> 초안
                      </div>
                   )}
 
@@ -199,7 +199,7 @@ const MeetingRecordPage = () => {
                         className="px-4 py-2 text-sm font-bold text-white bg-[#238636] border border-[#238636] rounded-md hover:bg-[#2ea043] transition-colors flex items-center gap-2 disabled:opacity-50"
                      >
                         <Save size={14} />
-                        {isSaving ? 'Saving...' : 'Save'}
+                        {isSaving ? '저장 중...' : '저장'}
                      </button>
                   )}
                </div>
@@ -215,7 +215,7 @@ const MeetingRecordPage = () => {
                      }`}
                >
                   <Network size={16} />
-                  History
+                  히스토리
                </button>
                <button
                   onClick={() => setActiveTab('record')}
@@ -241,7 +241,7 @@ const MeetingRecordPage = () => {
                            <div>
                               <h1 className="text-3xl font-semibold text-white tracking-tight mb-2 flex items-center gap-3">
                                  <FileText size={28} className="text-[#a371f7]" />
-                                 Meeting Record
+                                 회의록
                               </h1>
                               <div className="flex items-center gap-4 text-sm text-[#8b949e]">
                                  <span className="flex items-center gap-1">
@@ -250,7 +250,7 @@ const MeetingRecordPage = () => {
                                  </span>
                                  <span className="flex items-center gap-1">
                                     <Users size={14} />
-                                    {meeting?.members.length || 0} participants
+                                    {meeting?.members.length || 0} 참석자
                                  </span>
                                  {getDuration() && (
                                     <span className="flex items-center gap-1">
@@ -271,7 +271,7 @@ const MeetingRecordPage = () => {
                            {isEditing && (
                               <div className="flex items-center gap-2 mb-2 text-sm text-[#8b949e]">
                                  <Edit3 size={14} />
-                                 <span className="font-bold">Editor</span>
+                                 <span className="font-bold">편집기</span>
                                  <span className="text-xs text-[#6e7681]">• 마크다운 입력 시 즉시 렌더링됩니다</span>
                               </div>
                            )}
@@ -288,47 +288,47 @@ const MeetingRecordPage = () => {
 
                            {/* Meeting Info */}
                            <div className="border-b border-[#30363d] pb-4">
-                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의</h3>
                               <div className="text-sm text-[#c9d1d9]">
-                                 <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || 'Unknown Meeting'}</div>
+                                 <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || '알 수 없는 회의'}</div>
                                  <div className="text-xs text-[#8b949e] mt-0.5">{teamName}</div>
                               </div>
                            </div>
 
                            {/* Owner */}
                            <div className="border-b border-[#30363d] pb-4">
-                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Owner</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의장</h3>
                               <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
                                  <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
                                     {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName[0] || 'O'}
                                  </div>
-                                 {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || 'Owner'}
+                                 {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || '회의장'}
                               </div>
                            </div>
 
                            {/* Date */}
                            <div className="border-b border-[#30363d] pb-4">
-                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Meeting Date</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의 날짜</h3>
                               <div className="text-sm text-[#c9d1d9]">
                                  {meeting?.finishedAt
                                     ? new Date(meeting.finishedAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-                                    : 'N/A'}
+                                    : '없음'}
                               </div>
                            </div>
 
                            {/* Record Status */}
                            <div className="border-b border-[#30363d] pb-4">
-                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">Record Status</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의록 상태</h3>
                               <div className="text-sm">
                                  {isSaved ? (
-                                    <span className="text-[#3fb950] font-medium">Saved</span>
+                                    <span className="text-[#3fb950] font-medium">저장됨</span>
                                  ) : (
-                                    <span className="text-[#d29922] font-medium">Draft (Unsaved)</span>
+                                    <span className="text-[#d29922] font-medium">초안 (미저장)</span>
                                  )}
                               </div>
                               {record?.createdAt && (
                                  <div className="text-xs text-[#8b949e] mt-1">
-                                    Last saved: {new Date(record.createdAt).toLocaleString()}
+                                    마지막 저장: {new Date(record.createdAt).toLocaleString()}
                                  </div>
                               )}
                            </div>
@@ -336,7 +336,7 @@ const MeetingRecordPage = () => {
                            {/* Participants */}
                            <div>
                               <div className="flex items-center justify-between mb-2">
-                                 <h3 className="text-xs font-bold text-[#8b949e]">Participants</h3>
+                                 <h3 className="text-xs font-bold text-[#8b949e]">참석자</h3>
                                  <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">{meeting?.members.length || 0}</span>
                               </div>
                               <div className="flex flex-wrap gap-2">
@@ -366,7 +366,7 @@ const MeetingRecordPage = () => {
                      <div className="flex items-center justify-center h-full py-20">
                         <div className="flex flex-col items-center gap-4">
                            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#a371f7]"></div>
-                           <p className="text-sm text-[#8b949e]">Loading History...</p>
+                           <p className="text-sm text-[#8b949e]">히스토리 불러오는 중...</p>
                         </div>
                      </div>
                   ) : gitGraphData ? (

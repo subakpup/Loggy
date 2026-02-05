@@ -142,7 +142,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                     ) : (
                         // Default Sidebar Content (Dashboard)
                         <>
-                            <div className="px-3 py-2 text-xs font-bold text-[#8b949e] uppercase tracking-wider">Dashboard</div>
+                            <div className="px-3 py-2 text-xs font-bold text-[#8b949e] uppercase tracking-wider">대시보드</div>
                             <button
                                 onClick={() => navigate('/main')}
                                 className={`flex items-center gap-3 px-3 py-2 rounded-md transition-all ${isOverviewActive
@@ -150,11 +150,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                                     : 'text-[#8b949e] hover:bg-[#30363d]/50 hover:text-[#c9d1d9] border border-transparent'
                                     }`}
                             >
-                                <LayoutGrid size={18} className={isOverviewActive ? "text-[#58a6ff]" : ""} /> Overview
+                                <LayoutGrid size={18} className={isOverviewActive ? "text-[#58a6ff]" : ""} /> 개요
                             </button>
                             <button onClick={() => navigate('/dm')} className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-[#30363d]/50 text-[#8b949e] hover:text-[#c9d1d9] transition-colors justify-between group">
                                 <div className="flex items-center gap-3">
-                                    <MessageSquare size={18} /> Direct Messages
+                                    <MessageSquare size={18} /> 다이렉트 메시지
                                 </div>
                                 {/* Total Unread Badge */}
                                 {Object.values(unreadCounts).reduce((a, b) => a + b, 0) > 0 && (
@@ -167,7 +167,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                             <SidebarTeamList />
 
                             <div className="mt-6 px-3 py-2 flex justify-between items-center">
-                                <span className="text-xs font-bold text-[#8b949e] uppercase tracking-wider">Friends</span>
+                                <span className="text-xs font-bold text-[#8b949e] uppercase tracking-wider">친구</span>
                                 <button
                                     onClick={() => setIsSearchModalOpen(true)}
                                     className="text-[#8b949e] cursor-pointer hover:text-white hover:bg-[#30363d] p-1 rounded transition-colors"
@@ -252,7 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                             </div>
                         </div>
                         <div className="flex-1 text-left">
-                            <div className="text-sm font-bold text-white">{user?.name || 'User'}</div>
+                            <div className="text-sm font-bold text-white">{user?.name || '사용자'}</div>
                             <div className="text-xs text-[#8b949e]">{user?.email || ''}</div>
                         </div>
                         <Settings size={16} className={`text-[#8b949e] transition-transform ${isUserMenuOpen ? 'rotate-90 text-white' : ''}`} />
