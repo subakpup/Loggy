@@ -5,6 +5,7 @@ export type ChatScopeType = 'MEETING' | 'ISSUE' | 'BRANCH';
 import type { ApiResponse } from '../types/api';
 
 export interface ChatMessageDto {
+    id?: number;
     seq?: number;
     scopeType: ChatScopeType;
     scopeId: number;
