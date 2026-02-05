@@ -124,7 +124,7 @@ def _build_prompt(req: AiDecisionRequest) -> str:
         "[chatType] message\n"
         "[chatType] message\n"
         "\n"
-        "SUMMARY:\n"
+        "#### SUMMARY\n"
         "- ...\n"
         "- ...\n\n"
         f"Issue: {req.issueName}\n"
@@ -140,7 +140,7 @@ async def generate_decision_summary(req: AiDecisionRequest) -> str:
     fallback_lines = _select_highlights(req)
     fallback = "\n".join(fallback_lines)
     if fallback:
-        fallback = fallback + "\n\nSUMMARY:\n- (summary unavailable)"
+        fallback = fallback + "\n\n#### SUMMARY\n- (summary unavailable)"
     prompt = _build_prompt(req)
     res = await llm.ainvoke(prompt)
     content = (res.content or "").strip()

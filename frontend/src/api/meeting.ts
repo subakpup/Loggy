@@ -10,7 +10,7 @@ export interface MeetingListResponse {
     id: number;
     ownerId: number;
     name: string;
-    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED' | 'STARTED';
+    status: 'CREATED' | 'STARTED' | 'FINISHED';
     participantCount: number;
 }
 
@@ -28,7 +28,7 @@ export interface MeetingDetailResponse {
     id: number;
     ownerId: number;
     name: string;
-    status: 'SCHEDULED' | 'ACTIVE' | 'ENDED' | 'STARTED';
+    status: 'CREATED' | 'STARTED' | 'FINISHED';
     createdAt: string;
     startedAt?: string;
     finishedAt?: string;
@@ -85,4 +85,42 @@ export const endMeeting = async (meetingId: number) => {
 export const getMeetingMembers = async (meetingId: number) => {
     const response = await client.get<ApiResponse<{ members: MeetingMemberResponse[] }>>(`/meetings/${meetingId}/members`) as unknown as ApiResponse<{ members: MeetingMemberResponse[] }>;
     return response.data.members;
+};
+
+// --- 회의록 (Meeting Records) API ---
+
+export interface MeetingRecordDraftResponse {
+    content: string;
+}
+
+export interface MeetingRecordResponse {
+    id: number;
+    meetingId: number;
+    content: string;
+    createdAt: string;
+}
+
+// 회의록 초안 조회
+export const getMeetingRecordDraft = async (meetingId: number): Promise<MeetingRecordDraftResponse> => {
+    const response = await client.get<ApiResponse<MeetingRecordDraftResponse>>(
+        `/meeting-records/${meetingId}/draft`
+    ) as unknown as ApiResponse<MeetingRecordDraftResponse>;
+    return response.data;
+};
+
+// 회의록 저장
+export const saveMeetingRecord = async (meetingId: number, content: string): Promise<MeetingRecordResponse> => {
+    const response = await client.post<ApiResponse<MeetingRecordResponse>>(
+        `/meeting-records/${meetingId}/save`,
+        { content }
+    ) as unknown as ApiResponse<MeetingRecordResponse>;
+    return response.data;
+};
+
+// 저장된 회의록 조회
+export const getMeetingRecord = async (meetingId: number): Promise<MeetingRecordResponse> => {
+    const response = await client.get<ApiResponse<MeetingRecordResponse>>(
+        `/meeting-records/${meetingId}`
+    ) as unknown as ApiResponse<MeetingRecordResponse>;
+    return response.data;
 };

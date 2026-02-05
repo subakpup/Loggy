@@ -16,7 +16,7 @@ public class FastApiClient {
 
     private final WebClient webClient;
 
-    @Value("${ai.server.timeout-seconds:30}")
+    @Value("${ai.server.timeout-seconds:120}")
     private long timeoutSeconds;
 
     public String generateDecision(AiDecisionRequest request) {

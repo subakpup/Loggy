@@ -7,9 +7,9 @@ import {
   Main,
   Team,
   Meeting,
+  MeetingRecord,
   Issue,
   Branch,
-  PullRequest,
   Decision,
   DirectMessage,
   Search,
@@ -45,9 +45,9 @@ function AppContent() {
 
         <Route path="/team/:teamId" element={<ProtectedRoute><Team /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId" element={<ProtectedRoute><Meeting /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/record" element={<ProtectedRoute><MeetingRecord /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId" element={<ProtectedRoute><Issue /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/branch/:branchId" element={<ProtectedRoute><Branch /></ProtectedRoute>} />
-        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/pr/:prId" element={<ProtectedRoute><PullRequest /></ProtectedRoute>} />
         <Route path="/team/:teamId/meeting/:meetingId/decision/:decisionId" element={<ProtectedRoute><Decision /></ProtectedRoute>} />
 
         <Route path="/dm" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />

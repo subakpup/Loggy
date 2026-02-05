@@ -244,11 +244,12 @@ pipeline {
           # ===== frontend dist -> host static dir (only when changed) =====
           if [ "${FRONT_CHANGED}" = "true" ]; then
             echo "== sync frontend dist -> ${FRONT_DIST_DIR} =="
-            rm -rf "${FRONT_DIST_DIR}.tmp"
-            mkdir -p "${FRONT_DIST_DIR}.tmp"
-            cp -a "frontend/dist/." "${FRONT_DIST_DIR}.tmp/"
-            rm -rf "${FRONT_DIST_DIR}"
-            mv "${FRONT_DIST_DIR}.tmp" "${FRONT_DIST_DIR}"
+
+            # 디렉토리 inode 유지 (nginx bind mount 안전)
+            mkdir -p "${FRONT_DIST_DIR}"
+
+            # rsync 기반 동기화 (삭제 포함)
+            rsync -a --delete "frontend/dist/" "${FRONT_DIST_DIR}/"
           else
             echo "== frontend unchanged: keep existing ${FRONT_DIST_DIR} =="
           fi
