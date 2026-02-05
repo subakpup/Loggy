@@ -43,7 +43,7 @@ public class WhiteboardController {
      * 화이트보드 상태 조회
      */
     @GetMapping
-    @Operation(summary = "화이트보드 상태 조회", description = "현재 화이트보드의 상태(스트로크, 참여자 등)를 조회합니다.")
+    @Operation(summary = "화이트보드 상태 조회", description = "현재 화이트보드의 상태(참여자 목록 등)를 조회합니다.")
     public ResponseEntity<ApiResponseDto<WhiteboardResponse>> getWhiteboard(
             @PathVariable Long branchId,
             @AuthenticationPrincipal CustomUserDetails userDetails) {
