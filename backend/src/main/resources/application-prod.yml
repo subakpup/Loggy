@@ -92,3 +92,6 @@ logging:
 
     # 트랜잭션 로그 소음 제거
     org.springframework.transaction: WARN
+ai:
+  server:
+    url: http://ai:8000

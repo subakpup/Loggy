@@ -267,7 +267,7 @@ export const useWebRTCWhiteboard = ({
     // Cleanup WebRTC
     const cleanupWebRTC = useCallback(() => {
         console.log('[WebRTC] Cleaning up all connections');
-        peersRef.current.forEach((pc, id) => {
+        peersRef.current.forEach((pc, _id) => {
             pc.close();
         });
         peersRef.current.clear();
@@ -287,7 +287,7 @@ export const useWebRTCWhiteboard = ({
         console.log(`[WebRTC] Connecting to whiteboard: ${scopeType}/${scopeId}`);
 
         const client = new Client({
-            webSocketFactory: () => new SockJS('http://localhost:8080/ws'),
+            webSocketFactory: () => new SockJS('/ws'),
             connectHeaders: { Authorization: `Bearer ${localStorage.getItem('accessToken')}` },
             debug: (str) => {
                 console.log('[STOMP]', str);
