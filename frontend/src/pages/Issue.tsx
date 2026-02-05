@@ -1,9 +1,10 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText } from 'lucide-react';
+import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText, PenTool } from 'lucide-react';
 import type { CommitType } from '../types';
 import { Sidebar } from '../components/layout';
 import { CreateBranchModal, EditIssueModal, CreatePRModal, PRReviewModal } from '../components/issue';
+import Whiteboard from '../components/whiteboard/Whiteboard';
 import {
    getIssueDetail, getBranches, createBranch, joinBranch, updateIssue, reopenIssue, getDecisionRecordStatus,
    type IssueDetailResponse, type BranchResponse, type DecisionStatusResponse
@@ -48,6 +49,10 @@ const IssuePage = () => {
    const [isReviewPROpen, setIsReviewPROpen] = useState(false);
    const [isEditIssueOpen, setIsEditIssueOpen] = useState(false);
    const [decisionStatus, setDecisionStatus] = useState<DecisionStatusResponse | null>(null);
+
+   // Whiteboard State
+   const [isIssueWhiteboardOpen, setIsIssueWhiteboardOpen] = useState(false);
+   const [isBranchWhiteboardOpen, setIsBranchWhiteboardOpen] = useState(false);
 
    // Data State
    const [issueDetail, setIssueDetail] = useState<IssueDetailResponse | null>(null);
@@ -504,6 +509,15 @@ const IssuePage = () => {
                </nav>
 
                <div className="flex items-center gap-3 relative">
+                  {/* Whiteboard Toggle */}
+                  <button
+                     onClick={() => setIsIssueWhiteboardOpen(!isIssueWhiteboardOpen)}
+                     className={`p-2 rounded-md transition-all ${isIssueWhiteboardOpen ? 'bg-[#a371f7] text-white' : 'text-[#8b949e] hover:text-white hover:bg-[#a371f7]/20'}`}
+                     title="Toggle Whiteboard"
+                  >
+                     <PenTool size={18} />
+                  </button>
+
                   <button
                      onClick={() => setIsSettingsOpen(!isSettingsOpen)}
                      className={`text-[#8b949e] hover:text-white p-2 rounded-md transition-all ${isSettingsOpen ? 'bg-[#1f6feb]/20 text-white' : 'hover:bg-[#1f6feb]/20'}`}
@@ -560,13 +574,20 @@ const IssuePage = () => {
             {/* Chat Content */}
             <div className="flex-1 flex overflow-hidden">
                <div className="flex-1 flex flex-col relative min-w-0">
-
                   {/* Messages */}
                   <div
-                     className="flex-1 overflow-y-auto px-6 py-4 space-y-6"
+                     className="flex-1 overflow-y-auto px-6 py-4 space-y-6 relative transition-colors duration-300"
                      ref={chatContainerRef}
                      onScroll={handleScroll}
                   >
+                     {/* Whiteboard Overlay - 메시지 영역 내부 */}
+                     {isIssueWhiteboardOpen && (
+                        <Whiteboard
+                           scopeType="ISSUE"
+                           scopeId={numericIssueId}
+                           enabled={isIssueWhiteboardOpen}
+                        />
+                     )}
                      {isLoadingHistory && (
                         <div className="flex justify-center p-2">
                            <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
@@ -583,7 +604,7 @@ const IssuePage = () => {
                            : null;
 
                         return (
-                           <div key={msg.id} className={`flex gap-4 ${isSystem ? 'justify-center' : ''}`}>
+                           <div key={msg.id} className={`flex gap-4 ${isSystem ? 'justify-center' : ''} ${isIssueWhiteboardOpen ? 'opacity-60 pointer-events-none' : ''}`}>
                               {!isSystem && (
                                  <div className={`w-10 h-10 rounded-xl ${msg.avatarColor} flex-shrink-0 flex items-center justify-center text-white text-xs font-bold shadow-md`}>
                                     {msg.user.substring(0, 1)}
@@ -710,7 +731,7 @@ const IssuePage = () => {
                <aside className="w-[400px] shrink-0 bg-[#161b22]/60 backdrop-blur-xl border-l border-[#30363d]/50 flex flex-col z-20 transition-all duration-300 shadow-[-10px_0_30px_rgba(0,0,0,0.3)]">
                   {/* Sidebar Header */}
                   <div className="h-16 border-b border-[#30363d]/50 flex items-center px-4 justify-between bg-[#161b22]/50">
-                     <div className="flex items-center gap-2 font-bold text-sm text-[#c9d1d9]">
+                     <div className="flex items-center gap-2 font-bold text-sm text-[#c9d1d9] flex-1 min-w-0">
                         {sidebarMode === 'CHAT' && activeBranch ? (
                            <>
                               <button onClick={backToBranchList} className="hover:bg-[#30363d] p-1 rounded-md text-[#8b949e] hover:text-white"><ArrowLeft size={16} /></button>
@@ -724,6 +745,16 @@ const IssuePage = () => {
                            </>
                         )}
                      </div>
+                     {/* Branch Whiteboard Toggle */}
+                     {sidebarMode === 'CHAT' && activeBranch && (
+                        <button
+                           onClick={() => setIsBranchWhiteboardOpen(!isBranchWhiteboardOpen)}
+                           className={`p-1.5 ml-2 rounded-md transition-all shrink-0 ${isBranchWhiteboardOpen ? 'bg-[#a371f7] text-white' : 'text-[#8b949e] hover:text-white hover:bg-[#a371f7]/20'}`}
+                           title="Toggle Branch Whiteboard"
+                        >
+                           <PenTool size={16} />
+                        </button>
+                     )}
                   </div>
 
                   {/* Branch List Content */}
@@ -800,8 +831,16 @@ const IssuePage = () => {
 
                   {/* Branch Chat Content */}
                   {sidebarMode === 'CHAT' && activeBranch && (
-                     <>
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#0d1117]">
+                     <div className="flex-1 flex flex-col relative overflow-hidden">
+                        <div className={`flex-1 overflow-y-auto p-4 space-y-4 relative ${isBranchWhiteboardOpen ? '' : 'bg-[#0d1117]'}`}>
+                           {/* Branch Whiteboard - 메시지 영역 내부 */}
+                           {isBranchWhiteboardOpen && (
+                              <Whiteboard
+                                 scopeType="BRANCH"
+                                 scopeId={activeBranch.id}
+                                 enabled={isBranchWhiteboardOpen}
+                              />
+                           )}
                            {/* Chat Messages - Reusing Logic */}
                            {branchMessages.map((msg) => {
                               const isCommit = msg.type !== 'NONE';
@@ -813,7 +852,7 @@ const IssuePage = () => {
                                  : null;
 
                               return (
-                                 <div key={msg.id} className={`flex gap-3 ${msg.user === 'System' ? 'justify-center' : ''}`}>
+                                 <div key={msg.id} className={`flex gap-3 ${msg.user === 'System' ? 'justify-center' : ''} ${isBranchWhiteboardOpen ? 'opacity-60 pointer-events-none' : ''}`}>
                                     {msg.user !== 'System' && (
                                        <div className={`w-7 h-7 rounded-lg ${msg.avatarColor} flex-shrink-0 flex items-center justify-center text-white text-[10px] font-bold`}>{msg.user[0]}</div>
                                     )}
@@ -924,7 +963,7 @@ const IssuePage = () => {
                               </div>
                            )}
                         </div>
-                     </>
+                     </div>
                   )}
                </aside>
             </div>

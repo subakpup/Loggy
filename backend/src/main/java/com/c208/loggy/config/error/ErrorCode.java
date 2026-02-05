@@ -110,7 +110,12 @@ public enum ErrorCode {
 
     //PROPOSAL (PR)
     PROPOSAL_NOT_FOUND("PR-404-1", HttpStatus.NOT_FOUND, "PR을 찾을 수 없습니다."),
-    PROPOSAL_INVALID_BRANCH("PR-400-1", HttpStatus.BAD_REQUEST, "유효하지 않은 브랜치가 포함되어 있습니다.");
+    PROPOSAL_INVALID_BRANCH("PR-400-1", HttpStatus.BAD_REQUEST, "유효하지 않은 브랜치가 포함되어 있습니다."),
+
+    //WHITEBOARD
+    WHITEBOARD_NOT_FOUND("BOARD-404-1", HttpStatus.NOT_FOUND, "화이트보드를 찾을 수 없습니다."),
+    WHITEBOARD_ALREADY_EXISTS("BOARD-409-1", HttpStatus.CONFLICT, "이미 활성화된 화이트보드가 있습니다."),
+    WHITEBOARD_ACCESS_DENIED("BOARD-403-1", HttpStatus.FORBIDDEN, "화이트보드 접근 권한이 없습니다.");
 
     private final String code; //에러코드
     private final HttpStatus httpStatus; //http상태코드
