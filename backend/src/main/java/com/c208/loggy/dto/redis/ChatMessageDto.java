@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatMessageDto {
+    private Long id; // DB PK
     private ChatScopeType scopeType;    // ISSUE, BRANCH
     private Long scopeId;   // issue_id or branch_id
     private Long userId;    // 발신자 ID

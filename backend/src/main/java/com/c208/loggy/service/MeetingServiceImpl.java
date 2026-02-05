@@ -6,6 +6,8 @@ import com.c208.loggy.dto.request.MeetingCreateRequest;
 import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.dto.response.*;
 import com.c208.loggy.entity.User;
+import com.c208.loggy.entity.branch.Branch;
+import com.c208.loggy.entity.issue.Issue;
 import com.c208.loggy.entity.meeting.*;
 import com.c208.loggy.entity.team.TeamMember;
 import com.c208.loggy.repository.*;
@@ -29,8 +31,10 @@ public class MeetingServiceImpl implements MeetingService {
     private final TeamMemberRepository teamMemberRepository;
     private final UserRepository userRepository;
     private final IssueRepository issueRepository;
+    private final BranchRepository branchRepository;
     private final NotificationService notificationService;
     private final ChatService chatService;
+    private final ChatRedisService chatRedisService;
     private final org.springframework.messaging.simp.SimpMessagingTemplate messagingTemplate;
 
     /**
@@ -232,7 +236,29 @@ public class MeetingServiceImpl implements MeetingService {
         // 회의 상태 변경 WebSocket 브로드캐스트
         broadcastMeetingStatusChange(meeting, "ENDED");
 
+        purgeEphemeralChats(meeting.getId());
         return MeetingResponse.from(meeting);
+    }
+
+    private void purgeEphemeralChats(Long meetingId) {
+        try {
+            chatRedisService.deleteAllMessages(ChatScopeType.MEETING, meetingId);
+
+            List<Issue> issues = issueRepository.findByMeetingIdOrderByCreatedAtAsc(meetingId);
+            for (Issue issue : issues) {
+                chatRedisService.deleteAllMessages(ChatScopeType.ISSUE, issue.getId());
+            }
+
+            List<Long> issueIds = issues.stream().map(Issue::getId).toList();
+            if (!issueIds.isEmpty()) {
+                List<Branch> branches = branchRepository.findByIssueIdIn(issueIds);
+                for (Branch branch : branches) {
+                    chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branch.getId());
+                }
+            }
+        } catch (Exception e) {
+            System.err.println("Redis purge failed: " + e.getMessage());
+        }
     }
 
     /**
