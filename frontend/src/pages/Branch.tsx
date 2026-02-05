@@ -135,7 +135,7 @@ const BranchPage = () => {
   // UI Format Messages
   const messages = useMemo(() => {
     return wsMessages.map((msg, idx) => ({
-      id: msg.seq || idx,
+      id: msg.id ?? msg.seq ?? idx,
       user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`, // Simple User mapping for now
       avatarColor: "bg-[#58a6ff]",
       content: msg.content,

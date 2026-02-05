@@ -3,6 +3,7 @@ import { Client } from '@stomp/stompjs';
 import SockJS from 'sockjs-client';
 
 interface ChatMessageDto {
+    id?: number;
     scopeType: 'MEETING' | 'ISSUE' | 'BRANCH';
     scopeId: number;
     userId: number;

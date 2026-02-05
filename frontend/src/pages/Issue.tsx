@@ -247,7 +247,7 @@ const IssuePage = () => {
          const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
 
          return {
-            id: msg.seq || idx,
+            id: msg.id ?? msg.seq ?? idx,
             user: senderName,
             avatarColor: 'bg-[#58a6ff]',
             content: msg.content,
@@ -269,7 +269,7 @@ const IssuePage = () => {
          const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`);
 
          return {
-            id: msg.seq || idx,
+            id: msg.id ?? msg.seq ?? idx,
             user: senderName,
             avatarColor: 'bg-[#58a6ff]',
             content: msg.content,
@@ -307,7 +307,7 @@ const IssuePage = () => {
       e.preventDefault();
       if (!messageInput.trim() || !currentUser) return;
 
-      // 답글 모드: ANSWER 타입 + refChatId (msg.id = seq)
+      // 답글 모드: ANSWER 타입 + refChatId (msg.id = DB id)
       if (replyTo) {
          sendMessage(messageInput, currentUser.id, 'ANSWER', replyTo.id);
          setReplyTo(null);
@@ -324,7 +324,7 @@ const IssuePage = () => {
       e.preventDefault();
       if (!branchInput.trim() || !currentUser || !activeBranch) return;
 
-      // 답글 모드: ANSWER 타입 + refChatId (msg.id = seq)
+      // 답글 모드: ANSWER 타입 + refChatId (msg.id = DB id)
       if (branchReplyTo) {
          sendBranchMessage(branchInput, currentUser.id, 'ANSWER', branchReplyTo.id);
          setBranchReplyTo(null);
