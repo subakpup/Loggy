@@ -77,6 +77,9 @@ export const TeamProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 // Remove deleted team from list
                 setTeams(prev => prev.filter(team => team.id !== event.teamId));
                 break;
+            case 'MEETING_CREATED':
+                // No team list changes needed here
+                break;
         }
     }, [user?.id, refreshTeams]);
 
