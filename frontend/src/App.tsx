@@ -1,10 +1,8 @@
 import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
 // Pages
 import {
-  Welcome,
   Login,
   Signup,
-  Main,
   Home,
   Team,
   Meeting,
