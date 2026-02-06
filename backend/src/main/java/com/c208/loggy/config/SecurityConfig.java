@@ -2,6 +2,7 @@ package com.c208.loggy.config;
 
 import com.c208.loggy.config.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -28,6 +29,7 @@ import org.springframework.http.HttpStatus;
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
+@Slf4j
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
@@ -84,6 +86,11 @@ public class SecurityConfig {
                 // 인증되지 않은 요청에 대해 401 응답 반환 (기본값은 403)
                 .exceptionHandling(exception ->
                         exception.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+                                .accessDeniedHandler((req, res, ex) -> {
+                                    log.warn("DENIED {} {} auth={}", req.getMethod(), req.getRequestURI(),
+                                            req.getHeader("Authorization") != null);
+                                    res.sendError(HttpStatus.FORBIDDEN.value(), "Access Denied");
+                                })
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
                 // → 매 요청마다 JWT를 먼저 확인하여 SecurityContext에 인증 정보 세팅

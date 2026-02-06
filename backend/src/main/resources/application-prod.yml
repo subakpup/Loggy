@@ -77,7 +77,7 @@ logging:
     com.c208.loggy: INFO
     org.springframework: WARN
     org.springframework.web: WARN
-    org.springframework.security: DEBUG
+    org.springframework.security: WARN
 
     # WebSocket / SockJS (여기 안 줄이면 로그 폭탄)
     org.springframework.web.socket: WARN
