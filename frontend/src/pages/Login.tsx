@@ -37,7 +37,7 @@ const LoginPage = () => {
         <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-[#0d1117] font-bold text-2xl mx-auto mb-4 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
           L
         </div>
-        <h1 className="text-2xl font-light text-[#c9d1d9] tracking-tight">Sign in to Loggy</h1>
+        <h1 className="text-2xl font-light text-[#c9d1d9] tracking-tight">Loggy에 로그인</h1>
       </div>
 
       {/* 로그인 카드 */}
@@ -48,7 +48,7 @@ const LoginPage = () => {
           <form onSubmit={handleSubmit} className="space-y-4">
             {error && <div className="text-red-500 text-xs text-center">{error}</div>}
             <div>
-              <label className="block text-sm font-medium text-[#c9d1d9] mb-1.5">Email address</label>
+              <label className="block text-sm font-medium text-[#c9d1d9] mb-1.5">이메일 주소</label>
               <input
                 type="email"
                 value={email}
@@ -60,8 +60,8 @@ const LoginPage = () => {
 
             <div>
               <div className="flex justify-between items-center mb-1.5">
-                <label className="block text-sm font-medium text-[#c9d1d9]">Password</label>
-                <a href="#" className="text-xs text-[#58a6ff] hover:underline hover:text-[#79c0ff]">Forgot password?</a>
+                <label className="block text-sm font-medium text-[#c9d1d9]">비밀번호</label>
+                <a href="#" className="text-xs text-[#58a6ff] hover:underline hover:text-[#79c0ff]">비밀번호를 잊으셨나요?</a>
               </div>
               <input
                 type="password"
@@ -75,14 +75,14 @@ const LoginPage = () => {
               type="submit"
               className="w-full bg-[#238636] hover:bg-[#2ea043] text-white font-bold py-2 px-4 rounded-md transition-colors shadow-sm"
             >
-              Sign in
+              로그인
             </button>
           </form>
 
           {/* 2. 구분선 (중간) */}
           <div className="relative flex py-4 items-center">
             <div className="flex-grow border-t border-[#30363d]"></div>
-            <span className="flex-shrink mx-4 text-xs text-[#8b949e] uppercase">or</span>
+            <span className="flex-shrink mx-4 text-xs text-[#8b949e] uppercase">또는</span>
             <div className="flex-grow border-t border-[#30363d]"></div>
           </div>
 
@@ -97,22 +97,22 @@ const LoginPage = () => {
               <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" fill="#FBBC05" />
               <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" fill="#EA4335" />
             </svg>
-            <span className="group-hover:text-white transition-colors">Sign in with Google</span>
+            <span className="group-hover:text-white transition-colors">Google로 로그인</span>
           </button>
 
         </div>
 
         {/* 하단 링크 */}
         <div className="mt-6 border border-[#30363d] rounded-xl p-4 text-center text-sm text-[#c9d1d9] bg-[#0d1117]/50">
-          New to Loggy?
-          <span onClick={() => navigate('/signup')} className="text-[#58a6ff] hover:text-[#79c0ff] hover:underline ml-1 font-medium cursor-pointer">Create an account</span>
+          Loggy가 처음이신가요?
+          <span onClick={() => navigate('/signup')} className="text-[#58a6ff] hover:text-[#79c0ff] hover:underline ml-1 font-medium cursor-pointer">계정 만들기</span>
         </div>
 
         <div className="mt-8 flex justify-center gap-4 text-xs text-[#8b949e]">
-          <a href="#" className="hover:text-[#58a6ff] hover:underline">Terms</a>
-          <a href="#" className="hover:text-[#58a6ff] hover:underline">Privacy</a>
-          <a href="#" className="hover:text-[#58a6ff] hover:underline">Security</a>
-          <a href="#" className="hover:text-[#58a6ff] hover:underline">Contact</a>
+          <a href="#" className="hover:text-[#58a6ff] hover:underline">이용약관</a>
+          <a href="#" className="hover:text-[#58a6ff] hover:underline">개인정보처리방침</a>
+          <a href="#" className="hover:text-[#58a6ff] hover:underline">보안</a>
+          <a href="#" className="hover:text-[#58a6ff] hover:underline">문의</a>
         </div>
 
       </div>

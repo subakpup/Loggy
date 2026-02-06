@@ -113,8 +113,8 @@ const InviteMemberModal = ({ isOpen, onClose, onInvite, mode = 'team' }: InviteM
         return 'none';
     };
 
-    const title = mode === 'friend' ? '친구 추가' : 'Invite Member';
-    const placeholder = mode === 'friend' ? '이메일 또는 닉네임으로 검색...' : 'Search by name or email...';
+    const title = mode === 'friend' ? '친구 추가' : '구성원 초대';
+    const placeholder = mode === 'friend' ? '이메일 또는 닉네임으로 검색...' : '이름 또는 이메일로 검색...';
 
     return (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -135,7 +135,7 @@ const InviteMemberModal = ({ isOpen, onClose, onInvite, mode = 'team' }: InviteM
                 <div className="p-6 space-y-4">
                     <div className="space-y-2">
                         <label className="block text-sm font-bold text-[#c9d1d9]">
-                            {mode === 'friend' ? '사용자 검색' : 'Find User'}
+                            {mode === 'friend' ? '사용자 검색' : '사용자 찾기'}
                         </label>
                         <div className="relative">
                             <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" />
@@ -162,11 +162,11 @@ const InviteMemberModal = ({ isOpen, onClose, onInvite, mode = 'team' }: InviteM
                         ) : searchTerm.trim() === '' ? (
                             <div className="h-full flex flex-col items-center justify-center text-[#8b949e] p-8 text-center">
                                 <Search size={32} className="mb-2 opacity-20" />
-                                <span className="text-sm">{mode === 'friend' ? '사용자를 검색하세요' : 'Search for users to invite'}</span>
+                                <span className="text-sm">{mode === 'friend' ? '사용자를 검색하세요' : '초대할 사용자를 검색하세요'}</span>
                             </div>
                         ) : searchResults.length === 0 ? (
                             <div className="h-full flex flex-col items-center justify-center text-[#8b949e] p-8 text-center">
-                                <span className="text-sm">{mode === 'friend' ? '검색 결과가 없습니다' : 'No users found'}</span>
+                                <span className="text-sm">{mode === 'friend' ? '검색 결과가 없습니다' : '사용자를 찾을 수 없습니다'}</span>
                             </div>
                         ) : (
                             <div className="divide-y divide-[#30363d]/50">
@@ -236,14 +236,14 @@ const InviteMemberModal = ({ isOpen, onClose, onInvite, mode = 'team' }: InviteM
                                 onClick={onClose}
                                 className="px-4 py-2 text-sm font-bold text-[#c9d1d9] bg-[#21262d] border border-[#30363d] rounded-md hover:bg-[#30363d] transition-colors"
                             >
-                                Cancel
+                                취소
                             </button>
                             <button
                                 onClick={handleInvite}
                                 disabled={!selectedUser}
                                 className="px-4 py-2 text-sm font-bold text-white bg-[#238636] rounded-md hover:bg-[#2ea043] disabled:opacity-50 disabled:cursor-not-allowed shadow-[0_0_10px_rgba(35,134,54,0.4)] transition-all"
                             >
-                                Send Invitation
+                                초대 보내기
                             </button>
                         </div>
                     )}

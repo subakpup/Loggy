@@ -135,8 +135,8 @@ export const PRReviewModal = ({
                             <GitPullRequest size={20} />
                         </div>
                         <div>
-                            <h2 className="text-lg font-bold text-white">Review Pull Request {proposalId ? `#${proposalId}` : ''}</h2>
-                            <p className="text-xs text-[#8b949e]">Review the proposed changes and make a decision</p>
+                            <h2 className="text-lg font-bold text-white">결정 제안 검토 {proposalId ? `#${proposalId}` : ''}</h2>
+                            <p className="text-xs text-[#8b949e]">제안 내용을 검토하고 의사결정하세요</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="p-2 text-[#8b949e] hover:text-white rounded-lg hover:bg-[#30363d] transition-colors">
@@ -157,7 +157,7 @@ export const PRReviewModal = ({
                                 {/* 0. Target Issue */}
                                 <section>
                                     <h3 className="text-sm font-bold text-[#c9d1d9] flex items-center gap-2 mb-3">
-                                        Target Issue
+                                        대상 안건
                                     </h3>
                                     <div className="p-3 bg-[#0d1117] border border-[#30363d] rounded-lg text-[#c9d1d9] font-medium flex items-center gap-2">
                                         <span className="text-[#8b949e]">#{issueId}</span>
@@ -168,7 +168,7 @@ export const PRReviewModal = ({
                                 {/* 1. Reasons */}
                                 <section>
                                     <h3 className="text-sm font-bold text-[#c9d1d9] flex items-center gap-2 mb-3">
-                                        <FileText size={16} className="text-[#f78166]" /> Proposal Reasons
+                                        <FileText size={16} className="text-[#f78166]" /> 제안근거
                                     </h3>
                                     {proposalDetail?.prReason && proposalDetail.prReason.length > 0 ? (
                                         <ul className="space-y-2">
@@ -180,14 +180,14 @@ export const PRReviewModal = ({
                                             ))}
                                         </ul>
                                     ) : (
-                                        <p className="text-sm text-[#8b949e] italic">No reasons provided.</p>
+                                        <p className="text-sm text-[#8b949e] italic">제안 이유가 없습니다.</p>
                                     )}
                                 </section>
 
                                 {/* 2. Commits */}
                                 <section>
                                     <h3 className="text-sm font-bold text-[#c9d1d9] flex items-center gap-2 mb-3">
-                                        <GitCommit size={16} className="text-[#3fb950]" /> Commit History
+                                        <GitCommit size={16} className="text-[#3fb950]" /> 핵심 발언 기록
                                     </h3>
                                     <div className="space-y-4">
                                         {proposalDetail?.branches.map(branchId => {
@@ -197,8 +197,8 @@ export const PRReviewModal = ({
                                             return (
                                                 <div key={branchId} className="bg-[#0d1117] border border-[#30363d] rounded-xl overflow-hidden">
                                                     <div className="px-4 py-2 bg-[#21262d] border-b border-[#30363d] flex justify-between items-center">
-                                                        <span className="font-bold text-sm text-[#c9d1d9]">{branch?.name || `Branch #${branchId}`}</span>
-                                                        <span className="text-xs text-[#8b949e]">{commits.length} commits</span>
+                                                        <span className="font-bold text-sm text-[#c9d1d9]">{branch?.name || `의견 #${branchId}`}</span>
+                                                        <span className="text-xs text-[#8b949e]">핵심 발언 {commits.length}개</span>
                                                     </div>
                                                     <div className="divide-y divide-[#30363d]">
                                                         {commits.map((commit, idx) => {
@@ -206,7 +206,7 @@ export const PRReviewModal = ({
                                                             return (
                                                                 <div key={idx} className="p-3 flex gap-3 text-sm hover:bg-[#161b22] transition-colors">
                                                                     <div className={`mt-0.5 w-max px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1 h-fit ${style.bg} ${style.border} ${style.text}`}>
-                                                                        {style.icon} {commit.chatType}
+                                                                        {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '의견' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
                                                                     </div>
                                                                     <div className="text-[#c9d1d9]">{commit.content}</div>
                                                                 </div>
@@ -223,15 +223,15 @@ export const PRReviewModal = ({
 
                         {/* Right: Decision Panel (50%) */}
                         <div className="w-1/2 bg-[#161b22] flex flex-col p-6">
-                            <h3 className="text-lg font-bold text-white mb-6">Make a Decision</h3>
+                            <h3 className="text-lg font-bold text-white mb-6">의사결정</h3>
 
                             <div className="flex-1 space-y-4">
                                 <div>
-                                    <label className="block text-xs font-bold text-[#8b949e] uppercase mb-2">Review Comment</label>
+                                    <label className="block text-xs font-bold text-[#8b949e] uppercase mb-2">검토 코멘트</label>
                                     <textarea
                                         value={reviewComment}
                                         onChange={(e) => setReviewComment(e.target.value)}
-                                        placeholder="Write your review comment here... (e.g. Approved good work / Rejected due to...)"
+                                        placeholder="검토 코멘트를 입력하세요... (예: 승인 - 작업이 충분함 / 반려 - 사유 기재)"
                                         className="w-full h-40 bg-[#0d1117] border border-[#30363d] rounded-lg p-4 text-sm text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff] resize-none"
                                     />
                                 </div>
@@ -242,14 +242,14 @@ export const PRReviewModal = ({
                                         className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${action === 'REJECT' ? 'bg-[#da3633]/20 border-[#da3633] text-[#ff7b72]' : 'border-[#30363d] hover:border-[#da3633] text-[#8b949e] hover:text-[#ff7b72]'}`}
                                     >
                                         <XCircle size={24} />
-                                        <span className="font-bold">Reject</span>
+                                        <span className="font-bold">반려</span>
                                     </button>
                                     <button
                                         onClick={() => setAction('ACCEPT')}
                                         className={`p-4 rounded-xl border-2 flex flex-col items-center gap-2 transition-all ${action === 'ACCEPT' ? 'bg-[#238636]/20 border-[#238636] text-[#3fb950]' : 'border-[#30363d] hover:border-[#238636] text-[#8b949e] hover:text-[#3fb950]'}`}
                                     >
                                         <CheckCircle2 size={24} />
-                                        <span className="font-bold">Approve</span>
+                                        <span className="font-bold">승인</span>
                                     </button>
                                 </div>
                             </div>
@@ -266,7 +266,7 @@ export const PRReviewModal = ({
                                     <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
                                 ) : (
                                     <>
-                                        {action === 'ACCEPT' ? 'Merge Pull Request' : action === 'REJECT' ? 'Close Pull Request' : 'Select Action'}
+                                        {action === 'ACCEPT' ? '결정 제안 확정' : action === 'REJECT' ? '결정 제안 닫기' : '결정선택'}
                                     </>
                                 )}
                             </button>

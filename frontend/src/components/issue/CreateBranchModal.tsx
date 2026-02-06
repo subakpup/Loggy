@@ -19,12 +19,12 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
         e.preventDefault();
 
         if (!name.trim()) {
-            setError("Branch name is required");
+            setError("의견 이름을 입력해 주세요.");
             return;
         }
 
         if (name.length > 80) {
-            setError("Branch name must be less than 80 characters");
+            setError("의견 이름은 80자 이하로 입력해 주세요.");
             return;
         }
 
@@ -52,7 +52,7 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                         <div className="p-1.5 rounded-lg bg-[#a371f7]/20 text-[#a371f7]">
                             <GitBranch size={18} />
                         </div>
-                        Create New Branch
+                        새 의견 만들기
                     </h3>
                     <button
                         onClick={onClose}
@@ -68,7 +68,7 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                         {/* Name Input */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
-                                Branch Name
+                                의견 이름
                                 <span className={`text-xs ${name.length > 80 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
                                     {name.length}/80
                                 </span>
@@ -79,7 +79,7 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                                     setName(e.target.value);
                                     if (error) setError("");
                                 }}
-                                placeholder="e.g. feature/login-page"
+                                placeholder="예: feature/login-page"
                                 className={error ? "border-[#f78166] focus:border-[#f78166]" : "font-mono text-sm"}
                                 autoFocus
                             />
@@ -89,12 +89,12 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                         {/* Description Input */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[#c9d1d9]">
-                                Description <span className="text-[#8b949e] font-normal">(Optional)</span>
+                                설명 <span className="text-[#8b949e] font-normal">(선택)</span>
                             </label>
                             <textarea
                                 value={description}
                                 onChange={(e) => setDescription(e.target.value)}
-                                placeholder="What is this branch for?"
+                                placeholder="이 의견은 무엇을 위한 건가요?"
                                 className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg p-3 text-sm text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] transition-colors resize-none h-24"
                             />
                         </div>
@@ -106,7 +106,7 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                             onClick={onClose}
                             type="button"
                         >
-                            Cancel
+                            취소
                         </Button>
                         <Button
                             variant="primary"
@@ -114,7 +114,7 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
                             disabled={!name.trim() || name.length > 80}
                             className="bg-[#238636] hover:bg-[#2ea043] border-[#238636] text-white"
                         >
-                            Create Branch
+                            의견 만들기
                         </Button>
                     </div>
                 </form>
@@ -123,5 +123,4 @@ export const CreateBranchModal = ({ isOpen, onClose, onCreate }: CreateBranchMod
         </div>
     );
 };
-
 

@@ -25,15 +25,15 @@ const getGlowStyle = (color: string) => ({
 const getChatTypeStyle = (chatType: ChatType) => {
     switch (chatType) {
         case 'INFO':
-            return { color: '#60a5fa', bg: 'bg-blue-500/10', border: 'border-blue-500/50', label: 'INFO' };
+            return { color: '#60a5fa', bg: 'bg-blue-500/10', border: 'border-blue-500/50', label: '정보' };
         case 'OPINION':
-            return { color: '#4ade80', bg: 'bg-green-500/10', border: 'border-green-500/50', label: 'OPINION' };
+            return { color: '#4ade80', bg: 'bg-green-500/10', border: 'border-green-500/50', label: '의견' };
         case 'QUESTION':
-            return { color: '#facc15', bg: 'bg-yellow-500/10', border: 'border-yellow-500/50', label: 'QUESTION' };
+            return { color: '#facc15', bg: 'bg-yellow-500/10', border: 'border-yellow-500/50', label: '질문' };
         case 'ANSWER':
-            return { color: '#c084fc', bg: 'bg-purple-500/10', border: 'border-purple-500/50', label: 'ANSWER' };
+            return { color: '#c084fc', bg: 'bg-purple-500/10', border: 'border-purple-500/50', label: '답변' };
         case 'TODO':
-            return { color: '#fb923c', bg: 'bg-orange-500/10', border: 'border-orange-500/50', label: 'TODO' };
+            return { color: '#fb923c', bg: 'bg-orange-500/10', border: 'border-orange-500/50', label: '할 일' };
         default:
             return { color: '#9ca3af', bg: 'bg-gray-500/10', border: 'border-gray-500/50', label: chatType };
     }
@@ -61,7 +61,7 @@ const CommitNode = ({ chat }: { chat: CommitChat }) => {
                         {style.label}
                     </span>
                     <span className="text-xs font-bold text-white">{chat.userName}</span>
-                    <span className="text-[10px] text-[#8b949e]">{chat.sendAt || 'Just now'}</span>
+                    <span className="text-[10px] text-[#8b949e]">{chat.sendAt || '방금'}</span>
                 </div>
                 <div className="text-sm text-[#c9d1d9] leading-relaxed break-all">
                     {chat.content}
@@ -87,8 +87,8 @@ const PRNode = ({ proposal }: { proposal: ProposalHistory }) => {
             <div className="p-3 rounded-lg border border-[#d29922]/50 bg-[#d29922]/10 backdrop-blur-sm">
                 <div className="flex items-center gap-2 mb-1">
                     <Rocket size={14} className="text-[#d29922]" />
-                    <span className="text-xs font-bold text-[#d29922]">Pull Request</span>
-                    <span className="text-xs text-[#8b949e]">from {proposal.creatorName}</span>
+                    <span className="text-xs font-bold text-[#d29922]">결정 제안</span>
+                    <span className="text-xs text-[#8b949e]">{proposal.creatorName}님</span>
                 </div>
                 <div className="text-sm font-bold text-white mb-2">"{proposal.title}"</div>
 
@@ -97,9 +97,9 @@ const PRNode = ({ proposal }: { proposal: ProposalHistory }) => {
                         <div className="flex items-center gap-2 text-xs font-bold mb-1">
                             <MessageSquare size={12} className={proposal.review.status === 'ACCEPTED' ? 'text-green-400' : 'text-red-400'} />
                             <span className={proposal.review.status === 'ACCEPTED' ? 'text-green-400' : 'text-red-400'}>
-                                {proposal.review.status === 'ACCEPTED' ? 'Merged' : 'Rejected'}
+                                {proposal.review.status === 'ACCEPTED' ? '확정' : '반려'}
                             </span>
-                            <span className="text-[#8b949e]">by {proposal.review.reviewerName}</span>
+                            <span className="text-[#8b949e]">{proposal.review.reviewerName}님</span>
                         </div>
                         {proposal.review.comment && (
                             <div className="text-xs text-[#c9d1d9]">
@@ -162,11 +162,11 @@ const BranchNode = ({ branch }: { branch: HistoryBranch }) => {
                 >
                     <div className="flex items-center gap-2">
                         <span className="font-mono text-sm font-bold text-[#c9d1d9] max-w-[200px] truncate">{branch.name}</span>
-                        {branch.status === 'ACCEPTED' && <span className="px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400 text-[10px] border border-green-500/30">Merged</span>}
-                        {branch.status === 'REJECTED' && <span className="px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] border border-red-500/30">Rejected</span>}
+                        {branch.status === 'ACCEPTED' && <span className="px-1.5 py-0.5 rounded-full bg-green-500/20 text-green-400 text-[10px] border border-green-500/30">확정</span>}
+                        {branch.status === 'REJECTED' && <span className="px-1.5 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] border border-red-500/30">반려</span>}
                     </div>
                     <div className="flex items-center gap-2 text-xs text-[#8b949e]">
-                        {isLoading ? 'Loading...' : (isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
+                        {isLoading ? '불러오는 중...' : (isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />)}
                     </div>
                 </div>
             </div>
@@ -276,8 +276,8 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                     className="flex-1 p-3 rounded-lg border border-[#a371f7]/30 bg-[#a371f7]/10 hover:bg-[#a371f7]/20 cursor-pointer transition-all"
                 >
                     <div className="flex items-center justify-between">
-                        <span className="text-sm font-bold text-[#a371f7]">Decision Record #{issue.id}</span>
-                        {isLoading ? <span className="text-xs text-[#a371f7] animate-pulse">Loading...</span> : (isExpanded ? <ChevronDown size={14} className="text-[#a371f7]" /> : <ChevronRight size={14} className="text-[#a371f7]" />)}
+                        <span className="text-sm font-bold text-[#a371f7]">결정문 #{issue.id}</span>
+                        {isLoading ? <span className="text-xs text-[#a371f7] animate-pulse">불러오는 중...</span> : (isExpanded ? <ChevronDown size={14} className="text-[#a371f7]" /> : <ChevronRight size={14} className="text-[#a371f7]" />)}
                     </div>
                 </div>
             </div>
@@ -290,19 +290,19 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                     <div className="space-y-4 relative z-10 text-sm">
                         {/* Issue Name */}
                         <div>
-                            <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold">Issue</span>
+                            <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold">안건</span>
                             <div className="text-white font-medium text-lg mt-1">{decisionData.issueName}</div>
                         </div>
 
                         <div className="p-3 bg-[#30363d]/20 rounded-lg border border-[#30363d]/50">
-                            <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold block mb-1">Decider</span>
+                            <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold block mb-1">결정자</span>
                             <div className="text-blue-400 font-bold">{decisionData.decider}</div>
                         </div>
 
                         {/* Decision Reason */}
                         {decisionData.decisionReason && (
                             <div className="bg-[#30363d]/30 p-3 rounded-lg border border-[#30363d]">
-                                <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold block mb-2">Detailed Reason</span>
+                                <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold block mb-2">결정 이유</span>
                                 <div className="text-[#c9d1d9] leading-relaxed whitespace-pre-wrap">{decisionData.decisionReason}</div>
                             </div>
                         )}
@@ -311,7 +311,7 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                         {decisionData.decisionOpinion && decisionData.decisionOpinion.length > 0 && (
                             <div>
                                 <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold flex items-center gap-1 mb-2">
-                                    <ListChecks size={12} /> Decision Opinions
+                                    <ListChecks size={12} /> 결정 의견
                                 </span>
                                 <div className="space-y-1">
                                     {decisionData.decisionOpinion.map((opinion, i) => (
@@ -328,7 +328,7 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                         {decisionData.prReason && decisionData.prReason.length > 0 && (
                             <div>
                                 <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold flex items-center gap-1 mb-2">
-                                    <Rocket size={12} /> PR Context
+                                    <Rocket size={12} /> 결정 제안 근거
                                 </span>
                                 <div className="space-y-1">
                                     {decisionData.prReason.map((reason, i) => (
@@ -345,7 +345,7 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                         {decisionData.todos && decisionData.todos.length > 0 && (
                             <div>
                                 <span className="text-[#8b949e] text-xs uppercase tracking-wider font-bold flex items-center gap-1 mb-2">
-                                    <CheckCircle2 size={12} /> Action Items
+                                    <CheckCircle2 size={12} /> 할 일
                                 </span>
                                 <div className="space-y-1">
                                     {decisionData.todos.map((todo, i) => (
@@ -362,13 +362,13 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                         {(aiData.summary || aiData.commits.length > 0) && (
                             <div className="bg-purple-500/5 p-4 rounded-lg border border-purple-500/20 mt-2">
                                 <span className="text-purple-400 text-xs uppercase tracking-wider font-bold flex items-center gap-2 mb-3">
-                                    <Sparkles size={12} /> AI Meeting Summary
+                                    <Sparkles size={12} /> AI 회의 요약
                                 </span>
 
                                 {aiData.summary && (
                                     <div className="mb-4 p-3 rounded bg-[#a371f7]/10 border border-[#a371f7]/20">
                                         <h4 className="text-[#a371f7] text-[10px] font-bold uppercase mb-2 flex items-center gap-1 border-b border-[#a371f7]/20 pb-1">
-                                            <ListTodo size={12} /> Summary
+                                            <ListTodo size={12} /> 요약
                                         </h4>
                                         {aiData.summary.includes('-') ? (
                                             <ul className="space-y-1">
@@ -437,7 +437,7 @@ const IssueNode = ({ issue }: { issue: HistoryIssue }) => {
                     <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-bold px-2 py-0.5 rounded-full border"
                             style={{ borderColor: statusInfo.color, color: statusInfo.color, backgroundColor: `${statusInfo.color}10` }}>
-                            {issue.status}
+                            {issue.status === 'CLOSED' ? '종료' : issue.status === 'IN_REVIEW' ? '검토 중' : '진행 중'}
                         </span>
                         <span className="text-xs text-[#8b949e]">#{issue.id}</span>
                     </div>
@@ -486,7 +486,7 @@ const GitGraph = ({ meetingName, issues }: GitGraphProps) => {
                         <Flag size={20} className="text-black" />
                     </div>
                     <div>
-                        <div className="text-xs font-bold text-[#8b949e] uppercase tracking-widest">Repository Start</div>
+                        <div className="text-xs font-bold text-[#8b949e] uppercase tracking-widest">기록 시작</div>
                         <h1 className="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-white to-[#8b949e]">
                             {meetingName}
                         </h1>
@@ -498,7 +498,7 @@ const GitGraph = ({ meetingName, issues }: GitGraphProps) => {
             <div className="relative z-10">
                 {issues.length === 0 ? (
                     <div className="py-20 text-center text-[#8b949e] border-2 border-dashed border-[#30363d] rounded-2xl mx-10 bg-[#161b22]/50">
-                        <p>No history events recorded yet.</p>
+                        <p>아직 기록된 히스토리가 없습니다.</p>
                     </div>
                 ) : (
                     issues.map((issue) => (
@@ -515,7 +515,7 @@ const GitGraph = ({ meetingName, issues }: GitGraphProps) => {
                         <div className="w-4 h-4 bg-[#0d1117] rounded-sm"></div>
                     </div>
                     <div>
-                        <div className="text-xs font-bold text-[#f85149] uppercase tracking-widest">End of History</div>
+                        <div className="text-xs font-bold text-[#f85149] uppercase tracking-widest">히스토리 끝</div>
                     </div>
                 </div>
             </div>

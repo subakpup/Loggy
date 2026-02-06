@@ -93,13 +93,13 @@ export const CreatePRModal = ({
                 branches: selectedBranchIds,
                 prReason: validReasons
             });
-            onSuccess({ message: 'PR Created' });
+            onSuccess({ message: '결정 제안 생성됨' });
             onClose();
             // Reset form
             setPrReasons(['']);
         } catch (error) {
             console.error("Failed to create PR:", error);
-            alert("PR 생성에 실패했습니다.");
+            alert("결정 제안 생성에 실패했습니다.");
         } finally {
             setIsSubmitting(false);
         }
@@ -127,8 +127,8 @@ export const CreatePRModal = ({
                             <GitPullRequest size={20} />
                         </div>
                         <div>
-                            <h2 className="text-lg font-bold text-white">Create Pull Request</h2>
-                            <p className="text-xs text-[#8b949e]">Review and merge {selectedBranchIds.length} branches into main discussion</p>
+                            <h2 className="text-lg font-bold text-white">결정 제안 만들기</h2>
+                            <p className="text-xs text-[#8b949e]">{selectedBranchIds.length}개의 의견을 검토하고 메인 토론에 반영합니다</p>
                         </div>
                     </div>
                     <button onClick={onClose} className="p-2 text-[#8b949e] hover:text-white rounded-lg hover:bg-[#30363d] transition-colors">
@@ -142,7 +142,7 @@ export const CreatePRModal = ({
                     <div className="w-1/2 p-6 overflow-y-auto border-r border-[#30363d]">
                         <div className="space-y-6">
                             <div>
-                                <label className="block text-xs font-bold text-[#8b949e] uppercase mb-2">Target Issue</label>
+                                <label className="block text-xs font-bold text-[#8b949e] uppercase mb-2">대상 안건</label>
                                 <div className="p-3 bg-[#0d1117] border border-[#30363d] rounded-lg text-[#c9d1d9] font-medium flex items-center gap-2">
                                     <span className="text-[#8b949e]">#{issueDetail.id}</span>
                                     {issueDetail.name}
@@ -151,7 +151,7 @@ export const CreatePRModal = ({
 
                             <div>
                                 <label className="block text-xs font-bold text-[#8b949e] uppercase mb-2">
-                                    Proposal Opinions <span className="text-[#f78166]">*</span>
+                                    제안 근거 <span className="text-[#f78166]">*</span>
                                 </label>
                                 <div className="space-y-3">
                                     {prReasons.map((reason, index) => (
@@ -169,7 +169,7 @@ export const CreatePRModal = ({
                                                 <button
                                                     onClick={() => removeReasonField(index)}
                                                     className="p-2.5 text-[#f78166] hover:bg-[#da3633]/20 hover:text-[#ff7b72] rounded-lg opacity-0 group-hover:opacity-100 transition-all border border-transparent hover:border-[#da3633]/50"
-                                                    title="Remove reason"
+                                                    title="의견 제거"
                                                 >
                                                     <Trash2 size={18} />
                                                 </button>
@@ -180,7 +180,7 @@ export const CreatePRModal = ({
                                         onClick={addReasonField}
                                         className="w-full py-2.5 border border-dashed border-[#30363d] rounded-lg text-sm text-[#8b949e] hover:text-[#58a6ff] hover:border-[#58a6ff] hover:bg-[#1f6feb]/10 transition-all flex items-center justify-center gap-2"
                                     >
-                                        <Plus size={16} /> Add Opinion
+                                        <Plus size={16} /> 근거 추가
                                     </button>
                                 </div>
                             </div>
@@ -192,7 +192,7 @@ export const CreatePRModal = ({
                         <div className="p-4 border-b border-[#30363d] bg-[#161b22]/80 backdrop-blur-sm sticky top-0 z-10">
                             <h3 className="text-sm font-bold text-[#c9d1d9] flex items-center gap-2">
                                 <GitPullRequest size={16} className="text-[#a371f7]" />
-                                Selected Branches
+                                선택한 의견
                                 <span className="bg-[#30363d] text-[#8b949e] text-xs px-2 py-0.5 rounded-full">{selectedBranchIds.length}</span>
                             </h3>
                         </div>
@@ -212,9 +212,9 @@ export const CreatePRModal = ({
                                             <div className="px-4 py-3 bg-[#21262d] border-b border-[#30363d] flex justify-between items-center">
                                                 <div className="flex items-center gap-2">
                                                     <GitCommit size={16} className="text-[#8b949e]" />
-                                                    <span className="font-bold text-sm text-[#c9d1d9]">{branch?.name || `Branch #${branchId}`}</span>
+                                                    <span className="font-bold text-sm text-[#c9d1d9]">{branch?.name || `의견 #${branchId}`}</span>
                                                 </div>
-                                                <span className="text-xs text-[#8b949e]">{commits.length} commits</span>
+                                                <span className="text-xs text-[#8b949e]">{commits.length} 핵심 발언</span>
                                             </div>
 
                                             <div className="divide-y divide-[#30363d]">
@@ -224,14 +224,14 @@ export const CreatePRModal = ({
                                                         return (
                                                             <div key={idx} className="p-3 hover:bg-[#0d1117] transition-colors flex gap-3 text-sm">
                                                                 <div className={`mt-0.5 w-max px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1 h-fit ${style.bg} ${style.border} ${style.text}`}>
-                                                                    {style.icon} {commit.chatType}
+                                                                    {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '의견' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
                                                                 </div>
                                                                 <div className="flex-1 min-w-0">
                                                                     <div className="text-[#c9d1d9] break-words leading-relaxed">{commit.content}</div>
                                                                     <div className="text-xs text-[#8b949e] mt-1 flex items-center gap-2">
                                                                         <span className="font-medium text-[#c9d1d9]">{commit.userId}</span>
                                                                         <span>•</span>
-                                                                        <span>{commit.sendAt ? new Date(commit.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Just now'}</span>
+                                                                        <span>{commit.sendAt ? new Date(commit.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '방금'}</span>
                                                                     </div>
                                                                 </div>
                                                             </div>
@@ -239,7 +239,7 @@ export const CreatePRModal = ({
                                                     })
                                                 ) : (
                                                     <div className="p-8 text-center text-sm text-[#8b949e] italic">
-                                                        No commits found in this branch
+                                                        이 의견에 핵심 발언이 없습니다
                                                     </div>
                                                 )}
                                             </div>
@@ -258,7 +258,7 @@ export const CreatePRModal = ({
                         className="px-4 py-2 rounded-lg text-sm font-medium text-[#c9d1d9] hover:text-white hover:bg-[#30363d] transition-colors"
                         disabled={isSubmitting}
                     >
-                        Cancel
+                        취소
                     </button>
                     <button
                         onClick={handleSubmit}
@@ -268,12 +268,12 @@ export const CreatePRModal = ({
                         {isSubmitting ? (
                             <>
                                 <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white"></div>
-                                Creating...
+                                생성 중...
                             </>
                         ) : (
                             <>
                                 <GitPullRequest size={16} />
-                                Create Pull Request
+                                결정 제안 만들기
                             </>
                         )}
                     </button>

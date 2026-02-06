@@ -130,7 +130,7 @@ const DecisionPage = () => {
          <div className="flex h-screen items-center justify-center bg-[#0d1117] text-[#c9d1d9]">
             <div className="flex flex-col items-center gap-4">
                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[#58a6ff]"></div>
-               <p className="text-sm font-medium animate-pulse">Loading Decision Record...</p>
+               <p className="text-sm font-medium animate-pulse">결정문 불러오는 중...</p>
             </div>
          </div>
       );
@@ -140,8 +140,8 @@ const DecisionPage = () => {
       return (
          <div className="flex h-screen items-center justify-center bg-[#0d1117] text-[#c9d1d9]">
             <div className="text-center">
-               <h2 className="text-xl font-bold mb-2">Record Not Found</h2>
-               <button onClick={() => navigate(-1)} className="text-[#58a6ff] hover:underline text-sm">Go Back</button>
+               <h2 className="text-xl font-bold mb-2">결정문을 찾을 수 없습니다</h2>
+               <button onClick={() => navigate(-1)} className="text-[#58a6ff] hover:underline text-sm">뒤로가기</button>
             </div>
          </div>
       );
@@ -161,21 +161,21 @@ const DecisionPage = () => {
             {/* Header / Breadcrumbs - Consistent with Issue.tsx */}
             <header className="h-16 px-8 flex items-center justify-between backdrop-blur-sm bg-transparent border-b border-[#30363d]/30 relative z-50 shrink-0">
                <nav className="flex items-center text-sm text-[#8b949e]">
-                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">Main</span>
+                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">메인</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span onClick={() => navigate(`/team/${teamId}`)} className="hover:text-white cursor-pointer transition-colors">{teamName}</span>
                   <ChevronRight size={16} className="mx-2" />
-                  <span onClick={() => navigate(`/team/${teamId}/meeting/${meetingId}`)} className="hover:text-white cursor-pointer transition-colors">{meeting?.name || 'Meeting'}</span>
+                  <span onClick={() => navigate(`/team/${teamId}/meeting/${meetingId}`)} className="hover:text-white cursor-pointer transition-colors">{meeting?.name || '회의'}</span>
                   <ChevronRight size={16} className="mx-2" />
-                  <span className="font-bold text-white truncate max-w-[200px]">Decision: {record.issueName}</span>
+                  <span className="font-bold text-white truncate max-w-[200px]">결정: {record.issueName}</span>
                </nav>
 
                <div className="flex items-center gap-2">
                   <button className="px-3 py-1.5 text-xs font-bold text-[#c9d1d9] bg-[#21262d] border border-[#30363d] rounded-md hover:bg-[#30363d] flex items-center gap-2 transition-colors">
-                     <Printer size={14} /> Print
+                     <Printer size={14} /> 인쇄
                   </button>
                   <button className="px-3 py-1.5 text-xs font-bold text-white bg-[#238636] border border-[#238636] rounded-md hover:bg-[#2ea043] flex items-center gap-2 transition-colors shadow-sm">
-                     <Download size={14} /> Export
+                     <Download size={14} /> 내보내기
                   </button>
                </div>
             </header>
@@ -193,10 +193,10 @@ const DecisionPage = () => {
                            </h1>
                            <div className="flex items-center gap-3 text-sm">
                               <span className="bg-[#238636] text-white px-2 py-0.5 rounded-full text-xs font-bold border border-[rgba(255,255,255,0.1)] flex items-center gap-1">
-                                 <CheckCircle2 size={12} /> Decided
+                                 <CheckCircle2 size={12} /> 의사결정 완료
                               </span>
                               <span className="text-[#8b949e]">
-                                 Decision created <span title={new Date(record.createdAt).toLocaleString()} className="hover:underline cursor-help">{new Date(record.createdAt).toLocaleDateString()}</span> by <span className="text-[#c9d1d9] font-semibold">{record.decider}</span>
+                                 <span title={new Date(record.createdAt).toLocaleString()} className="hover:underline cursor-help">{new Date(record.createdAt).toLocaleDateString()}</span>에 <span className="text-[#c9d1d9] font-semibold">{record.decider}</span>님이 결정문을 작성함
                               </span>
                            </div>
                         </div>
@@ -213,7 +213,7 @@ const DecisionPage = () => {
                         <section className="relative pl-8 border-l-2 border-[#30363d]">
                            <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#1f6feb] border-4 border-[#0d1117]"></div>
                            <h2 className="text-lg font-bold text-[#c9d1d9] mb-3 flex items-center gap-2">
-                              Decision Reason
+                              결정 이유
                            </h2>
                            <div className="text-[#c9d1d9] text-base leading-relaxed overflow-x-auto">
                               <ReactMarkdown
@@ -228,7 +228,7 @@ const DecisionPage = () => {
                         {/* 2. Proposal Context */}
                         <section className="relative pl-8 border-l-2 border-[#30363d]">
                            <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#30363d] border-4 border-[#0d1117]"></div>
-                           <h2 className="text-lg font-bold text-[#c9d1d9] mb-3">Proposal Context</h2>
+                           <h2 className="text-lg font-bold text-[#c9d1d9] mb-3">제안 근거</h2>
                            <div className="prose prose-invert max-w-none">
                               {record.prReason && record.prReason.length > 0 ? (
                                  <ul className="space-y-2 list-disc list-outside ml-4 marker:text-[#8b949e]">
@@ -237,7 +237,7 @@ const DecisionPage = () => {
                                     ))}
                                  </ul>
                               ) : (
-                                 <p className="text-[#8b949e] italic">No proposal context provided.</p>
+                                 <p className="text-[#8b949e] italic">제안 근거가 없습니다.</p>
                               )}
                            </div>
                         </section>
@@ -245,7 +245,7 @@ const DecisionPage = () => {
                         {/* 3. Action Items */}
                         <section className="relative pl-8 border-l-2 border-[#30363d]">
                            <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#f78166] border-4 border-[#0d1117]"></div>
-                           <h2 className="text-lg font-bold text-[#c9d1d9] mb-3">Action Items</h2>
+                           <h2 className="text-lg font-bold text-[#c9d1d9] mb-3">할 일</h2>
                            <div className="bg-[#161b22] border border-[#30363d] rounded-md overflow-hidden">
                               {record.todos && record.todos.length > 0 ? (
                                  <div className="divide-y divide-[#30363d]">
@@ -257,7 +257,7 @@ const DecisionPage = () => {
                                     ))}
                                  </div>
                               ) : (
-                                 <div className="p-4 text-center text-[#8b949e] italic text-sm">No action items.</div>
+                                 <div className="p-4 text-center text-[#8b949e] italic text-sm">할 일이 없습니다.</div>
                               )}
                            </div>
                         </section>
@@ -266,13 +266,13 @@ const DecisionPage = () => {
                         <section className="relative pl-8 border-l-2 border-[#30363d]">
                            <div className="absolute -left-[9px] top-0 w-4 h-4 rounded-full bg-[#a371f7] border-4 border-[#0d1117]"></div>
                            <h2 className="text-lg font-bold text-[#c9d1d9] mb-3 flex items-center gap-2">
-                              AI Meeting Summary <span className="text-xs font-normal text-[#8b949e] border border-[#30363d] rounded-full px-2 py-0.5">Automated</span>
+                              AI 회의 요약 <span className="text-xs font-normal text-[#8b949e] border border-[#30363d] rounded-full px-2 py-0.5">자동 생성</span>
                            </h2>
 
                            {aiSummaryText && (
                               <div className="mb-4 p-4 rounded-md bg-[rgba(163,113,247,0.1)] border border-[rgba(163,113,247,0.2)]">
                                  <h4 className="text-[#a371f7] text-xs font-bold uppercase mb-3 flex items-center gap-2 border-b border-[rgba(163,113,247,0.2)] pb-2">
-                                    <ListTodo size={14} /> Summary
+                                    <ListTodo size={14} /> 요약
                                  </h4>
                                  {aiSummaryText.includes('-') ? (
                                     <ul className="space-y-2">
@@ -300,7 +300,7 @@ const DecisionPage = () => {
                                  <div key={idx} className="flex gap-3 text-sm group">
                                     <div className="flex-shrink-0 w-24 text-right pt-0.5">
                                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8b949e] border border-[#30363d] rounded-md group-hover:text-[#58a6ff] group-hover:border-[#58a6ff]/50 transition-colors">
-                                          {commit.tag}
+                                          {commit.tag === 'INFO' ? '정보' : commit.tag === 'OPINION' ? '의견' : commit.tag === 'QUESTION' ? '질문' : commit.tag === 'TODO' ? '할 일' : commit.tag}
                                        </span>
                                     </div>
                                     <p className="text-[#c9d1d9] leading-relaxed pt-0.5">{commit.content}</p>
@@ -316,7 +316,7 @@ const DecisionPage = () => {
                         {/* Assignee / Decider */}
                         <div className="border-b border-[#30363d] pb-4">
                            <div className="flex items-center justify-between mb-2 group cursor-pointer">
-                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">Decider</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">결정자</h3>
                            </div>
                            <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
                               <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
@@ -329,7 +329,7 @@ const DecisionPage = () => {
                         {/* Labels / Branches */}
                         <div className="border-b border-[#30363d] pb-4">
                            <div className="flex items-center justify-between mb-2 group cursor-pointer">
-                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">Source Branch</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">출처 의견</h3>
                            </div>
                            <div className="flex flex-wrap gap-2">
                               {record.decisionOpinion && record.decisionOpinion.map((branch, idx) => (
@@ -338,7 +338,7 @@ const DecisionPage = () => {
                                  </span>
                               ))}
                               {(!record.decisionOpinion || record.decisionOpinion.length === 0) && (
-                                 <span className="text-[#8b949e] text-sm">None</span>
+                                 <span className="text-[#8b949e] text-sm">없음</span>
                               )}
                            </div>
                         </div>
@@ -346,10 +346,10 @@ const DecisionPage = () => {
                         {/* Milestone / Meeting */}
                         <div className="border-b border-[#30363d] pb-4">
                            <div className="flex items-center justify-between mb-2 group cursor-pointer">
-                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">Meeting</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">회의</h3>
                            </div>
                            <div className="text-sm text-[#c9d1d9]">
-                              <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || 'Unknown Meeting'}</div>
+                              <div className="font-medium truncate" title={meeting?.name}>{meeting?.name || '알 수 없는 회의'}</div>
                               <div className="text-xs text-[#8b949e] mt-0.5">{teamName}</div>
                            </div>
                         </div>
@@ -357,7 +357,7 @@ const DecisionPage = () => {
                         {/* Date info */}
                         <div className="border-b border-[#30363d] pb-4">
                            <div className="flex items-center justify-between mb-2 group">
-                              <h3 className="text-xs font-bold text-[#8b949e]">Date</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e]">날짜</h3>
                            </div>
                            <div className="text-sm text-[#c9d1d9]">
                               {new Date(record.createdAt).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })}
@@ -367,7 +367,7 @@ const DecisionPage = () => {
                         {/* Participants (Mock for visual completeness) */}
                         <div>
                            <div className="flex items-center justify-between mb-2 group">
-                              <h3 className="text-xs font-bold text-[#8b949e]">Participants</h3>
+                              <h3 className="text-xs font-bold text-[#8b949e]">참석자</h3>
                               <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">1</span>
                            </div>
                            <div className="flex -space-x-1 overflow-hidden p-1">

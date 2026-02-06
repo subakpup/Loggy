@@ -113,7 +113,7 @@ const DirectMessage = () => {
                   const profile = await getUserProfile(friendId);
                   setFriendInfo({ id: friendId, displayName: profile.displayName });
                } catch {
-                  setFriendInfo({ id: friendId, displayName: 'User' });
+                  setFriendInfo({ id: friendId, displayName: '사용자' });
                }
             }
          } catch (error) {
@@ -289,7 +289,7 @@ const DirectMessage = () => {
             {!friendId ? (
                <div className="flex-1 flex flex-col max-w-3xl mx-auto w-full p-6">
                   <h2 className="text-2xl font-bold text-white mb-6 flex items-center gap-2">
-                     Direct Messages
+                     다이렉트 메시지
                      <span className="text-sm font-normal text-[#8b949e] bg-[#30363d] px-2 py-0.5 rounded-full">{dmSessions.length}</span>
                   </h2>
 
@@ -375,7 +375,7 @@ const DirectMessage = () => {
                            </div>
                            <div>
                               <div className="font-bold text-white leading-tight">
-                                 {friendInfo?.displayName || 'Loading...'}
+                           {friendInfo?.displayName || '불러오는 중...'}
                               </div>
                            </div>
                         </div>
@@ -431,8 +431,8 @@ const DirectMessage = () => {
                            senderId: msg.senderId,
                            sendAt: msg.sendAt,
                            user: msg.senderId === currentUser?.id
-                              ? { name: currentUser?.name || 'Me', avatarColor: 'bg-gradient-to-br from-[#1f6feb] to-[#58a6ff]' }
-                              : { name: friendInfo?.displayName || 'Friend', avatarColor: 'bg-gradient-to-br from-[#a371f7] to-[#d2a8ff]' }
+                              ? { name: currentUser?.name || '나', avatarColor: 'bg-gradient-to-br from-[#1f6feb] to-[#58a6ff]' }
+                              : { name: friendInfo?.displayName || '친구', avatarColor: 'bg-gradient-to-br from-[#a371f7] to-[#d2a8ff]' }
                         } as ChatMessage))}
                         currentUserId={currentUser?.id || 0}
                         showAvatars={true}
