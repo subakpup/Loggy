@@ -78,7 +78,6 @@ public class SecurityConfig {
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**","/swagger-ui.html").permitAll()
                         // 그 외 모든 요청은 JWT 인증 필요
                         .requestMatchers("/ws/**").permitAll()
-                        .requestMatchers("/api/v1/teams/**").permitAll()
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
                 )
