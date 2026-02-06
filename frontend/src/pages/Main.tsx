@@ -5,6 +5,7 @@ import { Bell, Plus, Search, GitPullRequest, Monitor, LayoutGrid, Zap, Users } f
 import { CreateTeamModal } from '../components/team';
 import { Sidebar } from '../components/layout';
 import { NotificationDropdown } from '../components/common';
+import { getDashboardSummary } from '../api/dashboard';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
 import { useNotificationContext } from '../contexts/NotificationContext';
@@ -33,6 +34,9 @@ const MainPage = () => {
    const [isNotiOpen, setIsNotiOpen] = useState(false);
    const [isCreateTeamModalOpen, setIsCreateTeamModalOpen] = useState(false);
    const [searchTerm, setSearchTerm] = useState("");
+   const [openIssueCount, setOpenIssueCount] = useState(0);
+   const [pendingReviewCount, setPendingReviewCount] = useState(0);
+   const [statsLoading, setStatsLoading] = useState(false);
 
    // 검색 필터링된 팀 목록
    const filteredTeams = teams.filter(team =>
@@ -43,6 +47,30 @@ const MainPage = () => {
    useEffect(() => {
       refreshNotifications();
    }, [refreshNotifications]);
+
+   // Load dashboard summary from backend
+   useEffect(() => {
+      let cancelled = false;
+
+      const loadSummary = async () => {
+         if (!user) return;
+         setStatsLoading(true);
+         try {
+            const summary = await getDashboardSummary();
+            if (!cancelled) {
+               setOpenIssueCount(summary.openIssueCount);
+               setPendingReviewCount(summary.pendingReviewCount);
+            }
+         } catch (error) {
+            console.error('Failed to load dashboard summary:', error);
+         } finally {
+            if (!cancelled) setStatsLoading(false);
+         }
+      };
+
+      loadSummary();
+      return () => { cancelled = true; };
+   }, [user?.id, teams.length]);
 
    // Handlers using Context
    const handleMarkAsRead = async (id: number) => {
@@ -174,13 +202,13 @@ const MainPage = () => {
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#a371f7]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#a371f7]/20 text-[#a371f7] group-hover:scale-110 transition-transform"><Zap size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">12</div><div className="text-xs text-[#8b949e] font-medium uppercase">전체 안건</div></div>
+                        <div><div className="text-2xl font-bold text-white">{statsLoading ? '...' : openIssueCount}</div><div className="text-xs text-[#8b949e] font-medium uppercase">진행중인 안건</div></div>
                      </div>
                   </div>
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#3fb950]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#238636]/20 text-[#3fb950] group-hover:scale-110 transition-transform"><GitPullRequest size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">5</div><div className="text-xs text-[#8b949e] font-medium uppercase">검토 대기</div></div>
+                        <div><div className="text-2xl font-bold text-white">{pendingReviewCount}</div><div className="text-xs text-[#8b949e] font-medium uppercase">검토 대기</div></div>
                      </div>
                   </div>
                </div>
