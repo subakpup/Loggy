@@ -425,7 +425,7 @@ const IssuePage = () => {
    const getTagLabel = (type: CommitType) => {
       switch (type) {
          case 'INFO': return '정보';
-         case 'OPINION': return '의견';
+         case 'OPINION': return '입장';
          case 'QUESTION': return '질문';
          case 'ANSWER': return '답변';
          case 'TODO': return '할 일';
