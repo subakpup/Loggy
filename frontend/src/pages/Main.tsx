@@ -202,7 +202,7 @@ const MainPage = () => {
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#a371f7]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#a371f7]/20 text-[#a371f7] group-hover:scale-110 transition-transform"><Zap size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">{statsLoading ? '...' : openIssueCount}</div><div className="text-xs text-[#8b949e] font-medium uppercase">진행중인 안건</div></div>
+                        <div><div className="text-2xl font-bold text-white">{statsLoading ? '...' : openIssueCount}</div><div className="text-xs text-[#8b949e] font-medium uppercase">진행 중인 안건</div></div>
                      </div>
                   </div>
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#3fb950]/50 transition-colors group">
