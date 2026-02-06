@@ -6,4 +6,4 @@ export * from './team';
 export * from './meeting';
 export * from './notification';
 export * from './user';
-
+export * from './dashboard';
