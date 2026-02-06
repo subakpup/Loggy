@@ -7,7 +7,8 @@ import type {
     ChatType,
     DecisionRecord,
     ProposalHistory,
-    BranchDetailResponse
+    BranchDetailResponse,
+    IssueDetailResponse
 } from '../../api/history';
 import { getHistoryBranchDetail, getHistoryIssueDetail } from '../../api/history';
 
@@ -415,6 +416,25 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
 
 // 이슈 노드
 const IssueNode = ({ issue }: { issue: HistoryIssue }) => {
+    const [isExpanded, setIsExpanded] = useState(false);
+    const [issueDetail, setIssueDetail] = useState<IssueDetailResponse | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
+
+    const handleToggle = useCallback(async () => {
+        if (!isExpanded && !issueDetail) {
+            setIsLoading(true);
+            try {
+                const data = await getHistoryIssueDetail(issue.id);
+                setIssueDetail(data);
+            } catch (e) {
+                console.error('Failed to load issue detail', e);
+            } finally {
+                setIsLoading(false);
+            }
+        }
+        setIsExpanded(!isExpanded);
+    }, [isExpanded, issueDetail, issue.id]);
+
     const statusInfo = issue.status === 'CLOSED'
         ? { color: '#8b949e', icon: CheckCircle2 }
         : issue.status === 'IN_REVIEW'
@@ -436,7 +456,7 @@ const IssueNode = ({ issue }: { issue: HistoryIssue }) => {
                     <div className="absolute inset-0 bg-gradient-to-br from-white/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity"></div>
                     <statusInfo.icon size={24} style={{ color: statusInfo.color }} />
                 </div>
-                <div>
+                <div className="flex-1">
                     <div className="flex items-center gap-2 mb-1">
                         <span className="text-xs font-bold px-2 py-0.5 rounded-full border"
                             style={{ borderColor: statusInfo.color, color: statusInfo.color, backgroundColor: `${statusInfo.color}10` }}>
@@ -446,7 +466,38 @@ const IssueNode = ({ issue }: { issue: HistoryIssue }) => {
                     </div>
                     <h3 className="text-xl font-bold text-white tracking-tight">{issue.name}</h3>
                 </div>
+                <button
+                    onClick={handleToggle}
+                    className="p-2 rounded-lg border border-[#30363d] bg-[#161b22]/80 hover:bg-[#30363d]/30 transition-all text-[#8b949e] hover:text-white"
+                    aria-label="Toggle issue commit chats"
+                >
+                    {isLoading ? (
+                        <span className="text-[10px]">...</span>
+                    ) : isExpanded ? (
+                        <ChevronDown size={16} />
+                    ) : (
+                        <ChevronRight size={16} />
+                    )}
+                </button>
             </div>
+
+            {/* Issue Commit Chats */}
+            {isExpanded && (
+                <div className="mt-2 relative">
+                    <div className="absolute left-[34px] top-0 bottom-4 w-[2px] bg-[#30363d]/20"></div>
+                    <div className="pl-6">
+                        {isLoading ? (
+                            <div className="text-xs text-[#8b949e] py-2">커밋 채팅 불러오는 중...</div>
+                        ) : issueDetail && issueDetail.commitChats.length > 0 ? (
+                            issueDetail.commitChats.map((chat) => (
+                                <CommitNode key={chat.id} chat={chat} />
+                            ))
+                        ) : (
+                            <div className="text-xs text-[#8b949e] py-2">커밋 채팅이 없습니다.</div>
+                        )}
+                    </div>
+                </div>
+            )}
 
             {/* Children Container */}
             <div className="pl-6 space-y-1">
