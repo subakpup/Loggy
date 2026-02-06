@@ -118,7 +118,7 @@ export const CreateIssueModal = ({
                         <div className="p-1.5 rounded-lg bg-[#1f6feb]/20 text-[#58a6ff]">
                             <FileText size={18} />
                         </div>
-                        Create New Issue
+                        새 안건 만들기
                     </h3>
                     <button
                         onClick={handleClose}
@@ -133,7 +133,7 @@ export const CreateIssueModal = ({
                     {/* Name Input */}
                     <div className="space-y-2">
                         <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
-                            Issue Name
+                            안건 이름
                             <span className={`text-xs ${name.length > 200 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
                                 {name.length}/200
                             </span>
@@ -143,7 +143,7 @@ export const CreateIssueModal = ({
                             value={name}
                             onChange={(e) => setName(e.target.value)}
                             maxLength={200}
-                            placeholder="Briefly describe the issue"
+                            placeholder="안건을 간단히 설명해 주세요"
                             className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] transition-colors"
                             autoFocus
                             required
@@ -153,7 +153,7 @@ export const CreateIssueModal = ({
                     {/* Detail Input */}
                     <div className="space-y-2">
                         <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
-                            Details
+                            상세 내용
                             <span className={`text-xs ${detail.length > 200 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
                                 {detail.length}/200
                             </span>
@@ -162,7 +162,7 @@ export const CreateIssueModal = ({
                             value={detail}
                             onChange={(e) => setDetail(e.target.value)}
                             maxLength={200}
-                            placeholder="Add more context..."
+                            placeholder="추가 설명을 입력하세요..."
                             rows={3}
                             className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] transition-colors resize-none"
                             required
@@ -173,7 +173,7 @@ export const CreateIssueModal = ({
                         {/* Parent Issue Select */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[#c9d1d9]">
-                                Parent Issue <span className="text-[#8b949e] font-normal text-xs">(Optional)</span>
+                                상위 안건 <span className="text-[#8b949e] font-normal text-xs">(선택)</span>
                             </label>
                             <div className="relative">
                                 <select
@@ -181,7 +181,7 @@ export const CreateIssueModal = ({
                                     onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}
                                     className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
                                 >
-                                    <option value="">None (Top-level)</option>
+                                    <option value="">없음 (최상위)</option>
                                     {flattenedIssues.map((issue) => (
                                         <option key={issue.id} value={issue.id}>
                                             {'\u00A0\u00A0'.repeat(issue.depth)}{issue.depth > 0 ? '└ ' : ''}{issue.name}
@@ -195,7 +195,7 @@ export const CreateIssueModal = ({
                         {/* Maintainer Select */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[#c9d1d9]">
-                                Maintainer <span className="text-[#8b949e] font-normal text-xs">(Optional)</span>
+                                결정권자 <span className="text-[#8b949e] font-normal text-xs">(선택)</span>
                             </label>
                             <div className="relative">
                                 <select
@@ -203,7 +203,7 @@ export const CreateIssueModal = ({
                                     onChange={(e) => setMaintainerId(e.target.value ? Number(e.target.value) : null)}
                                     className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
                                 >
-                                    <option value="">Unassigned</option>
+                                    <option value="">미지정</option>
                                     {members.map((member) => (
                                         <option key={member.userId} value={member.userId}>
                                             {member.displayName}
@@ -222,14 +222,14 @@ export const CreateIssueModal = ({
                             onClick={handleClose}
                             className="px-4 py-2 text-sm font-medium text-[#c9d1d9] bg-[#21262d] border border-[#30363d] rounded-lg hover:bg-[#30363d] transition-colors"
                         >
-                            Cancel
+                            취소
                         </button>
                         <button
                             type="submit"
                             disabled={isLoading || !name.trim() || !detail.trim()}
                             className="px-4 py-2 text-sm font-bold text-white bg-[#238636] border border-[#238636]/50 rounded-lg hover:bg-[#2ea043] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
-                            {isLoading ? 'Creating...' : 'Create Issue'}
+                            {isLoading ? '생성 중...' : '안건 만들기'}
                         </button>
                     </div>
                 </form>

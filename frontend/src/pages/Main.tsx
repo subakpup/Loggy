@@ -118,9 +118,9 @@ const MainPage = () => {
             <header className="h-16 px-8 flex items-center justify-between backdrop-blur-sm bg-transparent relative z-50">
                <div>
                   <h1 className="text-xl font-bold text-white flex items-center gap-2">
-                     Hello, {user?.name || 'User'} <span className="text-2xl">👋</span>
+                     안녕하세요, {user?.name || 'User'}님 <span className="text-2xl">👋</span>
                   </h1>
-                  <p className="text-xs text-[#8b949e]">Here's what's happening in your universe today.</p>
+                  <p className="text-xs text-[#8b949e]">오늘 당신의 공간에서 벌어지는 일들을 확인해보세요.</p>
                </div>
 
                <div className="flex items-center gap-4">
@@ -155,7 +155,7 @@ const MainPage = () => {
                      onClick={() => setIsCreateTeamModalOpen(true)}
                      className="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
                   >
-                     <Plus size={16} /> New Team
+                     <Plus size={16} /> 새 팀
                   </button>
                </div>
             </header>
@@ -168,19 +168,19 @@ const MainPage = () => {
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#58a6ff]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#1f6feb]/20 text-[#58a6ff] group-hover:scale-110 transition-transform"><LayoutGrid size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">{teams.length}</div><div className="text-xs text-[#8b949e] font-medium uppercase">Active Teams</div></div>
+                        <div><div className="text-2xl font-bold text-white">{teams.length}</div><div className="text-xs text-[#8b949e] font-medium uppercase">참가중인 팀</div></div>
                      </div>
                   </div>
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#a371f7]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#a371f7]/20 text-[#a371f7] group-hover:scale-110 transition-transform"><Zap size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">12</div><div className="text-xs text-[#8b949e] font-medium uppercase">Total Issues</div></div>
+                        <div><div className="text-2xl font-bold text-white">12</div><div className="text-xs text-[#8b949e] font-medium uppercase">전체 안건</div></div>
                      </div>
                   </div>
                   <div className="bg-[#161b22]/60 border border-[#30363d] p-5 rounded-xl backdrop-blur-md hover:border-[#3fb950]/50 transition-colors group">
                      <div className="flex items-center gap-4">
                         <div className="p-3 rounded-lg bg-[#238636]/20 text-[#3fb950] group-hover:scale-110 transition-transform"><GitPullRequest size={24} /></div>
-                        <div><div className="text-2xl font-bold text-white">5</div><div className="text-xs text-[#8b949e] font-medium uppercase">Pending Reviews</div></div>
+                        <div><div className="text-2xl font-bold text-white">5</div><div className="text-xs text-[#8b949e] font-medium uppercase">검토 대기</div></div>
                      </div>
                   </div>
                </div>
@@ -188,13 +188,13 @@ const MainPage = () => {
                {/* 팀 리스트 섹션 */}
                <div className="mb-4 flex items-center justify-between">
                   <h2 className="text-lg font-bold text-white flex items-center gap-2">
-                     <Monitor size={18} className="text-[#8b949e]" /> Your Teams
+                     <Monitor size={18} className="text-[#8b949e]" /> 내 팀
                   </h2>
                   <div className="relative">
                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" />
                      <input
                         type="text"
-                        placeholder="Search teams..."
+                        placeholder="팀 검색..."
                         className="bg-[#161b22]/80 border border-[#30363d] rounded-full py-1.5 pl-9 pr-4 text-xs text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff]"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
@@ -224,14 +224,14 @@ const MainPage = () => {
 
                               <div className="text-xs text-[#8b949e] flex items-center gap-2">
                                  <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
-                                 Created {team.createdAt ? new Date(team.createdAt).toLocaleDateString() : 'Unknown'}
+                                 생성됨 {team.createdAt ? new Date(team.createdAt).toLocaleDateString() : '알 수 없음'}
                               </div>
                            </div>
 
                            <div className="pt-6 border-t border-[#30363d]/50 flex items-center justify-between">
                               <div className="text-sm text-[#c9d1d9] font-medium flex items-center gap-2">
                                  <Users size={16} className="text-[#8b949e]" />
-                                 {team.memberCount} members
+                                 {team.memberCount}명
                               </div>
                            </div>
                         </div>
@@ -250,12 +250,12 @@ const MainPage = () => {
                            )}
                         </div>
                         <h3 className="text-xl font-bold text-white mb-2">
-                           {searchTerm ? 'No teams match your search' : 'No Teams Found'}
+                           {searchTerm ? '검색 결과가 없습니다' : '팀이 없습니다'}
                         </h3>
                         <p className="text-[#8b949e] text-sm max-w-md mb-8 leading-relaxed">
                            {searchTerm
-                              ? `We couldn't find any teams matching "${searchTerm}". Try different keywords.`
-                              : "You aren't a member of any teams yet. Create a new team to start collaborating with others!"}
+                              ? `"${searchTerm}"에 해당하는 팀을 찾지 못했어요. 다른 키워드를 시도해보세요.`
+                              : "아직 소속된 팀이 없습니다. 새 팀을 만들어 협업을 시작해보세요!"}
                         </p>
 
                         {!searchTerm && (
@@ -265,7 +265,7 @@ const MainPage = () => {
                            >
                               <span className="relative flex items-center gap-2">
                                  <Plus size={20} className="group-hover:rotate-90 transition-transform duration-300" />
-                                 Create New Team
+                                 새 팀 만들기
                               </span>
                            </button>
                         )}

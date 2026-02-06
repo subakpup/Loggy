@@ -49,7 +49,7 @@ export const EditIssueModal = ({ isOpen, onClose, onUpdate, initialName, initial
             <div className="relative w-full max-w-md bg-[#161b22] border border-[#30363d] rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden animate-fade-in-up">
                 {/* Header */}
                 <div className="flex items-center justify-between p-4 border-b border-[#30363d] bg-[#0d1117]/50">
-                    <h3 className="text-lg font-bold text-white">Edit Issue</h3>
+                    <h3 className="text-lg font-bold text-white">안건 수정</h3>
                     <button onClick={onClose} className="text-[#8b949e] hover:text-white transition-colors">
                         <X size={20} />
                     </button>
@@ -58,19 +58,19 @@ export const EditIssueModal = ({ isOpen, onClose, onUpdate, initialName, initial
                 {/* Form */}
                 <form onSubmit={handleSubmit} className="p-6 space-y-4">
                     <div className="space-y-2">
-                        <label className="text-sm font-bold text-[#c9d1d9] ml-1">Issue Name</label>
+                        <label className="text-sm font-bold text-[#c9d1d9] ml-1">안건 이름</label>
                         <Input
-                            placeholder="e.g. Fix login bug"
+                            placeholder="예: 로그인 버그 수정"
                             value={name}
                             onChange={(e: React.ChangeEvent<HTMLInputElement>) => setName(e.target.value)}
                             autoFocus
                         />
                     </div>
                     <div className="space-y-2">
-                        <label className="text-sm font-bold text-[#c9d1d9] ml-1">Detail</label>
+                        <label className="text-sm font-bold text-[#c9d1d9] ml-1">상세 내용</label>
                         <textarea
                             className="w-full h-32 bg-[#0d1117] border border-[#30363d] rounded-lg p-3 text-sm text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#1f6feb] resize-none transition-colors"
-                            placeholder="Describe the issue..."
+                            placeholder="안건을 설명해 주세요..."
                             value={detail}
                             onChange={(e) => setDetail(e.target.value)}
                         />
@@ -78,11 +78,11 @@ export const EditIssueModal = ({ isOpen, onClose, onUpdate, initialName, initial
 
                     <div className="flex justify-end gap-3 pt-2">
                         <Button variant="secondary" onClick={onClose} type="button">
-                            Cancel
+                            취소
                         </Button>
                         <Button variant="primary" type="submit" disabled={!name.trim() || isLoading} className="flex items-center gap-2">
                             <Save size={16} />
-                            {isLoading ? 'Saving...' : 'Save Changes'}
+                            {isLoading ? '저장 중...' : '변경 사항 저장'}
                         </Button>
                     </div>
                 </form>

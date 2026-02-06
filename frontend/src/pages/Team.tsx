@@ -325,7 +325,7 @@ const TeamPage = () => {
             {/* Header */}
             <header className="h-16 px-8 flex items-center justify-between backdrop-blur-sm bg-transparent border-b border-[#30363d]/30 relative z-50">
                <nav className="flex items-center text-sm text-[#8b949e]">
-                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">Main</span>
+                  <span onClick={() => navigate('/main')} className="hover:text-white cursor-pointer transition-colors">메인</span>
                   <ChevronRight size={16} className="mx-2" />
                   <span className="font-bold text-white">{teamName}</span>
                </nav>
@@ -351,7 +351,7 @@ const TeamPage = () => {
                      onClick={() => setIsCreateMeetingModalOpen(true)}
                      className="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg transition-all flex items-center gap-2 h-9"
                   >
-                     <Plus size={16} /> New Meeting
+                     <Plus size={16} /> 새 회의
                   </button>
                </div>
             </header>
@@ -360,13 +360,13 @@ const TeamPage = () => {
             <div className="px-8 border-b border-[#30363d]/30 backdrop-blur-md sticky top-0 z-20 flex justify-between items-center">
                <div className="flex gap-8">
                   <button onClick={() => setActiveTab('meetings')} className={`py-4 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'meetings' ? 'border-[#f78166] text-white' : 'border-transparent text-[#8b949e] hover:text-[#c9d1d9]'}`}>
-                     <MessageSquare size={16} /> Meetings
+                     <MessageSquare size={16} /> 회의
                   </button>
                   <button onClick={() => setActiveTab('members')} className={`py-4 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'members' ? 'border-[#f78166] text-white' : 'border-transparent text-[#8b949e] hover:text-[#c9d1d9]'}`}>
-                     <UserIcon size={16} /> Members
+                     <UserIcon size={16} /> 구성원
                   </button>
                   <button onClick={() => setActiveTab('settings')} className={`py-4 text-sm font-bold border-b-2 transition-colors flex items-center gap-2 ${activeTab === 'settings' ? 'border-[#f78166] text-white' : 'border-transparent text-[#8b949e] hover:text-[#c9d1d9]'}`}>
-                     <Settings size={16} /> Settings
+                     <Settings size={16} /> 설정
                   </button>
                </div>
 
@@ -375,7 +375,7 @@ const TeamPage = () => {
                      <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8b949e]" />
                      <input
                         type="text"
-                        placeholder={activeTab === 'meetings' ? "Search meetings..." : "Search members..."}
+                        placeholder={activeTab === 'meetings' ? "회의 검색..." : "구성원 검색..."}
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
                         className="bg-[#161b22]/80 border border-[#30363d] rounded-full py-1.5 pl-9 pr-4 text-xs text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] w-64 transition-all focus:w-80"
@@ -403,15 +403,15 @@ const TeamPage = () => {
                                     <h3 className="text-xl font-bold text-white group-hover:text-[#58a6ff] transition-colors">{meeting.name}</h3>
                                     {meeting.status === 'STARTED' && (
                                        <span className="bg-[#1f6feb]/20 text-[#58a6ff] text-[10px] font-bold px-2 py-0.5 rounded-full border border-[#1f6feb]/40 flex items-center gap-1 animate-pulse shadow-[0_0_10px_rgba(88,166,255,0.2)]">
-                                          <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> OPEN
+                                          <span className="w-1.5 h-1.5 rounded-full bg-[#58a6ff]"></span> 회의중
                                        </span>
                                     )}
-                                    {meeting.status === 'FINISHED' && <span className="text-[#8b949e] text-xs px-2 py-0.5 rounded-full border border-[#30363d] bg-[#161b22]">Closed</span>}
-                                    {meeting.status === 'CREATED' && <span className="text-[#d29922] text-xs px-2 py-0.5 rounded-full border border-[#d29922]/30 bg-[#d29922]/10">Planned</span>}
+                                    {meeting.status === 'FINISHED' && <span className="text-[#8b949e] text-xs px-2 py-0.5 rounded-full border border-[#30363d] bg-[#161b22]">회의종료</span>}
+                                    {meeting.status === 'CREATED' && <span className="text-[#d29922] text-xs px-2 py-0.5 rounded-full border border-[#d29922]/30 bg-[#d29922]/10">회의예정</span>}
                                  </div>
                                  <div className="text-xs text-[#8b949e] flex items-center gap-2 mt-2">
                                     <span className="w-2 h-2 rounded-full bg-[#30363d]"></span>
-                                    {meeting.participantCount} Participants
+                                    {meeting.participantCount} 참가자
                                  </div>
                               </div>
                            </div>
@@ -430,12 +430,12 @@ const TeamPage = () => {
                               )}
                            </div>
                            <h3 className="text-xl font-bold text-white mb-2">
-                              {searchTerm ? 'No meetings match your search' : 'No Meetings Scheduled'}
+                              {searchTerm ? '검색 결과가 없습니다' : '예정된 회의가 없습니다'}
                            </h3>
                            <p className="text-[#8b949e] text-sm max-w-md mb-8 leading-relaxed">
                               {searchTerm
-                                 ? `We couldn't find any meetings matching "${searchTerm}". Try different keywords.`
-                                 : "There are no meetings scheduled for this team yet. Create a new meeting to start collaborating!"}
+                                 ? `"${searchTerm}"에 해당하는 회의를 찾지 못했어요. 다른 키워드를 시도해보세요.`
+                                 : "이 팀에는 아직 예정된 회의가 없습니다. 새 회의를 만들어 협업을 시작해보세요!"}
                            </p>
 
                            {!searchTerm && (
@@ -445,7 +445,7 @@ const TeamPage = () => {
                               >
                                  <span className="relative flex items-center gap-2">
                                     <Plus size={20} className="group-hover:rotate-90 transition-transform duration-300" />
-                                    Create New Meeting
+                                    새 회의 만들기
                                  </span>
                               </button>
                            )}
@@ -457,12 +457,12 @@ const TeamPage = () => {
                {activeTab === 'members' && (
                   <div className="max-w-4xl mx-auto">
                      <div className="flex justify-between items-center mb-6">
-                        <h2 className="text-xl font-bold text-white">Team Members ({members.length})</h2>
+                        <h2 className="text-xl font-bold text-white">팀 구성원 ({members.length})</h2>
                         <button
                            onClick={() => setIsInviteModalOpen(true)}
                            className="bg-[#238636] hover:bg-[#2ea043] text-white px-4 py-2 rounded-md text-sm font-bold shadow-lg flex items-center gap-2 transition-all"
                         >
-                           <UserPlus size={16} /> Invite Member
+                           <UserPlus size={16} /> 구성원 초대
                         </button>
                      </div>
                      <div className="bg-[#161b22]/60 border border-[#30363d] rounded-xl overflow-hidden backdrop-blur-md">
@@ -473,13 +473,13 @@ const TeamPage = () => {
                                  <div>
                                     <div className="flex items-center gap-2">
                                        <span className="font-bold text-white">{member.displayName}</span>
-                                       {member.role === 'LEADER' && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">LEADER</span>}
+                                       {member.role === 'LEADER' && <span className="text-[10px] bg-[#1f6feb]/20 text-[#58a6ff] px-1.5 py-0.5 rounded border border-[#1f6feb]/40 font-bold">팀장</span>}
                                     </div>
                                     <div className="text-sm text-[#8b949e]">{member.email}</div>
                                  </div>
                               </div>
                               <div className="flex items-center justify-end h-8">
-                                 <div className="text-xs text-[#8b949e] whitespace-nowrap">Joined {new Date(member.joinedAt).toLocaleDateString()}</div>
+                                 <div className="text-xs text-[#8b949e] whitespace-nowrap">참여 {new Date(member.joinedAt).toLocaleDateString()}</div>
 
                                  {/* Only Leader can delete others, and cannot delete themselves */}
                                  {isLeader && member.userId !== user?.id && (
@@ -490,7 +490,7 @@ const TeamPage = () => {
                                              handleRemoveMember(member.userId);
                                           }}
                                           className="text-[#8b949e] hover:text-[#f85149] p-1 rounded-md hover:bg-[#30363d] transition-colors"
-                                          title="Remove Member"
+                                          title="구성원 제거"
                                        >
                                           <Trash2 size={16} />
                                        </button>
@@ -504,7 +504,7 @@ const TeamPage = () => {
                      {/* Pending Invites Section */}
                      {isLeader && pendingInvites.length > 0 && (
                         <div className="mt-6">
-                           <h3 className="text-lg font-bold text-white mb-4">Pending Invites ({pendingInvites.length})</h3>
+                           <h3 className="text-lg font-bold text-white mb-4">대기 중인 초대 ({pendingInvites.length})</h3>
                            <div className="bg-[#161b22]/60 border border-[#30363d] rounded-xl overflow-hidden backdrop-blur-md">
                               {pendingInvites.map((invite) => (
                                  <div key={invite.id} className="group flex items-center justify-between p-4 border-b border-[#30363d] last:border-b-0 hover:bg-[#30363d]/30 transition-colors">
@@ -513,14 +513,14 @@ const TeamPage = () => {
                                        <div>
                                           <div className="flex items-center gap-2">
                                              <span className="font-bold text-white">{invite.targetUserName}</span>
-                                             <span className="text-[10px] bg-[#d29922]/20 text-[#d29922] px-1.5 py-0.5 rounded border border-[#d29922]/40 font-bold">PENDING</span>
+                                             <span className="text-[10px] bg-[#d29922]/20 text-[#d29922] px-1.5 py-0.5 rounded border border-[#d29922]/40 font-bold">대기 중</span>
                                           </div>
-                                          <div className="text-sm text-[#8b949e]">Invited by {invite.inviterName}</div>
+                                          <div className="text-sm text-[#8b949e]">{invite.inviterName}님이 초대함</div>
                                        </div>
                                     </div>
                                     <div className="flex items-center gap-2">
                                        <div className="text-xs text-[#8b949e] whitespace-nowrap">
-                                          Sent {new Date(invite.createdAt).toLocaleDateString()}
+                                          발송 {new Date(invite.createdAt).toLocaleDateString()}
                                        </div>
                                        <button
                                           onClick={(e) => {
@@ -528,7 +528,7 @@ const TeamPage = () => {
                                              handleCancelInvite(invite.id);
                                           }}
                                           className="text-[#8b949e] hover:text-[#f85149] p-1 rounded-md hover:bg-[#30363d] transition-colors"
-                                          title="Cancel Invitation"
+                                          title="초대 취소"
                                        >
                                           <Trash2 size={16} />
                                        </button>
@@ -547,9 +547,9 @@ const TeamPage = () => {
                      {/* Admin Settings (Leader Only) */}
                      {isLeader && (
                         <div className="space-y-4">
-                           <h3 className="text-lg font-bold text-white border-b border-[#30363d] pb-2">Team Management</h3>
+                           <h3 className="text-lg font-bold text-white border-b border-[#30363d] pb-2">팀 관리</h3>
                            <div className="space-y-2">
-                              <label className="block text-sm font-bold text-[#c9d1d9]">Team Name</label>
+                              <label className="block text-sm font-bold text-[#c9d1d9]">팀 이름</label>
                               <div className="flex gap-2">
                                  <input
                                     type="text"
@@ -561,7 +561,7 @@ const TeamPage = () => {
                                     onClick={handleRenameTeam}
                                     className="px-4 py-2 bg-[#21262d] border border-[#30363d] rounded-md text-[#c9d1d9] font-bold hover:bg-[#30363d] hover:text-white transition-colors"
                                  >
-                                    Rename
+                                    이름 변경
                                  </button>
                               </div>
                            </div>
@@ -570,7 +570,7 @@ const TeamPage = () => {
 
                      {/* Danger Zone */}
                      <div className="space-y-4">
-                        <h3 className="text-lg font-bold text-[#f85149] border-b border-[#30363d] pb-2">Danger Zone</h3>
+                        <h3 className="text-lg font-bold text-[#f85149] border-b border-[#30363d] pb-2">주의</h3>
                         <div className="bg-[#161b22]/40 border border-[#f85149]/30 rounded-lg p-4 space-y-4">
 
                            {/* Transfer & Delete (Leader Only) */}
@@ -578,8 +578,8 @@ const TeamPage = () => {
                               <>
                                  <div className="flex items-center justify-between gap-4">
                                     <div className="flex-1">
-                                       <div className="font-bold text-[#c9d1d9]">Transfer Ownership</div>
-                                       <div className="text-sm text-[#8b949e]">Transfer this team to another user.</div>
+                                       <div className="font-bold text-[#c9d1d9]">팀장 위임</div>
+                                       <div className="text-sm text-[#8b949e]">팀장을 다른 사용자에게 위임합니다.</div>
                                     </div>
                                     <div className="flex items-center gap-2">
                                        <select
@@ -587,7 +587,7 @@ const TeamPage = () => {
                                           onChange={(e) => setSelectedNewLeaderId(e.target.value ? Number(e.target.value) : null)}
                                           className="bg-[#0d1117] border border-[#30363d] rounded-md px-3 py-1.5 text-sm text-[#c9d1d9] focus:border-[#58a6ff] focus:ring-1 focus:ring-[#58a6ff] outline-none transition-all min-w-[150px]"
                                        >
-                                          <option value="">Select member</option>
+                                          <option value="">구성원 선택</option>
                                           {members.filter(m => m.userId !== user?.id).map(member => (
                                              <option key={member.userId} value={member.userId}>
                                                 {member.displayName}
@@ -599,7 +599,7 @@ const TeamPage = () => {
                                           disabled={!selectedNewLeaderId}
                                           className="px-4 py-1.5 border border-[#30363d] rounded-md text-[#c9d1d9] text-sm font-bold hover:bg-[#b62324] hover:border-[#b62324] hover:text-white transition-colors disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:border-[#30363d] disabled:hover:text-[#c9d1d9]"
                                        >
-                                          Transfer
+                                          위임
                                        </button>
                                     </div>
                                  </div>
@@ -610,12 +610,12 @@ const TeamPage = () => {
 
                            {/* Leave Team (Visible to All) */}
                            <div className="flex items-center justify-between">
-                              <div><div className="font-bold text-[#c9d1d9]">Leave Team</div><div className="text-sm text-[#8b949e]">Revoke your access to this team.</div></div>
+                              <div><div className="font-bold text-[#c9d1d9]">팀 나가기</div><div className="text-sm text-[#8b949e]">이 팀에 대한 접근 권한을 해제합니다.</div></div>
                               <button
                                  onClick={handleLeaveTeam}
                                  className="px-4 py-1.5 border border-[#30363d] rounded-md text-[#c9d1d9] text-sm font-bold hover:bg-[#b62324] hover:border-[#b62324] hover:text-white transition-colors"
                               >
-                                 Leave Team
+                                 팀 나가기
                               </button>
                            </div>
 
@@ -624,12 +624,12 @@ const TeamPage = () => {
                               <>
                                  <div className="w-full h-[1px] bg-[#30363d]/50"></div>
                                  <div className="flex items-center justify-between">
-                                    <div><div className="font-bold text-[#c9d1d9]">Delete Team</div><div className="text-sm text-[#8b949e]">Permanently remove this team and all its data.</div></div>
+                                    <div><div className="font-bold text-[#c9d1d9]">팀 삭제</div><div className="text-sm text-[#8b949e]">이 팀과 모든 데이터를 영구적으로 삭제합니다.</div></div>
                                     <button
                                        onClick={handleDeleteTeam}
                                        className="px-4 py-1.5 border border-[#f85149]/50 rounded-md text-[#f85149] text-sm font-bold hover:bg-[#b62324] hover:border-[#b62324] hover:text-white transition-colors"
                                     >
-                                       Delete Team
+                                       팀 삭제
                                     </button>
                                  </div>
                               </>

@@ -45,7 +45,7 @@ const BranchPage = () => {
   const numericBranchId = Number(branchId);
 
   const { teams } = useTeams();
-  const teamName = teams.find(t => t.id === Number(paramTeamId))?.name || 'Team';
+  const teamName = teams.find(t => t.id === Number(paramTeamId))?.name || '팀';
   const { user: currentUser } = useAuth();
 
   const [messageInput, setMessageInput] = useState("");
@@ -136,10 +136,10 @@ const BranchPage = () => {
   const messages = useMemo(() => {
     return wsMessages.map((msg, idx) => ({
       id: msg.id ?? msg.seq ?? idx,
-      user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || 'Me') : `User ${msg.userId}`, // Simple User mapping for now
+      user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || '나') : `사용자 ${msg.userId}`, // Simple User mapping for now
       avatarColor: "bg-[#58a6ff]",
       content: msg.content,
-      timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : 'Now',
+      timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '지금',
       type: (msg.chatType as CommitType) || 'NONE'
     }));
   }, [wsMessages, currentUser]);
@@ -190,7 +190,7 @@ const BranchPage = () => {
       <aside className="w-72 flex flex-col border-r border-[#30363d] bg-[#0d1117] hidden lg:flex">
         <div className="flex-1 flex flex-col border-b border-[#30363d] overflow-hidden">
           <div className="p-4 flex justify-between items-center border-b border-[#30363d] bg-[#161b22]">
-            <span className="font-bold text-sm text-[#c9d1d9]">My Teams</span>
+            <span className="font-bold text-sm text-[#c9d1d9]">내 팀</span>
             <button className="text-[#c9d1d9] hover:text-[#58a6ff]"><Plus size={16} /></button>
           </div>
           <div className="flex-1 overflow-y-auto p-2 space-y-1">
@@ -201,7 +201,7 @@ const BranchPage = () => {
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className={`text-sm font-medium truncate ${team.isActive ? 'text-[#c9d1d9]' : 'text-[#8b949e]'}`}>{team.name}</div>
-                  {team.isActive && <div className="text-[10px] text-[#3fb950] flex items-center gap-1"><Circle size={6} fill="currentColor" /> Active Meeting</div>}
+                  {team.isActive && <div className="text-[10px] text-[#3fb950] flex items-center gap-1"><Circle size={6} fill="currentColor" /> 진행 중인 회의</div>}
                 </div>
               </div>
             ))}
@@ -222,13 +222,13 @@ const BranchPage = () => {
             <ChevronRight size={16} className="mx-2 hidden xl:block" />
             <span className="font-semibold text-[#c9d1d9] flex items-center gap-2 px-2 py-1 rounded bg-[#161b22] border border-[#30363d]">
               <GitBranch size={14} className="text-[#a371f7]" />
-              {activeBranch?.name || `Branch #${numericBranchId}`}
+              {activeBranch?.name || `의견 #${numericBranchId}`}
             </span>
           </nav>
 
           <div className="flex items-center gap-2">
             <button className="text-[#c9d1d9] bg-[#21262d] border border-[#30363d] hover:bg-[#30363d] px-3 py-1.5 rounded-md text-xs font-medium flex items-center gap-2 transition-colors">
-              <PenTool size={14} /> Whiteboard
+              <PenTool size={14} /> 화이트보드
             </button>
             <div className="w-px h-4 bg-[#30363d] mx-1"></div>
             <button className="text-[#8b949e] hover:text-[#c9d1d9]"><Settings size={18} /></button>
@@ -255,8 +255,8 @@ const BranchPage = () => {
               <div className="flex items-center gap-3 p-3 rounded-md bg-[rgba(163,113,247,0.1)] border border-[rgba(163,113,247,0.4)] mb-4">
                 <GitBranch size={20} className="text-[#a371f7]" />
                 <div>
-                  <h2 className="text-sm font-bold text-[#c9d1d9]">Branch: {activeBranch?.name || numericBranchId}</h2>
-                  <p className="text-xs text-[#a371f7]">{activeBranch?.description || "Branch Discussion"}</p>
+                  <h2 className="text-sm font-bold text-[#c9d1d9]">의견: {activeBranch?.name || numericBranchId}</h2>
+                  <p className="text-xs text-[#a371f7]">{activeBranch?.description || "의견 토론"}</p>
                 </div>
               </div>
 
@@ -282,7 +282,7 @@ const BranchPage = () => {
                         {isCommit ? (
                           <div className={`rounded-md border ${style.border} bg-[#0d1117] overflow-hidden shadow-sm`}>
                             <div className={`flex items-center gap-2 px-3 py-1.5 text-xs font-bold ${style.bg} ${style.text} border-b ${style.border}`}>
-                              {style.icon} {msg.type}
+                              {style.icon} {msg.type === 'INFO' ? '정보' : msg.type === 'OPINION' ? '의견' : msg.type === 'QUESTION' ? '질문' : msg.type === 'TODO' ? '할 일' : msg.type}
                             </div>
                             <div className="px-3 py-2 text-sm text-[#c9d1d9]">{msg.content}</div>
                           </div>
@@ -313,7 +313,7 @@ const BranchPage = () => {
                           : (isSelected ? `${style.bg} ${style.border} ${style.text} ring-1 ring-offset-1 ring-offset-[#0d1117]` : `bg-[#161b22] text-[#8b949e] border-[#30363d]`)
                         }`}
                     >
-                      {type === 'NONE' ? 'Chat' : type}
+                      {type === 'NONE' ? '채팅' : (type === 'INFO' ? '정보' : type === 'OPINION' ? '의견' : type === 'QUESTION' ? '질문' : type === 'TODO' ? '할 일' : type)}
                     </button>
                   );
                 })}
@@ -323,7 +323,7 @@ const BranchPage = () => {
                   type="text"
                   value={messageInput}
                   onChange={(e) => setMessageInput(e.target.value)}
-                  placeholder={`Message to branch...`}
+                  placeholder={`의견에 메시지 입력...`}
                   className={`w-full bg-[#161b22] border rounded-md py-3 pl-4 pr-12 text-sm text-[#c9d1d9] focus:outline-none transition-all placeholder-[#8b949e]
                     ${selectedTag !== 'NONE' ? `border-${getTagStyle(selectedTag).text.split('-')[1]} focus:ring-1` : 'border-[#30363d] focus:border-[#58a6ff] focus:ring-[#58a6ff]'}`}
                 />
@@ -338,10 +338,10 @@ const BranchPage = () => {
           <aside className="w-80 border-l border-[#30363d] bg-[#0d1117] flex flex-col hidden md:flex">
             <div className="p-3 border-b border-[#30363d] flex justify-between items-center bg-[#161b22]">
               <button className="text-[#8b949e] hover:text-[#c9d1d9] flex items-center gap-1 text-xs px-2 py-1 rounded hover:bg-[#21262d]">
-                <ArrowLeft size={12} /> Back
+                <ArrowLeft size={12} /> 뒤로
               </button>
               <span className="text-xs font-bold text-[#c9d1d9] flex items-center gap-2">
-                <History size={14} /> COMMITS
+                <History size={14} /> 핵심 발언
               </span>
             </div>
 
@@ -359,7 +359,7 @@ const BranchPage = () => {
 
                     <div className="flex items-center gap-2 mb-1">
                       <span className={`text-[10px] font-bold px-1.5 rounded border ${style.border} ${style.text} ${style.bg}`}>
-                        {log.type}
+                        {log.type === 'INFO' ? '정보' : log.type === 'OPINION' ? '의견' : log.type === 'QUESTION' ? '질문' : log.type === 'TODO' ? '할 일' : log.type}
                       </span>
                       <span className="text-xs text-[#8b949e] font-mono">{log.hash}</span>
                     </div>
@@ -378,7 +378,7 @@ const BranchPage = () => {
 
               <div className="relative pl-8 pt-2">
                 <div className="absolute left-[3px] top-3 w-1.5 h-1.5 rounded-full bg-[#30363d]"></div>
-                <span className="text-xs text-[#8b949e] italic">Branch created</span>
+                <span className="text-xs text-[#8b949e] italic">의견 생성됨</span>
               </div>
 
             </div>
