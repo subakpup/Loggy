@@ -17,6 +17,7 @@ import { useIssueStatusEvents } from '../hooks/useIssueStatusEvents';
 import { useAuth } from '../contexts/AuthContext';
 import { useUI } from '../contexts/UIContext';
 import { getChatHistory } from '../api/chat';
+import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
 
 const IssuePage = () => {
    const navigate = useNavigate();
@@ -58,6 +59,15 @@ const IssuePage = () => {
    const [issueDetail, setIssueDetail] = useState<IssueDetailResponse | null>(null);
    const [branches, setBranches] = useState<BranchResponse[]>([]);
    const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
+
+   const memberAvatarColors = useMemo(() => {
+      return buildAvatarColorMap(meetingDetail?.members, numericMeetingId);
+   }, [meetingDetail, numericMeetingId]);
+
+   const getMemberAvatarColor = useCallback(
+      (userId?: number | string) => getAvatarColor(memberAvatarColors, userId),
+      [memberAvatarColors]
+   );
 
    // Reply State (for QUESTION -> ANSWER)
    const [replyTo, setReplyTo] = useState<{ id: number; user: string; content: string } | null>(null);
@@ -249,7 +259,7 @@ const IssuePage = () => {
          return {
             id: msg.id ?? msg.seq ?? idx,
             user: senderName,
-            avatarColor: 'bg-[#58a6ff]',
+            avatarColor: getMemberAvatarColor(msg.userId),
             content: msg.content,
             timestamp: msg.sendAt
                ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -258,7 +268,7 @@ const IssuePage = () => {
             refChatId: msg.refChatId,
          };
       });
-   }, [wsMessages, currentUser, meetingDetail]);
+   }, [wsMessages, currentUser, meetingDetail, getMemberAvatarColor]);
 
    // 브랜치 메시지 변환
    const branchMessages = useMemo(() => {
@@ -271,7 +281,7 @@ const IssuePage = () => {
          return {
             id: msg.id ?? msg.seq ?? idx,
             user: senderName,
-            avatarColor: 'bg-[#58a6ff]',
+            avatarColor: getMemberAvatarColor(msg.userId),
             content: msg.content,
             timestamp: msg.sendAt
                ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -280,7 +290,7 @@ const IssuePage = () => {
             refChatId: msg.refChatId,
          };
       });
-   }, [branchWsMessages, currentUser, activeBranch, meetingDetail]);
+   }, [branchWsMessages, currentUser, activeBranch, meetingDetail, getMemberAvatarColor]);
 
    // Handlers
    const scrollToBottom = (ref: React.RefObject<HTMLDivElement>) => {
