@@ -390,16 +390,19 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
                                 )}
 
                                 <div className="space-y-2">
-                                    {aiData.commits.map((commit, idx) => (
+                                    {aiData.commits.map((commit, idx) => {
+                                        const tagLabel = commit.tag === 'OPINION' ? '입장' : commit.tag;
+                                        return (
                                         <div key={idx} className="flex gap-2 text-xs group">
                                             <div className="flex-shrink-0 w-20 text-right pt-0.5">
                                                 <span className="inline-block px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#8b949e] border border-[#30363d] rounded group-hover:text-[#58a6ff] group-hover:border-[#58a6ff]/50 transition-colors">
-                                                    {commit.tag}
+                                                    {tagLabel}
                                                 </span>
                                             </div>
                                             <p className="text-[#c9d1d9] leading-relaxed opacity-90">{commit.content}</p>
                                         </div>
-                                    ))}
+                                        );
+                                    })}
                                 </div>
                             </div>
                         )}
