@@ -300,7 +300,7 @@ const DecisionPage = () => {
                                  <div key={idx} className="flex gap-3 text-sm group">
                                     <div className="flex-shrink-0 w-24 text-right pt-0.5">
                                        <span className="inline-block px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8b949e] border border-[#30363d] rounded-md group-hover:text-[#58a6ff] group-hover:border-[#58a6ff]/50 transition-colors">
-                                          {commit.tag === 'INFO' ? '정보' : commit.tag === 'OPINION' ? '의견' : commit.tag === 'QUESTION' ? '질문' : commit.tag === 'TODO' ? '할 일' : commit.tag}
+                                          {commit.tag === 'INFO' ? '정보' : commit.tag === 'OPINION' ? '입장' : commit.tag === 'QUESTION' ? '질문' : commit.tag === 'TODO' ? '할 일' : commit.tag}
                                        </span>
                                     </div>
                                     <p className="text-[#c9d1d9] leading-relaxed pt-0.5">{commit.content}</p>
