@@ -1,6 +1,6 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { login as loginApi, logout as logoutApi, signup as signupApi } from '../api/auth';
-import { updateMyProfile, updateMyStatus } from '../api/user';
+import { updateMyProfile, updateMyStatus, getMyProfile } from '../api/user';
 import type { LoginRequestDto, SignupRequestDto } from '../api/auth';
 
 interface User {
@@ -28,27 +28,32 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [isLoading, setIsLoading] = useState(true);
 
-    // Check for existing token on mount and restore user session if possible
+    // Check for existing token on mount and validate by fetching user profile
     useEffect(() => {
         const initAuth = async () => {
             const token = localStorage.getItem('accessToken');
             if (token) {
-                // Ideally, we should validate the token or fetch user profile here.
-                // For MVP, if token exists, we assume logged in.
+                try {
+                    // Validate token by fetching user profile
+                    // If token is expired, interceptor will auto-refresh
+                    const profile = await getMyProfile();
 
-                const storedUser = localStorage.getItem('user');
-                if (storedUser) {
-                    try {
-                        setUser(JSON.parse(storedUser));
-                        setIsAuthenticated(true);
-                    } catch (e) {
-                        console.error("Failed to parse stored user", e);
-                        localStorage.removeItem('user');
-                    }
-                } else {
-                    // Token exists but no user info? Maybe decode token or fetch (if API exists)
-                    // For now, let's set authenticated so protected routes work, but user might be empty.
+                    const user: User = {
+                        id: profile.id,
+                        email: profile.email,
+                        name: profile.displayName,
+                        status: profile.status,
+                    };
+
+                    setUser(user);
+                    localStorage.setItem('user', JSON.stringify(user));
                     setIsAuthenticated(true);
+                } catch (error) {
+                    // Token validation failed (refresh also failed)
+                    // Interceptor already cleared localStorage and redirected
+                    console.error('Token validation failed:', error);
+                    setUser(null);
+                    setIsAuthenticated(false);
                 }
             }
             setIsLoading(false);
