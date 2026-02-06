@@ -5,6 +5,7 @@ import {
   Login,
   Signup,
   Main,
+  Home,
   Team,
   Meeting,
   MeetingRecord,
@@ -35,12 +36,12 @@ function AppContent() {
   return (
     <>
       <Routes>
-        <Route path="/" element={<Welcome />} />
+        <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
 
-        {/* Protected Routes */}
-        <Route path="/main" element={<ProtectedRoute><Main /></ProtectedRoute>} />
+        {/* Redirect /main to / */}
+        <Route path="/main" element={<Navigate to="/" replace />} />
         <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
 
         <Route path="/team/:teamId" element={<ProtectedRoute><Team /></ProtectedRoute>} />
