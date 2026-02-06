@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronRight, FileText, Edit3, Save, Calendar, Users, Clock, Network } from 'lucide-react';
 import { MilkdownEditor } from '../components/common';
@@ -15,6 +15,7 @@ import {
 } from '../api/meeting';
 import { getGitGraph, type GitGraphResponse } from '../api/history';
 import GitGraph from '../components/history/GitGraph';
+import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
 
 const MeetingRecordPage = () => {
    const { teamId, meetingId } = useParams();
@@ -39,6 +40,10 @@ const MeetingRecordPage = () => {
    const [isLoadingHistory, setIsLoadingHistory] = useState(false);
 
    const isLeader = meeting && String(meeting.ownerId) === String(currentUser?.id);
+
+   const memberAvatarColors = useMemo(() => {
+      return buildAvatarColorMap(meeting?.members, numericMeetingId);
+   }, [meeting, numericMeetingId]);
 
    useEffect(() => {
       if (!numericMeetingId) return;
@@ -299,7 +304,7 @@ const MeetingRecordPage = () => {
                            <div className="border-b border-[#30363d] pb-4">
                               <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의장</h3>
                               <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
-                                 <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
+                                 <div className={`w-6 h-6 rounded-full ${getAvatarColor(memberAvatarColors, meeting?.ownerId)} flex items-center justify-center text-[10px] text-white font-bold shadow-sm`}>
                                     {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName[0] || 'O'}
                                  </div>
                                  {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || '회의장'}
@@ -343,7 +348,7 @@ const MeetingRecordPage = () => {
                                  {meeting?.members.slice(0, 8).map((member) => (
                                     <div
                                        key={member.userId}
-                                       className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#c9d1d9]"
+                                       className={`w-7 h-7 rounded-full ${getAvatarColor(memberAvatarColors, member.userId)} border border-[#0d1117] flex items-center justify-center text-[10px] text-white`}
                                        title={member.displayName}
                                     >
                                        {member.displayName[0]}
