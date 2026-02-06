@@ -206,7 +206,7 @@ export const PRReviewModal = ({
                                                             return (
                                                                 <div key={idx} className="p-3 flex gap-3 text-sm hover:bg-[#161b22] transition-colors">
                                                                     <div className={`mt-0.5 w-max px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1 h-fit ${style.bg} ${style.border} ${style.text}`}>
-                                                                        {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '의견' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
+                                                                        {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '입장' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
                                                                     </div>
                                                                     <div className="text-[#c9d1d9]">{commit.content}</div>
                                                                 </div>

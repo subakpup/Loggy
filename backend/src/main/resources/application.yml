@@ -14,7 +14,7 @@ spring:
             enable: true
   profiles:
     include: secret
-    active: prod
+    active: dev
 
   # 1. Database
   datasource:

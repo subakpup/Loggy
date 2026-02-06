@@ -27,7 +27,7 @@ const getChatTypeStyle = (chatType: ChatType) => {
         case 'INFO':
             return { color: '#60a5fa', bg: 'bg-blue-500/10', border: 'border-blue-500/50', label: '정보' };
         case 'OPINION':
-            return { color: '#4ade80', bg: 'bg-green-500/10', border: 'border-green-500/50', label: '의견' };
+            return { color: '#4ade80', bg: 'bg-green-500/10', border: 'border-green-500/50', label: '입장' };
         case 'QUESTION':
             return { color: '#facc15', bg: 'bg-yellow-500/10', border: 'border-yellow-500/50', label: '질문' };
         case 'ANSWER':
