@@ -14,7 +14,7 @@ const LoginPage = () => {
     setError("");
     try {
       await login({ email, password });
-      navigate('/main');
+      navigate('/');
     } catch (err: any) {
       console.error(err);
       setError("Invalid email or password.");
