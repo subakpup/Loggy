@@ -6,6 +6,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /**
  * OAuth 인증 정보 엔티티
@@ -28,7 +30,8 @@ public class AuthIdentity {
     private User user; // 연결된 내부 사용자
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, columnDefinition = "oauth_provider")
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     private OAuthProvider provider; // OAuth 제공자 (GOOGLE, NAVER 등)
 
     @Column(name = "provider_user_id", nullable = false, length = 120)
