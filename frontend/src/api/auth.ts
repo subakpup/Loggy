@@ -59,6 +59,16 @@ export interface RefreshTokenResponseDto {
     accessToken: string;
 }
 
+/**
+ * 소셜 로그인 요청 DTO
+ * @property idToken - Google OAuth에서 받은 ID Token (JWT)
+ * @property provider - OAuth 제공자 ('GOOGLE')
+ */
+export interface SocialLoginRequestDto {
+    idToken: string;
+    provider: 'GOOGLE';
+}
+
 
 export interface ApiResponse<T> {
     success: boolean;
@@ -112,4 +122,20 @@ export const logout = async () => {
     } catch (e) {
         console.warn("Logout API failed", e);
     }
+};
+
+/**
+ * 소셜 로그인 API
+ * Google 등 OAuth 제공자의 ID Token을 백엔드로 전송하여 인증
+ * 백엔드에서 ID Token 검증 후 자체 JWT (accessToken, refreshToken) 발급
+ *
+ * @param data - { idToken: string, provider: 'GOOGLE' | 'NAVER' }
+ * @returns LoginResponseDto - accessToken, refreshToken, user 정보
+ */
+export const socialLogin = async (data: SocialLoginRequestDto) => {
+    const response = await client.post<ApiResponse<LoginResponseDto>>(
+        '/auth/social/login',
+        data
+    ) as unknown as ApiResponse<LoginResponseDto>;
+    return response.data;
 };
