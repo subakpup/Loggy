@@ -202,6 +202,7 @@ pipeline {
           ls -al package.json
 
           docker run --rm \
+            --env-file /home/ubuntu/apps/.env \
             -u $(id -u):$(id -g) \
             -v "$HOST_FRONT_DIR":/work \
             -w /work \
