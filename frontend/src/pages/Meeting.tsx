@@ -28,7 +28,7 @@ import { useUserStatus, type UserStatusEvent } from '../hooks/useUserStatus';
 import { useAuth } from '../contexts/AuthContext';
 import { useTeams } from '../contexts/TeamContext';
 import { getChatHistory } from '../api/chat';
-
+import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
 
 const MeetingPage = () => {
    const navigate = useNavigate();
@@ -101,12 +101,23 @@ const MeetingPage = () => {
    const chatContainerRef = useRef<HTMLDivElement>(null);
    const shouldScrollToBottom = useRef(true);
 
+   const memberAvatarColors = useMemo(() => {
+      return buildAvatarColorMap(meetingDetail?.members, numericMeetingId);
+   }, [meetingDetail, numericMeetingId]);
+
+   const getMemberAvatarColor = useCallback(
+      (userId?: number | string) => getAvatarColor(memberAvatarColors, userId),
+      [memberAvatarColors]
+   );
+
    // Convert WS messages to UI format
    const messages = useMemo(() => {
       return wsMessages.map((msg, idx) => {
          const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
          const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || '나') : `사용자 ${msg.userId}`);
          const isMe = String(msg.userId) === String(currentUser?.id);
+
+         const avatarColor = getAvatarColor(memberAvatarColors, msg.userId);
 
          return {
             id: msg.seq || idx,
@@ -117,10 +128,10 @@ const MeetingPage = () => {
             chatType: msg.chatType,
             sendAt: msg.sendAt ? new Date(msg.sendAt) : new Date(),
             timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            avatarColor: 'bg-blue-500',
+            avatarColor: avatarColor,
          };
       });
-   }, [wsMessages, currentUser, meetingDetail]);
+   }, [wsMessages, currentUser, meetingDetail, memberAvatarColors]);
 
 
    // Sidebar Tab State (Agenda vs Participants)
@@ -635,7 +646,7 @@ const MeetingPage = () => {
                                        onClick={() => insertMention(member.displayName)}
                                        className="w-full text-left px-3 py-2 hover:bg-[#1f6feb] hover:text-white flex items-center gap-2 transition-colors"
                                     >
-                                       <div className="w-5 h-5 rounded-full bg-gray-500 flex items-center justify-center text-[10px] text-white font-bold">
+                                       <div className={`w-5 h-5 rounded-full ${getMemberAvatarColor(member.userId)} flex items-center justify-center text-[10px] text-white font-bold`}>
                                           {member.displayName[0]}
                                        </div>
                                        <span className="text-sm">{member.displayName}</span>
@@ -772,7 +783,7 @@ const MeetingPage = () => {
 
                               return (
                                  <div key={member.userId} className={`flex items-center gap-3 p-3 border border-[#30363d] rounded-xl transition-colors ${isMe ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30' : 'bg-[#0d1117]/40 hover:bg-[#161b22]/80'}`}>
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-inner ${isMe ? 'bg-[#1f6feb]' : 'bg-gradient-to-br from-blue-500 to-purple-500'}`}>
+                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-inner ${getMemberAvatarColor(member.userId)}`}>
                                        {member.displayName.substring(0, 1)}
                                     </div>
                                     <div>

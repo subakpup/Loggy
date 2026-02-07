@@ -7,6 +7,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { useWebSocket } from '../hooks/useWebSocket';
 import { getChatHistory } from '../api/chat';
 import { type BranchResponse } from '../api';
+import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
+import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
 
 // Inline type and placeholder data (previously from data/teams.ts and data/messages.ts)
 interface TeamSimple {
@@ -41,8 +43,9 @@ const BranchPage = () => {
   // Update: Current `Branch.tsx` imports `useParams` but only uses `teamId`.
   // I will add `branchId` to `useParams` usage.
 
-  const { teamId: paramTeamId, branchId } = useParams();
+  const { teamId: paramTeamId, meetingId, branchId } = useParams();
   const numericBranchId = Number(branchId);
+  const numericMeetingId = Number(meetingId);
 
   const { teams } = useTeams();
   const teamName = teams.find(t => t.id === Number(paramTeamId))?.name || '팀';
@@ -53,6 +56,7 @@ const BranchPage = () => {
 
   // Real Data State
   const [activeBranch] = useState<BranchResponse | null>(null);
+  const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
 
   // WebSocket
   const {
@@ -98,6 +102,23 @@ const BranchPage = () => {
     loadInitial();
   }, [numericBranchId, setInitialMessages]);
 
+  useEffect(() => {
+    if (!numericMeetingId) return;
+    const loadMeetingDetail = async () => {
+      try {
+        const data = await getMeetingDetail(numericMeetingId);
+        setMeetingDetail(data);
+      } catch (e) {
+        console.error('Failed to load meeting detail', e);
+      }
+    };
+    loadMeetingDetail();
+  }, [numericMeetingId]);
+
+  const memberAvatarColors = useMemo(() => {
+    return buildAvatarColorMap(meetingDetail?.members, numericMeetingId);
+  }, [meetingDetail, numericMeetingId]);
+
   // Handle Scroll
   const handleScroll = async () => {
     const container = chatContainerRef.current;
@@ -134,15 +155,20 @@ const BranchPage = () => {
 
   // UI Format Messages
   const messages = useMemo(() => {
-    return wsMessages.map((msg, idx) => ({
-      id: msg.id ?? msg.seq ?? idx,
-      user: String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || '나') : `사용자 ${msg.userId}`, // Simple User mapping for now
-      avatarColor: "bg-[#58a6ff]",
-      content: msg.content,
-      timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '지금',
-      type: (msg.chatType as CommitType) || 'NONE'
-    }));
-  }, [wsMessages, currentUser]);
+    return wsMessages.map((msg, idx) => {
+      const member = meetingDetail?.members.find(m => String(m.userId) === String(msg.userId));
+      const senderName = member ? member.displayName : (String(msg.userId) === String(currentUser?.id) ? (currentUser?.name || '나') : `사용자 ${msg.userId}`);
+
+      return {
+        id: msg.id ?? msg.seq ?? idx,
+        user: senderName,
+        avatarColor: getAvatarColor(memberAvatarColors, msg.userId),
+        content: msg.content,
+        timestamp: msg.sendAt ? new Date(msg.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '지금',
+        type: (msg.chatType as CommitType) || 'NONE'
+      };
+    });
+  }, [wsMessages, currentUser, meetingDetail, memberAvatarColors]);
 
   // Scroll Effect
   const scrollToBottom = () => {
