@@ -49,7 +49,7 @@ spring:
 app:
   cors:
     allowed-origins: "*" # 개발 환경: 모든 도메인 허용
-  frontend-url: http://localhost:3000
+  frontend-url: https://i14c208.p.ssafy.io
 
 ai:
   server:

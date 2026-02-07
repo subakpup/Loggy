@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { login as loginApi, logout as logoutApi, signup as signupApi } from '../api/auth';
+import { login as loginApi, logout as logoutApi, signup as signupApi, socialLogin as socialLoginApi } from '../api/auth';
 import { updateMyProfile, updateMyStatus, getMyProfile } from '../api/user';
 import type { LoginRequestDto, SignupRequestDto } from '../api/auth';
 
@@ -19,6 +19,8 @@ interface AuthContextType {
     signup: (data: SignupRequestDto) => Promise<void>;
     logout: () => Promise<void>;
     updateUser: (updates: Partial<User>) => Promise<void>;
+    /** Google OAuth 로그인 - ID Token을 받아 백엔드 인증 수행 */
+    socialLogin: (idToken: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -120,6 +122,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }
     };
 
+    /**
+     * 소셜 로그인 (Google OAuth)
+     * Google에서 받은 ID Token을 백엔드로 전송하여 인증 수행
+     * 백엔드에서 토큰 검증 후 자체 JWT 발급
+     *
+     * @param idToken - Google OAuth에서 발급받은 credential (ID Token)
+     */
+    const socialLogin = async (idToken: string) => {
+        try {
+            // 백엔드에 ID Token 전송하여 인증
+            const result = await socialLoginApi({
+                idToken,
+                provider: 'GOOGLE'
+            });
+
+            // JWT 토큰 저장
+            localStorage.setItem('accessToken', result.accessToken);
+            localStorage.setItem('refreshToken', result.refreshToken);
+
+            // 소셜 로그인 응답에는 email이 없으므로 프로필 API로 조회
+            const profile = await getMyProfile();
+
+            const user: User = {
+                id: result.user.id,
+                email: profile.email,
+                name: result.user.displayName,
+                status: result.user.status,
+            };
+
+            // 사용자 상태 업데이트
+            setUser(user);
+            localStorage.setItem('user', JSON.stringify(user));
+            setIsAuthenticated(true);
+        } catch (error) {
+            throw error;
+        }
+    };
+
     const logout = async () => {
         await logoutApi();
         localStorage.removeItem('accessToken');
@@ -130,7 +170,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
 
     return (
-        <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, signup, logout, updateUser }}>
+        <AuthContext.Provider value={{ user, isAuthenticated, isLoading, login, signup, logout, updateUser, socialLogin }}>
             {children}
         </AuthContext.Provider>
     );
