@@ -63,7 +63,7 @@ jwt:
 
 google:
   oauth:
-    client-id: ${CLIENT_ID}
+    client-id: ${VITE_GOOGLE_CLIENT_ID}
 
 
 springdoc:
