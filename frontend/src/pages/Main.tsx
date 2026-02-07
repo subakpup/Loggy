@@ -139,7 +139,7 @@ const MainPage = () => {
          {/* --- 1. 왼쪽 사이드바 --- */}
          <Sidebar />
 
-         {/* --- 메인 영역 --- */}
+         {/* --- 메인 영역 ---- */}
          <main className="flex-1 flex flex-col min-w-0 z-10 relative" onClick={() => setIsNotiOpen(false)}>
 
             {/* 2. 헤더 (알림 기능 추가) */}
