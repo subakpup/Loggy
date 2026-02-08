@@ -1,8 +1,8 @@
-import React, { useState, useEffect, useCallback } from 'react';
+﻿import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { LayoutGrid, MessageSquare, UserPlus, User, Settings, Loader2, Search } from 'lucide-react';
 import { SidebarTeamList } from './SidebarTeamList';
-import { UserSettingsMenu } from '../common';
+import { Logo, UserSettingsMenu } from '../common';
 import { InviteMemberModal } from '../team';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDmSessionContext } from '../../contexts/DmSessionContext';
@@ -139,8 +139,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
         <>
             <aside className="w-72 flex flex-col border-r border-[#30363d] bg-[#161b22]/60 backdrop-blur-xl z-10 relative">
                 <div onClick={() => navigate('/main')} className="h-16 flex items-center px-6 border-b border-[#30363d]/50 cursor-pointer hover:bg-[#30363d]/30 transition-colors">
-                    <div className="w-8 h-8 bg-white rounded-full flex items-center justify-center text-[#0d1117] font-bold text-lg shadow-[0_0_15px_rgba(255,255,255,0.3)]">L</div>
-                    <span className="ml-3 font-bold text-lg tracking-tight text-white">Loggy</span>
+                    <Logo size="md" className="gap-3" imgClassName="w-10 h-10" showText />
                 </div>
 
                 {/* Content Area */}
@@ -277,3 +276,6 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
         </>
     );
 };
+
+
+
