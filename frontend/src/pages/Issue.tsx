@@ -817,8 +817,9 @@ const IssuePage = () => {
                                  <FileText size={14} /> 결정문 보기
                               </button>
                            ) : (
-                              <div className="text-center text-xs text-[#8b949e] py-1 flex items-center justify-center gap-2">
-                                 <RefreshCw size={12} className="animate-spin" /> 결정문 생성 중...
+                              <div className="flex items-center justify-center gap-2 text-xs text-[#c9d1d9] py-2 px-3 rounded-md border border-[#1f6feb]/60 bg-[#1b2230] animate-pulse">
+                                 <RefreshCw size={12} className="animate-spin text-[#58a6ff]" />
+                                 결정문 생성 중...
                               </div>
                            )}
                         </div>
