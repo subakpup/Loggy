@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect, useCallback, type ReactNode } from 'react';
+import { createContext, useContext, useState, useEffect, useCallback, useRef, type ReactNode } from 'react';
 import { useAuth } from './AuthContext';
 import { useDmWebSocket } from '../hooks/useDmWebSocket';
 import {
@@ -16,6 +16,7 @@ interface DmSessionContextType {
     markSessionAsRead: (sessionId: number) => Promise<void>;
     updateSessionFromMessage: (message: DmMessageDto) => void;
     sendMessage: (sessionId: number, content: string) => void;
+    subscribeToMessages: (callback: (message: DmMessageDto) => void) => () => void;
 }
 
 const DmSessionContext = createContext<DmSessionContextType | undefined>(undefined);
@@ -36,6 +37,17 @@ export const DmSessionProvider = ({ children }: DmSessionProviderProps) => {
     const { user } = useAuth();
     const [sessions, setSessions] = useState<DmSessionDto[]>([]);
     const [loadingSessions, setLoadingSessions] = useState(false);
+
+    // Message subscribers (for popup and other components to receive real-time messages)
+    const messageSubscribers = useRef<Set<(message: DmMessageDto) => void>>(new Set());
+
+    // Subscribe to messages
+    const subscribeToMessages = useCallback((callback: (message: DmMessageDto) => void) => {
+        messageSubscribers.current.add(callback);
+        return () => {
+            messageSubscribers.current.delete(callback);
+        };
+    }, []);
 
     // Calculate total unread
     const totalUnread = sessions.reduce((sum, s) => sum + s.unreadCount, 0);
@@ -115,6 +127,9 @@ export const DmSessionProvider = ({ children }: DmSessionProviderProps) => {
         if (message.senderId !== user?.id) {
             incrementUnread(message.sessionId);
         }
+
+        // Notify all subscribers (popup, page, etc.)
+        messageSubscribers.current.forEach(callback => callback(message));
     }, [user?.id, updateSessionFromMessage, incrementUnread]);
 
     const { sendDmMessage } = useDmWebSocket(user?.id, handleNewMessage);
@@ -132,7 +147,8 @@ export const DmSessionProvider = ({ children }: DmSessionProviderProps) => {
             refreshSessions,
             markSessionAsRead,
             updateSessionFromMessage,
-            sendMessage
+            sendMessage,
+            subscribeToMessages
         }}>
             {children}
         </DmSessionContext.Provider>
