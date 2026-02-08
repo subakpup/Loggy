@@ -5,6 +5,7 @@ import { GoogleLogin } from '@react-oauth/google';
 import type { CredentialResponse } from '@react-oauth/google';
 import { signup, checkEmail, sendVerificationCode, verifyVerificationCode } from '../api/auth';
 import { useAuth } from '../contexts/AuthContext';
+import { Logo } from '../components/common';
 
 const SignupPage = () => {
   const navigate = useNavigate();
@@ -176,10 +177,8 @@ const SignupPage = () => {
       <div className="absolute top-0 right-1/2 translate-x-1/2 w-[800px] h-[800px] bg-purple-500/10 rounded-full blur-[120px] pointer-events-none" />
 
       {/* 헤더 */}
-      <div className="mb-6 text-center z-10">
-        <div className="w-10 h-10 bg-white rounded-full flex items-center justify-center text-[#0d1117] font-bold text-xl mx-auto mb-4 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
-          L
-        </div>
+      <div className="mb-6 text-center z-10 flex flex-col items-center">
+        <Logo size="md" imgClassName="w-10 h-10" className="mx-auto mb-4" />
         <h1 className="text-2xl font-light text-[#c9d1d9] tracking-tight">Create your account</h1>
         <p className="text-sm text-[#8b949e] mt-2">Join the Loggy developer community</p>
       </div>

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { GoogleLogin } from '@react-oauth/google';
 import type { CredentialResponse } from '@react-oauth/google';
 import { useAuth } from '../contexts/AuthContext';
+import { Logo } from '../components/common';
 
 const LoginPage = () => {
   const [email, setEmail] = useState("");
@@ -55,10 +56,8 @@ const LoginPage = () => {
       <div className="absolute top-0 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-blue-500/10 rounded-full blur-[100px] pointer-events-none" />
 
       {/* 로고 영역 */}
-      <div className="mb-8 text-center z-10">
-        <div className="w-12 h-12 bg-white rounded-full flex items-center justify-center text-[#0d1117] font-bold text-2xl mx-auto mb-4 shadow-[0_0_20px_rgba(255,255,255,0.2)]">
-          L
-        </div>
+      <div className="mb-8 text-center z-10 flex flex-col items-center">
+        <Logo size="lg" className="mx-auto mb-4" />
         <h1 className="text-2xl font-light text-[#c9d1d9] tracking-tight">Loggy에 로그인</h1>
       </div>
 
