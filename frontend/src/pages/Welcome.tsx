@@ -1,6 +1,7 @@
-import { GitBranch, GitCommit, GitPullRequest, ArrowRight, Terminal, Globe, Cpu, ChevronRight, Play } from 'lucide-react';
+﻿import { GitBranch, GitCommit, GitPullRequest, ArrowRight, Terminal, Globe, Cpu, ChevronRight, Play } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks';
+import { Logo } from '../components/common';
 
 const WelcomePage = () => {
    const navigate = useNavigate();
@@ -24,8 +25,7 @@ const WelcomePage = () => {
          {/* --- 2. 네비게이션 (Navbar) --- */}
          <nav className="relative z-50 flex items-center justify-between px-6 py-6 max-w-7xl mx-auto">
             <div className="flex items-center gap-2">
-               <div className="w-8 h-8 rounded-full bg-white text-[#0d1117] flex items-center justify-center font-bold text-lg">L</div>
-               <span className="text-xl font-bold tracking-tight">Loggy</span>
+               <Logo size="md" textClassName="text-xl" showText />
             </div>
             <div className="hidden md:flex items-center gap-8 text-sm font-medium text-[#c9d1d9]">
                <a href="#" className="hover:text-white transition-colors">제품</a>
@@ -256,3 +256,5 @@ const WelcomePage = () => {
 };
 
 export default WelcomePage;
+
+
