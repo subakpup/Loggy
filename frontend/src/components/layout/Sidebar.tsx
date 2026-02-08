@@ -8,6 +8,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { useDmSessionContext } from '../../contexts/DmSessionContext';
 import { getFriends, type FriendDto } from '../../api/friend';
 import { useFriendEvents, type FriendEvent } from '../../hooks/useFriendEvents';
+import { useUserStatus } from '../../hooks/useUserStatus';
 
 interface SidebarProps {
     children?: React.ReactNode;
@@ -80,6 +81,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
     }, [loadFriends]);
 
     useFriendEvents(user?.id, handleFriendEvent);
+
+    // Handle real-time user status changes
+    useUserStatus((event) => {
+        setFriends(prev => prev.map(f =>
+            f.userId === event.userId ? { ...f, status: event.status } : f
+        ));
+    });
 
     // Clear badge when entering DM room via context
     useEffect(() => {
