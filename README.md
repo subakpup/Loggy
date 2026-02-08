@@ -137,7 +137,7 @@ Loggy는 이러한 문제를 해결하기 위해 다음을 목표로 합니다.
 
 ---
 
-## 4️⃣ 기술 스택
+## 4️⃣ 기술 스택 및 시스템 아키텍처
 
 ### Frontend
 
@@ -165,6 +165,9 @@ Loggy는 이러한 문제를 해결하기 위해 다음을 목표로 합니다.
 * Docker / Docker Compose
 * CI/CD: Jenkins
 * Nginx
+
+### 시스템 아키텍처
+![Loggy_SystemArchitecture](/uploads/2eabcbb84f31d3fa2508cfb18e383c05/Loggy_SystemArchitecture.jpg){width=900 height=577}
 
 ---
 
