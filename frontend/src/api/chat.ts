@@ -10,6 +10,7 @@ export interface ChatMessageDto {
     scopeType: ChatScopeType;
     scopeId: number;
     userId: number;
+    userName?: string;
     content: string;
     sendAt?: string;
     chatType?: 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM' | null;

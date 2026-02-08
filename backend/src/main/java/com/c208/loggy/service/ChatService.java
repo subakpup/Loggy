@@ -4,7 +4,9 @@ import com.c208.loggy.config.error.ErrorCode;
 import com.c208.loggy.config.error.exception.CustomException;
 import com.c208.loggy.dto.redis.ChatMessageDto;
 import com.c208.loggy.entity.Chat;
+import com.c208.loggy.entity.User;
 import com.c208.loggy.repository.ChatRepository;
+import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.ChatScopeType;
 import com.c208.loggy.type.ChatType;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +30,7 @@ public class ChatService {
 
     private final ChatRedisService chatRedisService;
     private final ChatRepository chatRepository;
+    private final UserRepository userRepository;
 
     /**
      * 메시지 전송
@@ -43,11 +46,17 @@ public class ChatService {
 
         Long nextSeq = chatRedisService.getNextSeq(message.getScopeType(), message.getScopeId());
 
+        // 발신자 이름 조회
+        String userName = userRepository.findById(message.getUserId())
+                .map(User::getDisplayName)
+                .orElse("Unknown");
+
         // 전송 시간 설정
         ChatMessageDto messageWithSeq = ChatMessageDto.builder()
                 .scopeType(message.getScopeType())
                 .scopeId(message.getScopeId())
                 .userId(message.getUserId())
+                .userName(userName)
                 .content(message.getContent())
                 .chatType(message.getChatType())
                 .sendAt(LocalDateTime.now())
@@ -82,12 +91,13 @@ public class ChatService {
 
         Chat savedChat = chatRepository.save(chat);
 
-        // 저장된 정보로 DTO 반환
+        // 저장된 정보로 DTO 반환 (userName은 이미 message에 포함되어 있음)
         return ChatMessageDto.builder()
                 .id(savedChat.getId())
                 .scopeType(savedChat.getScopeType())
                 .scopeId(savedChat.getScopeId())
                 .userId(savedChat.getUserId())
+                .userName(message.getUserName())
                 .content(savedChat.getContent())
                 .chatType(savedChat.getChatType())
                 .sendAt(savedChat.getSendAt())
@@ -115,7 +125,18 @@ public class ChatService {
         // 2. ISSUE/BRANCH (Redis + DB 병합)
         List<ChatMessageDto> redis = chatRedisService.getAllMessages(scopeType, scopeId);
         List<Chat> dbChats = fetchDb(scopeType, scopeId, lastSeq, beforeSeq, limit);
-        List<ChatMessageDto> db = dbChats.stream().map(this::toDto).toList();
+
+        // DB 채팅의 userId 목록으로 User 정보 일괄 조회
+        List<Long> userIds = dbChats.stream()
+                .map(Chat::getUserId)
+                .distinct()
+                .toList();
+        Map<Long, String> userNameMap = userRepository.findByIdIn(userIds).stream()
+                .collect(Collectors.toMap(User::getId, User::getDisplayName));
+
+        List<ChatMessageDto> db = dbChats.stream()
+                .map(chat -> toDto(chat, userNameMap.getOrDefault(chat.getUserId(), "Unknown")))
+                .toList();
 
         List<ChatMessageDto> merged = mergeBySeq(redis, db);
         return applyCursor(merged, lastSeq, beforeSeq, limit);
@@ -219,12 +240,13 @@ public class ChatService {
     /**
      * Entity -> DTO 변환
      */
-    private ChatMessageDto toDto(Chat chat) {
+    private ChatMessageDto toDto(Chat chat, String userName) {
         return ChatMessageDto.builder()
                 .id(chat.getId())
                 .scopeType(chat.getScopeType())
                 .scopeId(chat.getScopeId())
                 .userId(chat.getUserId())
+                .userName(userName)
                 .content(chat.getContent())
                 .chatType(chat.getChatType())
                 .sendAt(chat.getSendAt())
