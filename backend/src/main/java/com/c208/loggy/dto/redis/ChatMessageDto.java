@@ -18,6 +18,7 @@ public class ChatMessageDto {
     private ChatScopeType scopeType;    // ISSUE, BRANCH
     private Long scopeId;   // issue_id or branch_id
     private Long userId;    // 발신자 ID
+    private String userName; // 발신자 이름 (displayName)
     private String content; // 메시지 내용
     private ChatType chatType;  // null = 휘발성, 값 존재 = 영구(커밋)
     private LocalDateTime sendAt;   // 전송 시간
