@@ -10,7 +10,7 @@ import {
 
 const DirectMessagePopup = () => {
    const { user: currentUser } = useAuth();
-   const { sessions, totalUnread, loadingSessions, refreshSessions, markSessionAsRead, sendMessage } = useDmSessionContext();
+   const { sessions, totalUnread, loadingSessions, refreshSessions, markSessionAsRead, sendMessage, subscribeToMessages } = useDmSessionContext();
 
    const [isOpen, setIsOpen] = useState(false);
    const [activeSession, setActiveSession] = useState<{ sessionId: number; otherUserId: number; otherUserName: string } | null>(null);
@@ -86,6 +86,24 @@ const DirectMessagePopup = () => {
       setMessages([]);
       setSearchTerm("");
    };
+
+   // Subscribe to real-time messages
+   useEffect(() => {
+      const unsubscribe = subscribeToMessages((message: DmMessageDto) => {
+         // Only add message if it's for the current active session
+         if (activeSession && message.sessionId === activeSession.sessionId) {
+            setMessages(prev => {
+               // Prevent duplicates
+               if (prev.some(m => m.id === message.id)) return prev;
+               shouldScrollToBottom.current = true;
+               return [...prev, message];
+            });
+            // Mark as read since we're viewing this chat
+            markSessionAsRead(activeSession.sessionId).catch(console.error);
+         }
+      });
+      return unsubscribe;
+   }, [activeSession, subscribeToMessages, markSessionAsRead]);
 
    // Scroll management
    useEffect(() => {

@@ -110,6 +110,7 @@ export const CreatePRModal = ({
             case 'INFO': return { bg: 'bg-[#1f6feb]/20', border: 'border-[#58a6ff]', text: 'text-[#58a6ff]', icon: <Info size={12} /> };
             case 'OPINION': return { bg: 'bg-[#238636]/20', border: 'border-[#3fb950]', text: 'text-[#3fb950]', icon: <MessageSquare size={12} /> };
             case 'QUESTION': return { bg: 'bg-[#d29922]/20', border: 'border-[#d29922]', text: 'text-[#d29922]', icon: <HelpCircle size={12} /> };
+            case 'ANSWER': return { bg: 'bg-[#a371f7]/20', border: 'border-[#a371f7]', text: 'text-[#a371f7]', icon: <MessageSquare size={12} /> };
             case 'TODO': return { bg: 'bg-[#bd561d]/20', border: 'border-[#f78166]', text: 'text-[#f78166]', icon: <CheckSquare size={12} /> };
             default: return { bg: 'bg-gray-500/20', border: 'border-gray-500', text: 'text-gray-500', icon: <GitCommit size={12} /> };
         }
@@ -224,12 +225,12 @@ export const CreatePRModal = ({
                                                         return (
                                                             <div key={idx} className="p-3 hover:bg-[#0d1117] transition-colors flex gap-3 text-sm">
                                                                 <div className={`mt-0.5 w-max px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1 h-fit ${style.bg} ${style.border} ${style.text}`}>
-                                                                    {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '입장' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
+                                                                    {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '입장' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'ANSWER' ? '답변' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
                                                                 </div>
                                                                 <div className="flex-1 min-w-0">
                                                                     <div className="text-[#c9d1d9] break-words leading-relaxed">{commit.content}</div>
                                                                     <div className="text-xs text-[#8b949e] mt-1 flex items-center gap-2">
-                                                                        <span className="font-medium text-[#c9d1d9]">{commit.userId}</span>
+                                                                        <span className="font-medium text-[#c9d1d9]">{commit.userName || `사용자 ${commit.userId}`}</span>
                                                                         <span>•</span>
                                                                         <span>{commit.sendAt ? new Date(commit.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '방금'}</span>
                                                                     </div>
