@@ -1,35 +1,84 @@
-import { useState } from 'react'
-import reactLogo from './assets/react.svg'
-import viteLogo from '/vite.svg'
-import './App.css'
+import { BrowserRouter, Routes, Route, useLocation, Navigate } from 'react-router-dom';
+// Pages
+import {
+  Login,
+  Signup,
+  Home,
+  Team,
+  Meeting,
+  MeetingRecord,
+  Issue,
+  Branch,
+  Decision,
+  DirectMessage,
+  Search,
+} from './pages';
+// Components
+import { DirectMessagePopup } from './components/chat';
+import { ProtectedRoute } from './components/common';
+import { AuthProvider } from './contexts/AuthContext';
+import { TeamProvider } from './contexts/TeamContext';
+import { UIProvider, useUI } from './contexts/UIContext';
+import { DmWebSocketProvider } from './contexts/DmWebSocketContext';
+import { NotificationProvider } from './contexts/NotificationContext';
+import { DmSessionProvider } from './contexts/DmSessionContext';
+// Hooks
+import { useAuth } from './hooks';
 
-function App() {
-  const [count, setCount] = useState(0)
+function AppContent() {
+  const { isAuthenticated } = useAuth();
+  const { isBranchChatOpen } = useUI();
+  const location = useLocation();
+  const isDmPage = location.pathname.startsWith('/dm');
 
   return (
     <>
-      <div>
-        <a href="https://vite.dev" target="_blank">
-          <img src={viteLogo} className="logo" alt="Vite logo" />
-        </a>
-        <a href="https://react.dev" target="_blank">
-          <img src={reactLogo} className="logo react" alt="React logo" />
-        </a>
-      </div>
-      <h1>Vite + React</h1>
-      <div className="card">
-        <button onClick={() => setCount((count) => count + 1)}>
-          count is {count}
-        </button>
-        <p>
-          Edit <code>src/App.tsx</code> and save to test HMR
-        </p>
-      </div>
-      <p className="read-the-docs">
-        Click on the Vite and React logos to learn more
-      </p>
+      <Routes>
+        <Route path="/" element={<Home />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/signup" element={<Signup />} />
+
+        {/* Redirect /main to / */}
+        <Route path="/main" element={<Navigate to="/" replace />} />
+        <Route path="/search" element={<ProtectedRoute><Search /></ProtectedRoute>} />
+
+        <Route path="/team/:teamId" element={<ProtectedRoute><Team /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId" element={<ProtectedRoute><Meeting /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/record" element={<ProtectedRoute><MeetingRecord /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId" element={<ProtectedRoute><Issue /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/issue/:issueId/branch/:branchId" element={<ProtectedRoute><Branch /></ProtectedRoute>} />
+        <Route path="/team/:teamId/meeting/:meetingId/decision/:decisionId" element={<ProtectedRoute><Decision /></ProtectedRoute>} />
+
+        <Route path="/dm" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
+        <Route path="/dm/:friendId" element={<ProtectedRoute><DirectMessage /></ProtectedRoute>} />
+
+        {/* Catch-all: Redirect unknown routes to Main (which redirects to Login if not auth) */}
+        <Route path="*" element={<Navigate to="/main" replace />} />
+      </Routes>
+
+      {isAuthenticated && !isDmPage && !isBranchChatOpen && <DirectMessagePopup />}
     </>
-  )
+  );
 }
 
-export default App
+function App() {
+  return (
+    <BrowserRouter>
+      <AuthProvider>
+        <DmWebSocketProvider>
+          <NotificationProvider>
+            <DmSessionProvider>
+              <TeamProvider>
+                <UIProvider>
+                  <AppContent />
+                </UIProvider>
+              </TeamProvider>
+            </DmSessionProvider>
+          </NotificationProvider>
+        </DmWebSocketProvider>
+      </AuthProvider>
+    </BrowserRouter>
+  );
+}
+
+export default App;

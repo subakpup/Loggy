@@ -1,0 +1,239 @@
+import { useState, useEffect, useMemo } from 'react';
+import { X, FileText, ChevronDown } from 'lucide-react';
+import type { MeetingMemberResponse } from '../../api/meeting';
+import type { IssueCreateRequest, IssueListResponse, SubIssueCreateRequest } from '../../api/issue';
+import { getIssues } from '../../api/issue';
+
+interface CreateIssueModalProps {
+    isOpen: boolean;
+    onClose: () => void;
+    onCreate: (data: IssueCreateRequest) => Promise<void>;
+    onCreateSubIssue: (parentId: number, data: SubIssueCreateRequest) => Promise<void>;
+    isLoading: boolean;
+    members: MeetingMemberResponse[];
+    meetingId: number;
+}
+
+export const CreateIssueModal = ({
+    isOpen,
+    onClose,
+    onCreate,
+    onCreateSubIssue,
+    isLoading,
+    members,
+    meetingId
+}: CreateIssueModalProps) => {
+    const [name, setName] = useState('');
+    const [detail, setDetail] = useState('');
+    const [maintainerId, setMaintainerId] = useState<number | null>(null);
+    const [parentId, setParentId] = useState<number | null>(null);
+    const [issues, setIssues] = useState<IssueListResponse[]>([]);
+    const [_loadingIssues, setLoadingIssues] = useState(false);
+
+    useEffect(() => {
+        if (isOpen && meetingId) {
+            fetchIssues();
+        }
+    }, [isOpen, meetingId]);
+
+    const fetchIssues = async () => {
+        try {
+            setLoadingIssues(true);
+            const data = await getIssues(meetingId);
+            setIssues(data);
+        } catch (error) {
+            console.error(error);
+        } finally {
+            setLoadingIssues(false);
+        }
+    };
+
+    // Flatten issue tree to show all issues (including sub-issues) in dropdown
+    const flattenedIssues = useMemo(() => {
+        const result: { id: number; name: string; depth: number }[] = [];
+
+        const flatten = (issueList: IssueListResponse[], depth: number) => {
+            for (const issue of issueList) {
+                result.push({ id: issue.id, name: issue.name, depth });
+                if (issue.subIssues && issue.subIssues.length > 0) {
+                    flatten(issue.subIssues, depth + 1);
+                }
+            }
+        };
+
+        flatten(issues, 0);
+        return result;
+    }, [issues]);
+
+    const handleSubmit = async (e: React.FormEvent) => {
+        e.preventDefault();
+        if (!name.trim() || !detail.trim()) return;
+
+        if (parentId) {
+            // 하위 안건 생성 (전용 엔드포인트 사용)
+            await onCreateSubIssue(parentId, {
+                name: name.trim(),
+                detail: detail.trim()
+            });
+        } else {
+            // 일반 안건 생성
+            await onCreate({
+                name: name.trim(),
+                detail: detail.trim(),
+                maintainerId: maintainerId
+            });
+        }
+
+        // Reset form
+        setName('');
+        setDetail('');
+        setMaintainerId(null);
+        setParentId(null);
+    };
+
+    const handleClose = () => {
+        setName('');
+        setDetail('');
+        setMaintainerId(null);
+        setParentId(null);
+        onClose();
+    };
+
+    if (!isOpen) return null;
+
+    return (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <div
+                className="absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
+                onClick={handleClose}
+            />
+
+            {/* Modal Content */}
+            <div className="relative w-full max-w-md bg-[#161b22] border border-[#30363d] rounded-2xl shadow-[0_0_50px_rgba(0,0,0,0.5)] overflow-hidden animate-fade-in-up">
+
+                {/* Header */}
+                <div className="px-6 py-4 border-b border-[#30363d] flex items-center justify-between bg-[#0d1117]/50">
+                    <h3 className="text-lg font-bold text-white flex items-center gap-2">
+                        <div className="p-1.5 rounded-lg bg-[#1f6feb]/20 text-[#58a6ff]">
+                            <FileText size={18} />
+                        </div>
+                        새 안건 만들기
+                    </h3>
+                    <button
+                        onClick={handleClose}
+                        className="p-1 text-[#8b949e] hover:text-[#f78166] hover:bg-[#30363d]/50 rounded-md transition-colors"
+                    >
+                        <X size={18} />
+                    </button>
+                </div>
+
+                {/* Body */}
+                <form onSubmit={handleSubmit} className="p-6 space-y-6">
+                    {/* Name Input */}
+                    <div className="space-y-2">
+                        <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
+                            안건 이름
+                            <span className={`text-xs ${name.length > 200 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
+                                {name.length}/200
+                            </span>
+                        </label>
+                        <input
+                            type="text"
+                            value={name}
+                            onChange={(e) => setName(e.target.value)}
+                            maxLength={200}
+                            placeholder="안건을 간단히 설명해 주세요"
+                            className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] transition-colors"
+                            autoFocus
+                            required
+                        />
+                    </div>
+
+                    {/* Detail Input */}
+                    <div className="space-y-2">
+                        <label className="text-sm font-bold text-[#c9d1d9] flex justify-between">
+                            상세 내용
+                            <span className={`text-xs ${detail.length > 200 ? 'text-[#f78166]' : 'text-[#8b949e]'}`}>
+                                {detail.length}/200
+                            </span>
+                        </label>
+                        <textarea
+                            value={detail}
+                            onChange={(e) => setDetail(e.target.value)}
+                            maxLength={200}
+                            placeholder="추가 설명을 입력하세요..."
+                            rows={3}
+                            className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] placeholder-[#8b949e] focus:outline-none focus:border-[#58a6ff] transition-colors resize-none"
+                            required
+                        />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        {/* Parent Issue Select */}
+                        <div className="space-y-2">
+                            <label className="text-sm font-bold text-[#c9d1d9]">
+                                상위 안건 <span className="text-[#8b949e] font-normal text-xs">(선택)</span>
+                            </label>
+                            <div className="relative">
+                                <select
+                                    value={parentId ?? ''}
+                                    onChange={(e) => setParentId(e.target.value ? Number(e.target.value) : null)}
+                                    className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
+                                >
+                                    <option value="">없음 (최상위)</option>
+                                    {flattenedIssues.map((issue) => (
+                                        <option key={issue.id} value={issue.id}>
+                                            {'\u00A0\u00A0'.repeat(issue.depth)}{issue.depth > 0 ? '└ ' : ''}{issue.name}
+                                        </option>
+                                    ))}
+                                </select>
+                                <ChevronDown size={14} className="absolute right-3 top-3 text-[#8b949e] pointer-events-none" />
+                            </div>
+                        </div>
+
+                        {/* Maintainer Select */}
+                        <div className="space-y-2">
+                            <label className="text-sm font-bold text-[#c9d1d9]">
+                                결정권자 <span className="text-[#8b949e] font-normal text-xs">(선택)</span>
+                            </label>
+                            <div className="relative">
+                                <select
+                                    value={maintainerId ?? ''}
+                                    onChange={(e) => setMaintainerId(e.target.value ? Number(e.target.value) : null)}
+                                    className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
+                                >
+                                    <option value="">미지정</option>
+                                    {members.map((member) => (
+                                        <option key={member.userId} value={member.userId}>
+                                            {member.displayName}
+                                        </option>
+                                    ))}
+                                </select>
+                                <ChevronDown size={14} className="absolute right-3 top-3 text-[#8b949e] pointer-events-none" />
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Actions */}
+                    <div className="flex justify-end gap-3 pt-4 border-t border-[#30363d]/50">
+                        <button
+                            type="button"
+                            onClick={handleClose}
+                            className="px-4 py-2 text-sm font-medium text-[#c9d1d9] bg-[#21262d] border border-[#30363d] rounded-lg hover:bg-[#30363d] transition-colors"
+                        >
+                            취소
+                        </button>
+                        <button
+                            type="submit"
+                            disabled={isLoading || !name.trim() || !detail.trim()}
+                            className="px-4 py-2 text-sm font-bold text-white bg-[#238636] border border-[#238636]/50 rounded-lg hover:bg-[#2ea043] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+                        >
+                            {isLoading ? '생성 중...' : '안건 만들기'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+};

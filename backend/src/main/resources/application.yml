@@ -1,7 +1,17 @@
 spring:
   application:
     name: loggy
-
+  mail:
+    host: smtp.gmail.com
+    port: 587
+    username: "email"
+    password: "password"
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
   profiles:
     include: secret
     active: dev
@@ -9,20 +19,22 @@ spring:
   # 1. Database
   datasource:
     url: jdbc:postgresql://localhost:5432/loggy
-    username: postgres
-    password: loggy14 # 로컬 테스트용 비밀번호
     driver-class-name: org.postgresql.Driver
 
   # 2. JPA
   jpa:
     hibernate:
-      ddl-auto: update # 개발 중엔 update, 배포 땐 validate/none
+      ddl-auto: validate #배포시 validate
     properties:
       hibernate:
         format_sql: true
         show_sql: true
         default_batch_fetch_size: 100 # N+1 문제 방지
+        jdbc:
+          time_zone: Asia/Seoul
 
+  jackson:
+    time-zone: Asia/Seoul
   # 3. Redis
   data:
     redis:
@@ -33,3 +45,12 @@ spring:
   docker:
     compose:
       enabled: false
+
+app:
+  cors:
+    allowed-origins: "*" # 개발 환경: 모든 도메인 허용
+  frontend-url: https://i14c208.p.ssafy.io
+
+ai:
+  server:
+    url: http://localhost:8000
