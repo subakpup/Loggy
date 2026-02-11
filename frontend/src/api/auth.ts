@@ -115,6 +115,18 @@ export const refreshToken = async (token: string) => {
     return response.data;
 };
 
+// Request Password Reset (send 6-digit code to email)
+export const requestPasswordReset = async (email: string) => {
+    const response = await client.post<ApiResponse<{ expiration: number }>>(`/auth/password/forgot?email=${encodeURIComponent(email)}`) as unknown as ApiResponse<{ expiration: number }>;
+    return response;
+};
+
+// Reset Password with email + code
+export const resetPassword = async (data: { email: string; token: string; newPassword: string }) => {
+    const response = await client.post<ApiResponse<{ msg: string }>>('/auth/password/reset', data) as unknown as ApiResponse<{ msg: string }>;
+    return response;
+};
+
 // Logout
 export const logout = async () => {
     try {
