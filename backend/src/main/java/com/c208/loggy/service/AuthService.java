@@ -18,7 +18,6 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -45,7 +44,6 @@ public class AuthService {
     private final RedisTemplate<String, Object> redisTemplate; // RefreshToken Redis 저장용
 
     private static final int CODE_EXPIRATION_SECONDS = 300; // 인증 코드 유효 시간 (5분)
-    private static final int PASSWORD_RESET_EXPIRATION_SECONDS = 1800; // 비밀번호 재설정 토큰 유효 시간 (30분)
 
     /**
      * 이메일 중복 확인
@@ -353,11 +351,10 @@ public class AuthService {
 
     /**
      * AUTH-09: 비밀번호 찾기 요청
-     * - 이메일로 User 조회 → 소셜 전용 계정 차단 → UUID 토큰 생성 → Redis 저장 → 이메일 발송
+     * - 이메일로 User 조회 → 소셜 전용 계정 차단 → 6자리 인증 코드 생성 → Redis 저장 → 이메일 발송
      */
     @Transactional(readOnly = true)
-    public PasswordResetResponseDto requestPasswordReset(PasswordResetRequestDto request) {
-        String email = request.getEmail();
+    public PasswordResetResponseDto requestPasswordReset(String email) {
 
         // 1. 이메일로 사용자 조회
         User user = userRepository.findByEmail(email)
@@ -368,54 +365,51 @@ public class AuthService {
             throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
         }
 
-        // 3. UUID 토큰 생성 → Redis 저장
-        String token = UUID.randomUUID().toString();
-        String redisKey = "password:reset:" + token;
-        redisTemplate.opsForValue().set(
-                redisKey,
-                user.getId().toString(),
-                PASSWORD_RESET_EXPIRATION_SECONDS,
-                TimeUnit.SECONDS
-        );
+        // 3. Rate Limiting 체크
+        emailVerificationService.checkAndIncrementSendCount(email);
 
-        // 4. 이메일로 재설정 링크 발송
-        emailService.sendPasswordResetLink(email, token);
+        // 4. 6자리 인증 코드 생성 → Redis 저장
+        String code = emailVerificationService.generateAndSavePasswordResetCode(email);
+
+        // 5. 이메일로 인증 코드 발송
+        emailService.sendPasswordResetCode(email, code);
 
         log.info("비밀번호 재설정 요청 완료: email={}", email);
-        return PasswordResetResponseDto.of(PASSWORD_RESET_EXPIRATION_SECONDS);
+        return PasswordResetResponseDto.of(CODE_EXPIRATION_SECONDS);
     }
 
     /**
      * AUTH-10: 비밀번호 재설정
-     * - Redis에서 토큰 조회 → userId 추출 → 비밀번호 변경 → 토큰 삭제 → RefreshToken 삭제
+     * - 이메일로 인증 코드 검증 → User 조회 → 비밀번호 변경 → RefreshToken 삭제
      */
     @Transactional
-    public void resetPassword(PasswordResetDto request) {
+    public void resetPassword(PasswordResetRequest request) {
+        String email = request.getEmail();
         String token = request.getToken();
-        String redisKey = "password:reset:" + token;
 
-        // 1. Redis에서 토큰 조회
-        Object storedUserId = redisTemplate.opsForValue().get(redisKey);
-        if (storedUserId == null) {
-            throw new CustomException(ErrorCode.AUTH_PASSWORD_RESET_TOKEN_INVALID);
+        // 1. 인증 코드 존재 여부 확인 (만료/불일치 구분)
+        if (!emailVerificationService.hasPasswordResetCode(email)) {
+            throw new CustomException(ErrorCode.AUTH_CODE_EXPIRED);
         }
 
-        // 2. userId 추출 및 User 조회
-        Long userId = Long.parseLong(storedUserId.toString());
-        User user = userRepository.findById(userId)
+        // 2. 인증 코드 검증
+        boolean verified = emailVerificationService.verifyPasswordResetCode(email, token);
+        if (!verified) {
+            throw new CustomException(ErrorCode.AUTH_INVALID_CODE);
+        }
+
+        // 3. 이메일로 User 조회
+        User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        // 3. 새 비밀번호 해싱 및 업데이트
+        // 4. 새 비밀번호 해싱 및 업데이트
         String encodedPassword = passwordEncoder.encode(request.getNewPassword());
         user.updatePassword(encodedPassword);
 
-        // 4. Redis 토큰 삭제 (재사용 방지)
-        redisTemplate.delete(redisKey);
-
         // 5. RefreshToken 삭제 (전체 기기 로그아웃)
-        redisTemplate.delete("refresh:" + userId);
+        redisTemplate.delete("refresh:" + user.getId());
 
-        log.info("비밀번호 재설정 완료: userId={}", userId);
+        log.info("비밀번호 재설정 완료: email={}", email);
     }
 
     /**

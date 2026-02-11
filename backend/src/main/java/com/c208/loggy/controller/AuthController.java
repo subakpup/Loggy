@@ -154,25 +154,25 @@ public class AuthController {
 
     /**
      * AUTH-09: 비밀번호 찾기 요청 API
-     * - 이메일로 비밀번호 재설정 링크 발송
+     * - 이메일로 비밀번호 재설정 인증 코드 발송
      */
     @PostMapping("/password/forgot")
-    @Operation(summary = "비밀번호 찾기 요청", description = "이메일로 비밀번호 재설정 링크를 발송합니다.")
+    @Operation(summary = "비밀번호 찾기 요청", description = "이메일로 비밀번호 재설정 인증 코드를 발송합니다.")
     public ResponseEntity<ApiResponseDto<PasswordResetResponseDto>> requestPasswordReset(
-            @Valid @RequestBody PasswordResetRequestDto request) {
+            @RequestParam @Email(message = "올바른 이메일 형식이 아닙니다.") String email) {
 
-        PasswordResetResponseDto response = authService.requestPasswordReset(request);
+        PasswordResetResponseDto response = authService.requestPasswordReset(email);
         return ResponseEntity.ok(ApiResponseDto.success(response));
     }
 
     /**
      * AUTH-10: 비밀번호 재설정 API
-     * - 토큰과 새 비밀번호로 비밀번호 재설정
+     * - 인증 코드와 새 비밀번호로 비밀번호 재설정
      */
     @PostMapping("/password/reset")
-    @Operation(summary = "비밀번호 재설정", description = "재설정 토큰과 새 비밀번호로 비밀번호를 재설정합니다.")
+    @Operation(summary = "비밀번호 재설정", description = "인증 코드와 새 비밀번호로 비밀번호를 재설정합니다.")
     public ResponseEntity<ApiResponseDto<Void>> resetPassword(
-            @Valid @RequestBody PasswordResetDto request) {
+            @Valid @RequestBody PasswordResetRequest request) {
 
         authService.resetPassword(request);
         return ResponseEntity.ok(ApiResponseDto.successMsg("비밀번호가 재설정되었습니다"));
