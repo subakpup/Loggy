@@ -7,7 +7,9 @@ export const client = axios.create({
     headers: {
         'Content-Type': 'application/json',
     },
+    withCredentials: true, // HttpOnly 쿠키(RT) 전송을 위해 필수
 });
+
 // Request interceptor to add auth token
 client.interceptors.request.use(
     (config) => {
@@ -22,8 +24,7 @@ client.interceptors.request.use(
     }
 );
 
-// Response interceptor for consistent error handling
-// Response interceptor for consistent error handling wrapper
+// Response interceptor: 401 시 HttpOnly 쿠키의 RT로 자동 갱신
 client.interceptors.response.use(
     (response) => response.data,
     async (error) => {
@@ -32,47 +33,30 @@ client.interceptors.response.use(
         // Handle 401: Unauthorized (Token Expired)
         if (error.response?.status === 401 && !originalRequest._retry) {
             originalRequest._retry = true;
-            const refreshToken = localStorage.getItem('refreshToken');
 
-            if (refreshToken) {
-                try {
-                    // Call refresh endpoint directly
-                    const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {
-                        refreshToken: refreshToken
-                    });
+            try {
+                // RT는 HttpOnly 쿠키에 있으므로 자동 전송됨 (body 불필요)
+                const { data } = await axios.post(
+                    `${API_BASE_URL}/auth/refresh`,
+                    {},
+                    { withCredentials: true }
+                );
 
-                    // Backend returns ApiResponseDto<RefreshTokenResponseDto> with 'data' field
-                    // RefreshTokenResponseDto only contains accessToken
-                    const newAccessToken = data.data.accessToken;
+                const newAccessToken = data.data.accessToken;
 
-                    if (newAccessToken) {
-                        localStorage.setItem('accessToken', newAccessToken);
-                        // refreshToken is not returned by backend, keep existing one
+                if (newAccessToken) {
+                    localStorage.setItem('accessToken', newAccessToken);
 
-                        // Update authorization header and retry original request
-                        originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
-
-                        // We need to route the retry through 'client' to strip the data again? 
-                        // Or just axios? If we use axios(originalRequest), it won't have the response interceptor stripping 'data' envelope.
-                        // But original caller expects the stripped data.
-                        // Let's use client(originalRequest) but be careful not to loop.
-                        // Actually better to use axios(originalRequest) and manually strip if needed, 
-                        // OR just return client(originalRequest) which will trigger interceptor again (but _retry=true so no loop on 401).
-                        return client(originalRequest);
-                    }
-                } catch (refreshError) {
-                    // Refresh failed (expired or invalid)
-                    console.error("Token refresh failed:", refreshError);
-                    localStorage.removeItem('accessToken');
-                    localStorage.removeItem('refreshToken');
-                    window.location.href = '/login'; // Force redirect
-                    return Promise.reject(refreshError);
+                    originalRequest.headers.Authorization = `Bearer ${newAccessToken}`;
+                    return client(originalRequest);
                 }
-            } else {
-                // No refresh token available, just logout
+            } catch (refreshError) {
+                // Refresh failed (expired or invalid)
+                console.error("Token refresh failed:", refreshError);
                 localStorage.removeItem('accessToken');
-                localStorage.removeItem('refreshToken');
-                window.location.href = '/login'; // Optional: Let the page handle it or force here
+                localStorage.removeItem('user');
+                window.location.href = '/login';
+                return Promise.reject(refreshError);
             }
         }
         return Promise.reject(error);
