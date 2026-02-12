@@ -2,6 +2,7 @@ package com.c208.loggy.config;
 
 import com.c208.loggy.config.security.jwt.JwtAuthenticationFilter;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -17,6 +18,12 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.Arrays;
+import java.util.List;
 
 
 /**
@@ -24,6 +31,7 @@ import org.springframework.http.HttpStatus;
  * - JWT 기반 인증을 위한 보안 설정
  * - 세션 미사용 (stateless), CSRF 비활성화
  * - URL별 접근 권한 및 JWT 필터 등록
+ * - CORS 설정 (허용 도메인 제한 + credentials 지원)
  */
 @Configuration
 @EnableWebSecurity
@@ -31,6 +39,9 @@ import org.springframework.http.HttpStatus;
 public class SecurityConfig {
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
+
+    @Value("${app.cors.allowed-origins}")
+    private String allowedOrigins;
 
     /** 비밀번호 암호화에 BCrypt 사용 (회원가입 시 해시, 로그인 시 비교) */
     @Bean
@@ -44,17 +55,42 @@ public class SecurityConfig {
         return config.getAuthenticationManager();
     }
 
+    /** CORS 설정 — HttpOnly 쿠키 전송을 위해 allowCredentials 필수 */
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+
+        // credentials + "*"는 동시 사용 불가 → 개발환경에서는 allowedOriginPatterns 사용
+        if ("*".equals(allowedOrigins.trim())) {
+            configuration.setAllowedOriginPatterns(List.of("*"));
+        } else {
+            configuration.setAllowedOrigins(Arrays.asList(allowedOrigins.split(",")));
+        }
+
+        configuration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "PATCH", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+        configuration.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
+    }
+
     /**
      * HTTP 보안 필터 체인 설정
      *
      * 요청 처리 흐름:
-     * HTTP 요청 → JwtAuthenticationFilter → SecurityContext 확인 → 컨트롤러
+     * HTTP 요청 → CORS → JwtAuthenticationFilter → SecurityContext 확인 → 컨트롤러
      */
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-                // CSRF 비활성화 (JWT 기반 REST API는 쿠키를 사용하지 않으므로 불필요)
+                // CSRF 비활성화 (SameSite=Lax 쿠키 + JWT로 보호)
                 .csrf(AbstractHttpConfigurer::disable)
+
+                // CORS 설정 적용
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
 
                 // 세션 사용 안 함 (JWT로 인증하므로 서버에 세션 저장 불필요)
                 .sessionManagement(session ->
@@ -66,8 +102,8 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.OPTIONS,"/**").permitAll()
                         .requestMatchers(
                                 "/api/v1/auth/check-email",
-                                "/api/v1/auth/email/send-code", //명시적으로 추가
-                                "/api/v1/auth/email/verify-code", //명시적으로 추가
+                                "/api/v1/auth/email/send-code",
+                                "/api/v1/auth/email/verify-code",
                                 "/api/v1/auth/signup",
                                 "/api/v1/auth/login",
                                 "/api/v1/auth/social/**",
@@ -76,7 +112,6 @@ public class SecurityConfig {
                                 "/api/v1/auth/password/reset"
                         ).permitAll()
                         .requestMatchers("/swagger-ui/**", "/v3/api-docs/**","/swagger-ui.html").permitAll()
-                        // 그 외 모든 요청은 JWT 인증 필요
                         .requestMatchers("/ws/**").permitAll()
                         // 나머지는 인증 필요
                         .anyRequest().authenticated()
@@ -86,7 +121,6 @@ public class SecurityConfig {
                         exception.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
                 )
                 // JWT 필터를 Spring Security 기본 인증 필터 앞에 배치
-                // → 매 요청마다 JWT를 먼저 확인하여 SecurityContext에 인증 정보 세팅
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
