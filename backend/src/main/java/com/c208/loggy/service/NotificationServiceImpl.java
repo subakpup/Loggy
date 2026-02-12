@@ -6,6 +6,8 @@ import com.c208.loggy.dto.request.NotificationCreateCommand;
 import com.c208.loggy.dto.response.NotificationReadResponse;
 import com.c208.loggy.dto.response.NotificationResponse;
 import com.c208.loggy.entity.Notification;
+import com.c208.loggy.entity.meeting.Meeting;
+import com.c208.loggy.repository.MeetingRepository;
 import com.c208.loggy.repository.NotificationRepository;
 import com.c208.loggy.type.NotificationRefType;
 import com.c208.loggy.type.NotificationType;
@@ -17,6 +19,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -26,6 +30,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     private final NotificationRepository notificationRepository;
     private final NotificationPublisher notificationPublisher;
+    private final MeetingRepository meetingRepository;
 
     /**
      * Create notification and publish via WebSocket.
@@ -41,11 +46,11 @@ public class NotificationServiceImpl implements NotificationService {
                 .refType(command.getRefType())
                 .refId(command.getRefId())
                 .refDetailId(command.getRefDetailId())
-                .teamId(command.getTeamId())
                 .build();
         notificationRepository.save(notification);
 
-        NotificationResponse response = NotificationResponse.from(notification);
+        Long teamId = resolveTeamId(notification);
+        NotificationResponse response = NotificationResponse.from(notification, teamId);
         notificationPublisher.send(command.getUserId(), response);
         return response;
     }
@@ -54,9 +59,25 @@ public class NotificationServiceImpl implements NotificationService {
     public List<NotificationResponse> findByUserId(Long userId, int limit) {
         int size = Math.min(Math.max(limit, 1), 100);
         Pageable pageable = PageRequest.of(0, size);
-        return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable)
-                .stream()
-                .map(NotificationResponse::from)
+        List<Notification> notifications = notificationRepository
+                .findByUserIdOrderByCreatedAtDesc(userId, pageable);
+
+        // Batch-resolve teamIds from meetingRepository to avoid N+1
+        Set<Long> meetingIds = notifications.stream()
+                .filter(n -> n.getRefType() != null && n.getRefType() != NotificationRefType.TEAM && n.getRefId() != null)
+                .map(Notification::getRefId)
+                .collect(Collectors.toSet());
+
+        Map<Long, Long> meetingTeamIdMap = meetingIds.isEmpty()
+                ? Map.of()
+                : meetingRepository.findAllById(meetingIds).stream()
+                        .collect(Collectors.toMap(Meeting::getId, Meeting::getTeamId));
+
+        return notifications.stream()
+                .map(n -> {
+                    Long teamId = resolveTeamIdFromMap(n, meetingTeamIdMap);
+                    return NotificationResponse.from(n, teamId);
+                })
                 .collect(Collectors.toList());
     }
 
@@ -126,5 +147,34 @@ public class NotificationServiceImpl implements NotificationService {
     @Transactional
     public int deleteByUserIdAndTypeAndRefDetailId(Long userId, NotificationType type, Long refDetailId) {
         return notificationRepository.deleteByUserIdAndTypeAndRefDetailId(userId, type, refDetailId);
+    }
+
+    /**
+     * Resolve teamId for a single notification (used during create).
+     */
+    private Long resolveTeamId(Notification notification) {
+        if (notification.getRefType() == null || notification.getRefId() == null) {
+            return null;
+        }
+        if (notification.getRefType() == NotificationRefType.TEAM) {
+            return notification.getRefId();
+        }
+        // REPO or PR: refId is meetingId
+        return meetingRepository.findById(notification.getRefId())
+                .map(Meeting::getTeamId)
+                .orElse(null);
+    }
+
+    /**
+     * Resolve teamId using pre-fetched meeting map (batch, used during findByUserId).
+     */
+    private Long resolveTeamIdFromMap(Notification notification, Map<Long, Long> meetingTeamIdMap) {
+        if (notification.getRefType() == null || notification.getRefId() == null) {
+            return null;
+        }
+        if (notification.getRefType() == NotificationRefType.TEAM) {
+            return notification.getRefId();
+        }
+        return meetingTeamIdMap.get(notification.getRefId());
     }
 }
