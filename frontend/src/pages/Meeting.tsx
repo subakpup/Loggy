@@ -188,6 +188,13 @@ const MeetingPage = () => {
       setMentionQuery(null);
    };
 
+   // Redirect if meeting is already FINISHED
+   useEffect(() => {
+      if (meetingDetail?.status === 'FINISHED') {
+         navigate(`/team/${teamId}/meeting/${meetingId}/record`, { replace: true });
+      }
+   }, [meetingDetail?.status, navigate, teamId, meetingId]);
+
    // Fetch Data
    useEffect(() => {
       if (!numericMeetingId) return;
@@ -346,8 +353,8 @@ const MeetingPage = () => {
       if (confirm("회의를 종료하시겠습니까? 이후 읽기 전용으로 전환됩니다.")) {
          try {
             await endMeeting(numericMeetingId);
-            // Navigate to team page after ending meeting
-            navigate(`/team/${teamId}`);
+            // Navigate to meeting record page after ending meeting
+            navigate(`/team/${teamId}/meeting/${meetingId}/record`, { replace: true });
          } catch (error: any) {
             console.error("Failed to end meeting", error);
             const errorMsg = error.response?.data?.msg || "회의 종료에 실패했습니다.";
