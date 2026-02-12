@@ -1,10 +1,12 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Square, Clock, Users, FileText, CheckCircle2, CircleDot, Send, GitBranch, FolderTree, Play, Plus } from 'lucide-react';
+import { ChevronRight, Square, Clock, Users, FileText, CheckCircle2, CircleDot, Send, GitBranch, FolderTree, Play, Plus, Bell } from 'lucide-react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Sidebar } from '../components/layout';
+import { NotificationDropdown } from '../components/common';
+import { useNotificationContext } from '../contexts/NotificationContext';
 import {
    getMeetingDetail,
    startMeeting,
@@ -42,6 +44,22 @@ const MeetingPage = () => {
    const [meetingDetail, setMeetingDetail] = useState<MeetingDetailResponse | null>(null);
    const [issues, setIssues] = useState<IssueListResponse[]>([]);
    const [loading, setLoading] = useState(true);
+
+   // Notification State
+   const [isNotiOpen, setIsNotiOpen] = useState(false);
+   const {
+      notifications,
+      unreadCount,
+      markAsRead,
+      deleteNoti,
+      markAllRead,
+      deleteAll,
+      refreshNotifications
+   } = useNotificationContext();
+
+   useEffect(() => {
+      refreshNotifications();
+   }, [refreshNotifications]);
 
    // Modal State
    const [isCreateIssueModalOpen, setIsCreateIssueModalOpen] = useState(false);
@@ -487,6 +505,28 @@ const MeetingPage = () => {
                </nav>
 
                <div className="flex items-center gap-4">
+                  {/* Notification */}
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                     <button
+                        onClick={() => setIsNotiOpen(!isNotiOpen)}
+                        className={`relative p-2 transition-colors rounded-full hover:bg-[#30363d]/50 
+                     ${isNotiOpen ? 'text-white bg-[#30363d]/50' : 'text-[#8b949e] hover:text-white'}`}
+                     >
+                        <Bell size={20} />
+                        {unreadCount > 0 && (
+                           <span className="absolute top-1.5 right-2 w-2 h-2 bg-[#f78166] rounded-full shadow-[0_0_8px_#f78166] animate-pulse"></span>
+                        )}
+                     </button>
+                     <NotificationDropdown
+                        isOpen={isNotiOpen}
+                        onClose={() => setIsNotiOpen(false)}
+                        notifications={notifications}
+                        onMarkAllRead={async () => await markAllRead()}
+                        onDeleteAll={async () => await deleteAll()}
+                        onMarkAsRead={async (id: number) => await markAsRead(id)}
+                        onDelete={async (id: number) => await deleteNoti(id)}
+                     />
+                  </div>
                   {/* Status Badge */}
                   {isOpen ? (
                      <div className="flex items-center gap-2 bg-[#1f6feb]/20 text-[#58a6ff] px-3 py-1 rounded-full border border-[#1f6feb]/40 animate-pulse">
