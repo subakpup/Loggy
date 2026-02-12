@@ -304,14 +304,14 @@ const MeetingPage = () => {
 
    // Actions
    const handleStartMeeting = async () => {
-      if (confirm("Start the meeting? All participants will be notified.")) {
+      if (confirm("회의를 시작하시겠습니까? 모든 참가자에게 알림이 전송됩니다.")) {
          try {
             await startMeeting(numericMeetingId);
             // Optimistic update or refetch
             setMeetingDetail(prev => prev ? { ...prev, status: 'STARTED', startedAt: new Date().toISOString() } : null);
          } catch (error: any) {
             console.error("Failed to start meeting", error);
-            const errorMsg = error.response?.data?.msg || "Failed to start meeting";
+            const errorMsg = error.response?.data?.msg || "회의 시작에 실패했습니다.";
 
             // Check if it's "Already Started" error and update UI automatically
             if (errorMsg.includes("이미 시작") || errorMsg.includes("already started")) {
@@ -324,14 +324,14 @@ const MeetingPage = () => {
    };
 
    const handleEndMeeting = async () => {
-      if (confirm("End the meeting? Access will be read-only.")) {
+      if (confirm("회의를 종료하시겠습니까? 이후 읽기 전용으로 전환됩니다.")) {
          try {
             await endMeeting(numericMeetingId);
             // Navigate to team page after ending meeting
             navigate(`/team/${teamId}`);
          } catch (error: any) {
             console.error("Failed to end meeting", error);
-            const errorMsg = error.response?.data?.msg || "Failed to end meeting";
+            const errorMsg = error.response?.data?.msg || "회의 종료에 실패했습니다.";
             alert(errorMsg);
          }
       }

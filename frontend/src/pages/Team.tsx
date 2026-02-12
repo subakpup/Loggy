@@ -130,7 +130,7 @@ const TeamPage = () => {
          case 'MEMBER_KICKED':
             // If current user was kicked, navigate away
             if (event.userId === user?.id) {
-               alert('You have been removed from this team.');
+               alert('이 팀에서 제외되었습니다.');
                refreshTeams();
                navigate('/main');
             } else {
@@ -139,7 +139,7 @@ const TeamPage = () => {
             }
             break;
          case 'TEAM_DELETED':
-            alert('This team has been deleted.');
+            alert('이 팀이 삭제되었습니다.');
             refreshTeams();
             navigate('/main');
             break;
@@ -172,7 +172,7 @@ const TeamPage = () => {
          setIsCreateMeetingModalOpen(false);
       } catch (error) {
          console.error("Failed to create meeting:", error);
-         alert("Failed to create meeting.");
+         alert("회의 생성에 실패했습니다.");
       }
    };
 
@@ -180,35 +180,35 @@ const TeamPage = () => {
    const handleInviteMember = async (user: UserSearchResponse) => {
       try {
          const newInvite = await inviteMember(numericTeamId, user.id);
-         alert(`Invitation sent to ${user.displayName}`);
+         alert(`${user.displayName}님에게 초대를 보냈습니다.`);
          // Add the new invite to pending list immediately
          setPendingInvites(prev => [...prev, newInvite]);
       } catch (error) {
          console.error("Failed to invite member:", error);
-         alert("Failed to invite member.");
+         alert("구성원 초대에 실패했습니다.");
       }
    };
 
    const handleRemoveMember = async (targetUserId: number) => {
-      if (confirm('Are you sure you want to remove this member?')) {
+      if (confirm('이 구성원을 제거하시겠습니까?')) {
          try {
             await removeMember(numericTeamId, targetUserId);
             setMembers(members.filter(m => m.userId !== targetUserId));
          } catch (error) {
             console.error("Failed to remove member:", error);
-            alert("Failed to remove member.");
+            alert("구성원 제거에 실패했습니다.");
          }
       }
    };
 
    const handleCancelInvite = async (inviteId: number) => {
-      if (confirm('Are you sure you want to cancel this invitation?')) {
+      if (confirm('이 초대를 취소하시겠습니까?')) {
          try {
             await cancelInvite(numericTeamId, inviteId);
             setPendingInvites(pendingInvites.filter(i => i.id !== inviteId));
          } catch (error) {
             console.error("Failed to cancel invite:", error);
-            alert("Failed to cancel invitation.");
+            alert("초대 취소에 실패했습니다.");
          }
       }
    };
@@ -218,18 +218,18 @@ const TeamPage = () => {
       try {
          await updateTeam(numericTeamId, teamName);
          await refreshTeams();  // Update team list
-         alert(`Team renamed to: ${teamName}`);
+         alert(`팀 이름이 "${teamName}"(으)로 변경되었습니다.`);
       } catch (error) {
          console.error("Failed to rename team:", error);
-         alert("Failed to rename team.");
+         alert("팀 이름 변경에 실패했습니다.");
       }
    };
 
    const handleTransferOwnership = async (newLeaderId: number) => {
-      if (confirm('Are you sure you want to transfer team ownership? This action cannot be undone.')) {
+      if (confirm('팀장을 위임하시겠습니까? 이 작업은 되돌릴 수 없습니다.')) {
          try {
             await delegateLeader(numericTeamId, newLeaderId);
-            alert('Team ownership has been transferred.');
+            alert('팀장이 위임되었습니다.');
             // Refresh team data to update roles
             const teamDetail = await getTeamDetail(numericTeamId);
             setMembers(teamDetail.members);
@@ -238,44 +238,44 @@ const TeamPage = () => {
             await refreshTeams();  // Update team list (role changed)
          } catch (error) {
             console.error('Failed to transfer ownership:', error);
-            alert('Failed to transfer ownership.');
+            alert('팀장 위임에 실패했습니다.');
          }
       }
    };
 
    const handleLeaveTeam = async () => {
       if (isLeader) {
-         alert("Team leaders cannot leave the team. Please transfer ownership first.");
+         alert("팀장은 팀을 나갈 수 없습니다. 먼저 팀장을 위임해주세요.");
          return;
       }
 
-      if (confirm("Are you sure you want to leave this team?")) {
+      if (confirm("이 팀을 나가시겠습니까?")) {
          try {
             await leaveTeam(numericTeamId);
-            alert("You have left the team.");
+            alert("팀에서 나갔습니다.");
             await refreshTeams();  // Update team list
             navigate('/main');
          } catch (error) {
             console.error("Failed to leave team:", error);
-            alert("Failed to leave team.");
+            alert("팀 나가기에 실패했습니다.");
          }
       }
    };
 
    const handleDeleteTeam = async () => {
-      const confirmation = prompt(`To confirm, type "${teamName}" in the box below`);
+      const confirmation = prompt(`확인을 위해 아래에 "${teamName}"을(를) 입력해주세요`);
       if (confirmation === teamName) {
          try {
             await deleteTeam(numericTeamId);
-            alert("Team deleted.");
+            alert("팀이 삭제되었습니다.");
             await refreshTeams();  // Update team list
             navigate('/main');
          } catch (error) {
             console.error("Failed to delete team:", error);
-            alert("Failed to delete team.");
+            alert("팀 삭제에 실패했습니다.");
          }
       } else {
-         if (confirmation !== null) alert("Team name does not match.");
+         if (confirmation !== null) alert("팀 이름이 일치하지 않습니다.");
       }
    };
 

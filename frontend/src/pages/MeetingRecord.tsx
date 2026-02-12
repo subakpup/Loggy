@@ -116,7 +116,7 @@ const MeetingRecordPage = () => {
 
    const handleSave = async () => {
       if (!content.trim()) {
-         alert("Meeting record content cannot be empty.");
+         alert("회의록 내용을 입력해주세요.");
          return;
       }
 
@@ -128,7 +128,7 @@ const MeetingRecordPage = () => {
          setIsEditing(false);
       } catch (e) {
          console.error("Failed to save meeting record", e);
-         alert("Failed to save meeting record.");
+         alert("회의록 저장에 실패했습니다.");
       } finally {
          setIsSaving(false);
       }
