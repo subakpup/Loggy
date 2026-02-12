@@ -52,7 +52,8 @@ const TeamPage = () => {
       deleteNoti,
       markAllRead,
       deleteAll,
-      refreshNotifications
+      refreshNotifications,
+      getNotificationLink
    } = useNotificationContext();
 
    // Search State
@@ -123,6 +124,8 @@ const TeamPage = () => {
             getTeamDetail(numericTeamId).then(teamDetail => {
                setMembers(teamDetail.members);
             }).catch(console.error);
+            // Remove accepted invite from pending list
+            setPendingInvites(prev => prev.filter(i => i.targetUserId !== event.userId));
             break;
          case 'MEETING_CREATED':
             getMeetings(numericTeamId).then(setMeetings).catch(console.error);
@@ -350,6 +353,7 @@ const TeamPage = () => {
                         onDeleteAll={handleDeleteAll}
                         onMarkAsRead={handleMarkAsRead}
                         onDelete={handleDelete}
+                        getNotificationLink={getNotificationLink}
                      />
                   </div>
 

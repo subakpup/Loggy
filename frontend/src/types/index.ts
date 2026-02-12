@@ -67,6 +67,10 @@ export interface Notification {
   content: string;
   time: string;
   read: boolean;
+  // 딥링크용
+  teamId?: number | null;
+  refId?: number | null;
+  refDetailId?: number | null;
 }
 
 // 커밋 로그 인터페이스

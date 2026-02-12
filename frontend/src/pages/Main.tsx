@@ -28,7 +28,8 @@ const MainPage = () => {
       deleteAll,
       acceptInvite,
       rejectInvite,
-      refreshNotifications
+      refreshNotifications,
+      getNotificationLink
    } = useNotificationContext();
 
    const [isNotiOpen, setIsNotiOpen] = useState(false);
@@ -176,6 +177,7 @@ const MainPage = () => {
                         onDelete={handleDelete}
                         onAcceptInvite={handleAcceptInvite}
                         onRejectInvite={handleRejectInvite}
+                        getNotificationLink={getNotificationLink}
                      />
                   </div>
 
