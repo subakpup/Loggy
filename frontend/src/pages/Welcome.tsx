@@ -16,7 +16,7 @@ const WelcomePage = () => {
    };
 
    return (
-      <div className="min-h-screen bg-[#0d1117] text-white font-sans selection:bg-[#7ee787] selection:text-[#0d1117] overflow-x-hidden">
+      <div className="min-h-screen bg-[#0d1117] text-white font-sans selection:bg-[#7ee787] selection:text-[#0d1117] overflow-x-hidden break-keep-all">
 
          {/* --- 1. 배경 효과 (Glow) --- */}
          <div className="fixed top-0 left-1/2 -translate-x-1/2 w-[1000px] h-[600px] bg-blue-500/20 rounded-full blur-[120px] pointer-events-none z-0" />
@@ -26,12 +26,6 @@ const WelcomePage = () => {
          <nav className="relative z-50 flex items-center justify-between px-6 py-6 max-w-7xl mx-auto">
             <div className="flex items-center gap-2">
                <Logo size="md" textClassName="text-xl" showText />
-            </div>
-            <div className="hidden md:flex items-center gap-8 text-sm font-medium text-[#c9d1d9]">
-               <a href="#" className="hover:text-white transition-colors">제품</a>
-               <a href="#" className="hover:text-white transition-colors">솔루션</a>
-               <a href="#" className="hover:text-white transition-colors">오픈소스</a>
-               <a href="#" className="hover:text-white transition-colors">요금제</a>
             </div>
             <div className="flex items-center gap-4">
                <button
@@ -55,21 +49,24 @@ const WelcomePage = () => {
             {/* 상단 뱃지 */}
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full border border-[#30363d] bg-[#161b22]/50 backdrop-blur-sm mb-8 animate-fade-in-up">
                <span className="w-2 h-2 rounded-full bg-[#238636] animate-pulse"></span>
-               <span className="text-xs font-medium text-[#c9d1d9]">v1.0이 드디어 공개되었습니다</span>
+               <span className="text-xs font-medium text-[#c9d1d9] whitespace-nowrap">v1.0이 드디어 공개되었습니다</span>
                <ChevronRight size={12} className="text-[#8b949e]" />
             </div>
 
             {/* 메인 카피 */}
-            <h1 className="text-5xl md:text-7xl font-extrabold tracking-tight mb-8 leading-tight">
+            <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight mb-8 leading-tight">
                개발자들이 <br />
                <span className="text-transparent bg-clip-text bg-gradient-to-r from-[#7ee787] via-[#a371f7] to-[#58a6ff]">
-                  의견을 나누고, 토론하고, 의사결정하는 곳.
+                  의견을 나누고, 토론하고, <br className="md:hidden" />의사결정하는 곳.
                </span>
             </h1>
 
-            <p className="text-xl text-[#8b949e] max-w-2xl mx-auto mb-10 leading-relaxed">
-               Loggy는 팀 <strong>회의</strong>에 <strong>Git Flow</strong> 구조를 가져옵니다. <br />
-               토론을 시각화하고, 의견을 <strong>핵심 발언</strong>으로 기록하고, 맥락을 잃지 않고 <strong>의사결정</strong>하세요.
+            <p className="text-lg md:text-xl text-[#8b949e] max-w-2xl mx-auto mb-10 leading-relaxed">
+               Loggy는 팀 <strong>회의</strong>에 <strong>Git Flow</strong> 구조를 가져옵니다.{' '}
+               <br className="hidden md:block" />
+               토론을 시각화하고, 의견을 <strong>핵심 발언</strong>으로 기록하고,{' '}
+               <br className="hidden md:block" />
+               맥락을 잃지 않고 <strong>의사결정</strong>하세요.
             </p>
 
             {/* CTA 버튼 */}
@@ -113,7 +110,7 @@ const WelcomePage = () => {
                      {/* 메인 */}
                      <div className="flex-1 flex flex-col">
                         <div className="h-12 border-b border-[#30363d] flex items-center px-4 justify-between">
-                           <span className="text-sm font-bold text-[#c9d1d9]">v1.0 배포 회의</span>
+                           <span className="text-sm font-bold text-[#c9d1d9] whitespace-nowrap">v1.0 배포 회의</span>
                            <span className="text-xs bg-[#238636] text-white px-2 py-0.5 rounded-full">Active</span>
                         </div>
                         <div className="flex-1 flex">
@@ -129,7 +126,7 @@ const WelcomePage = () => {
                                  <div className="bg-[#1f6feb]/20 p-3 rounded-lg border border-[#1f6feb]/50 w-2/3">
                                     <div className="flex items-center gap-2 mb-2">
                                        <GitPullRequest size={14} className="text-[#58a6ff]" />
-                                       <span className="text-xs text-[#58a6ff] font-bold">결정 제안 #1 생성</span>
+                                       <span className="text-xs text-[#58a6ff] font-bold whitespace-nowrap">결정 제안 #1 생성</span>
                                     </div>
                                     <div className="h-2 w-full bg-[#58a6ff]/20 rounded"></div>
                                  </div>
@@ -177,9 +174,9 @@ const WelcomePage = () => {
                   <div className="w-12 h-12 bg-[#1f6feb]/20 rounded-lg flex items-center justify-center mb-6 text-[#58a6ff] group-hover:scale-110 transition-transform">
                      <GitBranch size={24} />
                   </div>
-                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9]">의견 분기</h3>
+                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9] whitespace-nowrap">의견 분기</h3>
                   <p className="text-[#8b949e] leading-relaxed">
-                     토론이 뒤엉키지 않게 하세요. 서로 다른 의견마다 <strong>의견</strong>을 만들어 분리된 맥락에서 논의합니다.
+                     토론이 뒤엉키지 않게 하세요.<br />서로 다른 의견마다 <strong>의견</strong>을 만들어 분리된 맥락에서 논의합니다.
                   </p>
                </div>
 
@@ -188,9 +185,9 @@ const WelcomePage = () => {
                   <div className="w-12 h-12 bg-[#238636]/20 rounded-lg flex items-center justify-center mb-6 text-[#3fb950] group-hover:scale-110 transition-transform">
                      <GitCommit size={24} />
                   </div>
-                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9]">의견 기록</h3>
+                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9] whitespace-nowrap">의견 기록</h3>
                   <p className="text-[#8b949e] leading-relaxed">
-                     중요한 발언을 <strong>핵심 발언</strong>으로 표시하세요. INFO, OPINION, TODO로 태그해 명확한 기록을 만듭니다.
+                     중요한 발언을 <strong>핵심 발언</strong>으로 표시하세요.<br />INFO, OPINION, TODO로 태그해 명확한 기록을 만듭니다.
                   </p>
                </div>
 
@@ -199,16 +196,16 @@ const WelcomePage = () => {
                   <div className="w-12 h-12 bg-[#a371f7]/20 rounded-lg flex items-center justify-center mb-6 text-[#a371f7] group-hover:scale-110 transition-transform">
                      <GitPullRequest size={24} />
                   </div>
-                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9]">의사결정과 결정문</h3>
+                  <h3 className="text-xl font-bold mb-3 text-[#c9d1d9] whitespace-nowrap">의사결정과 결정문</h3>
                   <p className="text-[#8b949e] leading-relaxed">
-                     여러 <strong>의견</strong>을 <strong>결정 제안</strong>으로 통합하세요. 승인되면 AI가 자동으로 <strong>결정문</strong>을 생성합니다.
+                     여러 <strong>의견</strong>을 <strong>결정 제안</strong>으로 통합하세요.<br />승인되면 AI가 자동으로 <strong>결정문</strong>을 생성합니다.
                   </p>
                </div>
             </div>
-         </section>
+         </section >
 
          {/* --- 5. 신뢰도 섹션 (Trusted by) --- */}
-         <section className="py-20 border-y border-[#30363d] bg-[#161b22]/30">
+         < section className="py-20 border-y border-[#30363d] bg-[#161b22]/30" >
             <div className="max-w-7xl mx-auto px-6 text-center">
                <p className="text-sm font-bold text-[#8b949e] uppercase tracking-wider mb-10">혁신적인 팀들이 신뢰합니다</p>
                <div className="flex flex-wrap justify-center gap-12 opacity-50 grayscale hover:grayscale-0 transition-all duration-500">
@@ -218,40 +215,39 @@ const WelcomePage = () => {
                   <div className="flex items-center gap-2 text-xl font-bold text-white"><Terminal size={24} /> DevCorps</div>
                </div>
             </div>
-         </section>
+         </section >
 
          {/* --- 6. 하단 CTA (Bottom) --- */}
-         <section className="py-32 px-6 text-center relative overflow-hidden">
+         < section className="py-32 px-6 text-center relative overflow-hidden" >
             <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-gradient-to-r from-[#238636] to-[#2ea043] rounded-full blur-[150px] opacity-20 -z-10"></div>
 
-            <h2 className="text-4xl md:text-6xl font-bold mb-8 text-[#c9d1d9]">
+            <h2 className="text-3xl sm:text-4xl md:text-6xl font-bold mb-8 text-[#c9d1d9]">
                핵심 발언 남길 준비가 되셨나요?
             </h2>
-            <p className="text-xl text-[#8b949e] mb-10 max-w-2xl mx-auto">
-               이미 익숙한 워크플로로 회의를 간소화하는 수천 명의 개발자들과 함께하세요.
+            <p className="text-lg md:text-xl text-[#8b949e] mb-10 max-w-2xl mx-auto">
+               이미 익숙한 워크플로로 회의를 간소화하는{' '}
+               <br className="hidden md:block" />
+               수천 명의 개발자들과 함께하세요.
             </p>
-            <button className="bg-white text-[#0d1117] px-10 py-4 rounded-full font-bold text-xl hover:scale-105 transition-transform shadow-[0_0_20px_rgba(255,255,255,0.3)]">
+            <button
+               onClick={handleGetStarted}
+               className="bg-white text-[#0d1117] px-10 py-4 rounded-full font-bold text-xl hover:scale-105 transition-transform shadow-[0_0_20px_rgba(255,255,255,0.3)] whitespace-nowrap"
+            >
                Loggy 무료로 시작하기
             </button>
-         </section>
+         </section >
 
          {/* --- 7. 푸터 (Footer) --- */}
-         <footer className="py-12 px-6 border-t border-[#30363d] text-sm text-[#8b949e] bg-[#0d1117]">
-            <div className="max-w-7xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+         < footer className="py-12 px-6 border-t border-[#30363d] text-sm text-[#8b949e] bg-[#0d1117]" >
+            <div className="max-w-7xl mx-auto flex justify-center items-center">
                <div className="flex items-center gap-2">
                   <div className="w-6 h-6 rounded-full bg-[#8b949e] text-[#0d1117] flex items-center justify-center font-bold text-xs">L</div>
                   <span>© 2026 Loggy Inc.</span>
                </div>
-               <div className="flex gap-6">
-                  <a href="#" className="hover:text-[#c9d1d9] hover:underline">이용약관</a>
-                  <a href="#" className="hover:text-[#c9d1d9] hover:underline">개인정보처리방침</a>
-                  <a href="#" className="hover:text-[#c9d1d9] hover:underline">상태</a>
-                  <a href="#" className="hover:text-[#c9d1d9] hover:underline">문서</a>
-               </div>
             </div>
-         </footer>
+         </footer >
 
-      </div>
+      </div >
    );
 };
 

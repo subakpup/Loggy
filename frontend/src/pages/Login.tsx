@@ -82,7 +82,7 @@ const LoginPage = () => {
             <div>
               <div className="flex justify-between items-center mb-1.5">
                 <label className="block text-sm font-medium text-[#c9d1d9]">비밀번호</label>
-                <a href="#" className="text-xs text-[#58a6ff] hover:underline hover:text-[#79c0ff]">비밀번호를 잊으셨나요?</a>
+                <span onClick={() => navigate('/find-password')} className="text-xs text-[#58a6ff] hover:underline hover:text-[#79c0ff] cursor-pointer">비밀번호를 잊으셨나요?</span>
               </div>
               <input
                 type="password"
