@@ -6,6 +6,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
@@ -20,20 +22,16 @@ import java.io.IOException;
  * JWT 인증 필터
  * - 모든 HTTP 요청에 대해 자동 실행됨 (OncePerRequestFilter)
  * - 요청 헤더에서 JWT를 추출하고, 유효하면 SecurityContext에 인증 정보를 세팅
- *
- * 처리 흐름:
- * 1. Authorization 헤더에서 "Bearer {token}" 추출
- * 2. 토큰 유효성 검증 (서명 + 만료시간)
- * 3. 토큰에서 userId 추출
- * 4. userId로 DB에서 사용자 조회 (CustomUserDetailsService)
- * 5. SecurityContext에 인증 정보 세팅 → 이후 컨트롤러에서 인증된 사용자로 처리
+ * - 로그아웃된 AT는 Redis 블랙리스트로 차단
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final CustomUserDetailsService customUserDetailsService;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request,
@@ -44,12 +42,19 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         // 2. 토큰이 존재하고 유효한 경우에만 인증 처리
         if (token != null && jwtTokenProvider.validateToken(token)) {
-            // 3. 토큰에서 userId 추출
+
+            // 3. 블랙리스트 체크 (로그아웃된 AT 차단)
+            if (Boolean.TRUE.equals(redisTemplate.hasKey("blacklist:" + token))) {
+                filterChain.doFilter(request, response);
+                return;
+            }
+
+            // 4. 토큰에서 userId 추출
             Long userId = jwtTokenProvider.getUserIdFromToken(token);
-            // 4. userId로 DB에서 사용자 정보 로드
+            // 5. userId로 DB에서 사용자 정보 로드
             UserDetails userDetails = customUserDetailsService.loadUserByUsername(String.valueOf(userId));
 
-            // 5. Spring Security 인증 객체 생성 및 SecurityContext에 등록
+            // 6. Spring Security 인증 객체 생성 및 SecurityContext에 등록
             UsernamePasswordAuthenticationToken authentication =
                     new UsernamePasswordAuthenticationToken(userDetails, null, userDetails.getAuthorities());
             authentication.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));
@@ -63,8 +68,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     /**
      * Authorization 헤더에서 Bearer 토큰 추출
-     * - 형식: "Bearer eyJhbGciOi..." → "eyJhbGciOi..." 반환
-     * - 헤더가 없거나 형식이 다르면 null 반환
      */
     private String resolveToken(HttpServletRequest request) {
         String bearerToken = request.getHeader("Authorization");

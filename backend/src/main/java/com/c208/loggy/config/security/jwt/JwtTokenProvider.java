@@ -108,4 +108,24 @@ public class JwtTokenProvider {
     public long getRefreshTokenExpiration() {
         return refreshTokenExpiration;
     }
+
+    /**
+     * 토큰의 남은 만료시간 계산 (밀리초)
+     * - AT 블랙리스트 TTL 설정에 사용
+     * - 이미 만료되었거나 파싱 실패 시 0 반환
+     */
+    public long getRemainingExpiration(String token) {
+        try {
+            Claims claims = Jwts.parser()
+                    .verifyWith(secretKey)
+                    .build()
+                    .parseSignedClaims(token)
+                    .getPayload();
+
+            long remaining = claims.getExpiration().getTime() - System.currentTimeMillis();
+            return Math.max(0, remaining);
+        } catch (JwtException | IllegalArgumentException e) {
+            return 0;
+        }
+    }
 }
