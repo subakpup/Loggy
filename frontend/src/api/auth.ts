@@ -127,6 +127,12 @@ export const resetPassword = async (data: { email: string; token: string; newPas
     return response;
 };
 
+// Change Password (while logged in)
+export const changePassword = async (data: { currentPassword: string; newPassword: string }) => {
+    const response = await client.put<ApiResponse<{ msg: string }>>('/auth/password', data) as unknown as ApiResponse<{ msg: string }>;
+    return response;
+};
+
 // Logout
 export const logout = async () => {
     try {

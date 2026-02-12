@@ -1,5 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { LogOut, Check, Edit2 } from 'lucide-react';
+import { LogOut, Check, Edit2, Lock } from 'lucide-react';
+import ChangePasswordModal from './ChangePasswordModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -17,6 +18,7 @@ export const UserSettingsMenu: React.FC<UserSettingsMenuProps> = ({ isOpen, onCl
     const [isEditingName, setIsEditingName] = useState(false);
     const [name, setName] = useState(user?.name || '');
     const [status, setStatus] = useState<UserStatus>('online');
+    const [isPasswordModalOpen, setIsPasswordModalOpen] = useState(false);
 
     useEffect(() => {
         if (user?.name) {
@@ -132,12 +134,24 @@ export const UserSettingsMenu: React.FC<UserSettingsMenuProps> = ({ isOpen, onCl
             {/* Menu Items */}
             <div className="p-2 space-y-1">
                 <button
+                    onClick={() => setIsPasswordModalOpen(true)}
+                    className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-[#c9d1d9] hover:bg-[#30363d]/50 transition-colors text-sm font-bold"
+                >
+                    <Lock size={16} /> 비밀번호 변경
+                </button>
+                <button
                     onClick={handleLogout}
                     className="w-full flex items-center gap-3 px-3 py-2 rounded-md text-[#f85149] hover:bg-[#30363d]/50 transition-colors text-sm font-bold"
                 >
                     <LogOut size={16} /> 로그아웃
                 </button>
             </div>
+
+            {/* Change Password Modal */}
+            <ChangePasswordModal
+                isOpen={isPasswordModalOpen}
+                onClose={() => setIsPasswordModalOpen(false)}
+            />
         </div>
     );
 };

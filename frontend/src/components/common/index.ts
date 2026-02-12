@@ -9,4 +9,5 @@ export { default as BackgroundGlow } from './BackgroundGlow';
 export { default as Card } from './Card';
 export { default as ProtectedRoute } from './ProtectedRoute';
 export { UserSettingsMenu } from './UserSettingsMenu';
+export { default as ChangePasswordModal } from './ChangePasswordModal';
 export { default as MilkdownEditor } from './MilkdownEditor';
