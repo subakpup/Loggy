@@ -84,7 +84,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         } catch (error) {
             console.error("Failed to update user:", error);
-            // Optionally revert local state or show error
         }
     };
 
@@ -92,9 +91,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         try {
             const result = await loginApi(data);
 
-            // Store Tokens
+            // AT만 localStorage에 저장 (RT는 HttpOnly 쿠키로 자동 설정됨)
             localStorage.setItem('accessToken', result.accessToken);
-            localStorage.setItem('refreshToken', result.refreshToken);
 
             // Set User State using actual backend response
             const user: User = {
@@ -115,8 +113,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const signup = async (data: SignupRequestDto) => {
         try {
             await signupApi(data);
-            // Auto login after signup? Or require explicit login?
-            // Usually explicit login.
         } catch (error) {
             throw error;
         }
@@ -126,8 +122,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
      * 소셜 로그인 (Google OAuth)
      * Google에서 받은 ID Token을 백엔드로 전송하여 인증 수행
      * 백엔드에서 토큰 검증 후 자체 JWT 발급
-     *
-     * @param idToken - Google OAuth에서 발급받은 credential (ID Token)
      */
     const socialLogin = async (idToken: string) => {
         try {
@@ -137,9 +131,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 provider: 'GOOGLE'
             });
 
-            // JWT 토큰 저장
+            // AT만 localStorage에 저장 (RT는 HttpOnly 쿠키로 자동 설정됨)
             localStorage.setItem('accessToken', result.accessToken);
-            localStorage.setItem('refreshToken', result.refreshToken);
 
             // 소셜 로그인 응답에는 email이 없으므로 프로필 API로 조회
             const profile = await getMyProfile();
@@ -162,8 +155,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     const logout = async () => {
         await logoutApi();
+        // AT + user 정보만 삭제 (RT는 서버가 쿠키 삭제 처리)
         localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
         setUser(null);
         setIsAuthenticated(false);

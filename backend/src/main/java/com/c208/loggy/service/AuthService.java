@@ -10,7 +10,6 @@ import com.c208.loggy.entity.User;
 import com.c208.loggy.repository.AuthIdentityRepository;
 import com.c208.loggy.repository.UserRepository;
 import com.c208.loggy.type.OAuthProvider;
-import com.c208.loggy.type.UserStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -25,9 +24,8 @@ import java.util.concurrent.TimeUnit;
  * - 회원가입, 이메일 중복 확인, 인증 코드 발송/검증 담당
  * - 이메일 인증 완료 후에만 회원가입 가능
  * - 로그인/로그아웃 시 상태 자동 변경(goOnline/goOffline)은 여기서 처리
- *
- * Note: 사용자 상태 변경(changeStatus)은 UserService로 이동됨
- * Note: ErrorCode.AUTH_USER_NOT_FOUND는 제거되어 USER_NOT_FOUND로 통일됨
+ * - RT Rotation: 토큰 갱신 시 새 RT도 함께 발급
+ * - AT 블랙리스트: 로그아웃 시 AT를 Redis 블랙리스트에 추가
  */
 @Service
 @RequiredArgsConstructor
@@ -40,48 +38,31 @@ public class AuthService {
     private final EmailService emailService;
     private final EmailVerificationService emailVerificationService;
     private final GoogleOAuthService googleOAuthService;
-    private final JwtTokenProvider jwtTokenProvider;          // JWT 토큰 생성/검증
-    private final RedisTemplate<String, Object> redisTemplate; // RefreshToken Redis 저장용
+    private final JwtTokenProvider jwtTokenProvider;
+    private final RedisTemplate<String, Object> redisTemplate;
 
     private static final int CODE_EXPIRATION_SECONDS = 300; // 인증 코드 유효 시간 (5분)
 
     /**
      * 이메일 중복 확인
-     * - 이미 가입된 이메일이면 available=false 반환
-     *
-     * @param email 확인할 이메일
-     * @return 사용 가능 여부 (available: true/false)
      */
     public EmailCheckResponseDto checkEmail(String email) {
         boolean exists = userRepository.existsByEmail(email);
         log.debug("이메일 중복 확인: email={}, exists={}", email, exists);
-        return EmailCheckResponseDto.of(!exists); // 존재하면 available=false
+        return EmailCheckResponseDto.of(!exists);
     }
 
     /**
      * 인증 코드 발송
-     * - 이미 가입된 이메일이면 예외 발생
-     * - Rate Limiting 적용 (시간당 5회)
-     * - 비동기로 이메일 발송
-     *
-     * @param email 인증 코드를 받을 이메일
-     * @return 인증 코드 만료 시간 (초)
-     * @throws CustomException 이메일 중복 또는 발송 횟수 초과 시
      */
     public SendCodeResponseDto sendVerificationCode(String email) {
-        // 이미 가입된 이메일인지 확인
         if (userRepository.existsByEmail(email)) {
             log.warn("이미 가입된 이메일로 인증 시도: {}", email);
             throw new CustomException(ErrorCode.AUTH_EMAIL_DUPLICATED);
         }
 
-        // Rate Limiting 체크
         emailVerificationService.checkAndIncrementSendCount(email);
-
-        // 인증 코드 생성 및 Redis 저장
         String code = emailVerificationService.generateAndSaveCode(email);
-
-        // 이메일 발송 (비동기)
         emailService.sendVerificationCode(email, code);
 
         log.info("인증 코드 발송 요청 완료: {}", email);
@@ -90,16 +71,8 @@ public class AuthService {
 
     /**
      * 인증 코드 검증
-     * - 만료된 코드: AUTH_CODE_EXPIRED 예외
-     * - 잘못된 코드: AUTH_INVALID_CODE 예외
-     * - 성공 시: 인증 완료 상태 저장 (30분 유효)
-     *
-     * @param email 인증할 이메일
-     * @param code  사용자가 입력한 인증 코드
-     * @return 인증 성공 여부
      */
     public VerifyCodeResponseDto verifyCode(String email, String code) {
-        // 먼저 저장된 코드가 있는지 확인 (만료/불일치 구분)
         boolean hasCode = emailVerificationService.hasStoredCode(email);
 
         if (!hasCode) {
@@ -120,35 +93,23 @@ public class AuthService {
 
     /**
      * 회원가입 처리
-     * 1. 이메일 중복 확인
-     * 2. 이메일 인증 완료 여부 확인
-     * 3. 비밀번호 암호화 후 저장
-     * 4. 인증 상태 및 발송 횟수 초기화
-     *
-     * @param request 회원가입 요청 (email, password, displayName)
-     * @return 생성된 사용자 정보
-     * @throws CustomException 이메일 중복 또는 미인증 시
      */
     @Transactional
     public SignupResponseDto signup(SignupRequestDto request) {
         String email = request.getEmail();
 
-        // 1. 이메일 중복 확인
         if (userRepository.existsByEmail(email)) {
             log.warn("회원가입 시 이메일 중복: {}", email);
             throw new CustomException(ErrorCode.AUTH_EMAIL_DUPLICATED);
         }
 
-        // 2. 이메일 인증 완료 여부 확인
         if (!emailVerificationService.isVerified(email)) {
             log.warn("이메일 미인증 상태로 회원가입 시도: {}", email);
             throw new CustomException(ErrorCode.AUTH_EMAIL_NOT_VERIFIED);
         }
 
-        // 3. 비밀번호 암호화
         String encodedPassword = passwordEncoder.encode(request.getPassword());
 
-        // 4. User 엔티티 생성 및 저장
         User user = User.builder()
                 .email(email)
                 .passwordHash(encodedPassword)
@@ -157,10 +118,7 @@ public class AuthService {
 
         User savedUser = userRepository.save(user);
 
-        // 5. 인증 완료 상태 삭제 (재사용 방지)
         emailVerificationService.removeVerified(email);
-
-        // 6. 발송 횟수 초기화
         emailVerificationService.clearSendCount(email);
 
         log.info("회원가입 완료: userId={}, email={}", savedUser.getId(), email);
@@ -169,45 +127,30 @@ public class AuthService {
 
     /**
      * 이메일/비밀번호 로그인
-     * 1. 이메일로 사용자 조회
-     * 2. 비밀번호 검증
-     * 3. Access/Refresh Token 발급
-     * 4. Refresh Token Redis 저장
-     *
-     * @param request 로그인 요청 (email, password)
-     * @return accessToken, refreshToken, 사용자 정보
-     * @throws CustomException 이메일 또는 비밀번호 불일치 시
      */
     @Transactional
     public LoginResponseDto login(LoginRequestDto request) {
-        // 1. 이메일로 사용자 조회 (이메일/비밀번호 중 어떤 것이 틀렸는지 구분하지 않음 → 보안)
         User user = userRepository.findByEmail(request.getEmail())
                 .orElseThrow(() -> {
                     log.warn("로그인 실패 - 존재하지 않는 이메일: {}", request.getEmail());
                     return new CustomException(ErrorCode.AUTH_LOGIN_FAILED);
                 });
 
-        // 2. 소셜 전용 계정 차단 (passwordHash가 null이면 소셜 로그인만 가능)
         if (user.getPasswordHash() == null) {
             log.warn("소셜 전용 계정 이메일 로그인 시도: userId={}", user.getId());
             throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
         }
 
-        // 3. 비밀번호 검증 (BCrypt: 입력 평문 vs DB 해시값 비교)
         if (!passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
             log.warn("로그인 실패 - 비밀번호 불일치: userId={}", user.getId());
             throw new CustomException(ErrorCode.AUTH_LOGIN_FAILED);
         }
 
-        // user 상태변경
         user.goOnline();
 
-        // 3. JWT 토큰 생성
-        String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());  // 30분
-        String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());                  // 7일
+        String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
+        String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
-        // 4. RefreshToken을 Redis에 저장 (키: "refresh:{userId}", 만료: 7일)
-        //    → 기존 토큰이 있으면 덮어씀 (동시 로그인 시 마지막 토큰만 유효)
         String redisKey = "refresh:" + user.getId();
         redisTemplate.opsForValue().set(
                 redisKey,
@@ -222,31 +165,21 @@ public class AuthService {
 
     /**
      * 소셜 로그인
-     * 1. Google ID Token 검증 → email, providerUserId 추출
-     * 2. AuthIdentity 조회 (provider + providerUserId)
-     * 3. 있으면 → 해당 User로 로그인
-     * 4. 없으면 + 동일 email User 존재 → AuthIdentity 연결 후 로그인
-     * 5. 둘 다 없으면 → User 생성(passwordHash=null) + AuthIdentity 생성 후 로그인
-     * 6. JWT 발급, RefreshToken Redis 저장
      */
     @Transactional
     public LoginResponseDto socialLogin(SocialLoginRequestDto request) {
         OAuthProvider provider = OAuthProvider.valueOf(request.getProvider().toUpperCase());
 
-        // 1. Google ID Token 검증
         GoogleOAuthService.GoogleUserInfo googleUser = googleOAuthService.verifyIdToken(request.getIdToken());
         String email = googleUser.getEmail();
         String providerUserId = googleUser.getProviderUserId();
 
-        // 2. AuthIdentity 조회
         User user = authIdentityRepository.findByProviderAndProviderUserId(provider, providerUserId)
                 .map(AuthIdentity::getUser)
                 .orElseGet(() -> {
-                    // 3. 동일 email User 존재 여부 확인
                     User existingUser = userRepository.findByEmail(email).orElse(null);
 
                     if (existingUser == null) {
-                        // 4. 신규 User 생성 (passwordHash=null, displayName=이메일 앞부분)
                         String displayName = email.split("@")[0];
                         existingUser = userRepository.save(
                                 User.builder()
@@ -258,7 +191,6 @@ public class AuthService {
                         log.info("소셜 로그인 신규 사용자 생성: userId={}, email={}", existingUser.getId(), email);
                     }
 
-                    // 5. AuthIdentity 생성 및 연결
                     authIdentityRepository.save(
                             AuthIdentity.builder()
                                     .user(existingUser)
@@ -271,14 +203,11 @@ public class AuthService {
                     return existingUser;
                 });
 
-        // 6. 온라인 상태 변경
         user.goOnline();
 
-        // 7. JWT 토큰 생성
         String accessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
         String refreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
-        // 8. RefreshToken Redis 저장
         String redisKey = "refresh:" + user.getId();
         redisTemplate.opsForValue().set(
                 redisKey,
@@ -292,12 +221,13 @@ public class AuthService {
     }
 
     /**
-     * AUTH-07: 로그아웃
-     * - Redis에서 RefreshToken 삭제
-     * - User 상태를 OFFLINE으로 변경
+     * 로그아웃
+     * - Redis에서 RT 삭제
+     * - AT를 블랙리스트에 추가 (남은 만료시간 동안)
+     * - 사용자 상태를 OFFLINE으로 변경
      */
     @Transactional
-    public void logout(Long userId) {
+    public void logout(Long userId, String accessToken) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
@@ -305,19 +235,29 @@ public class AuthService {
         String redisKey = "refresh:" + userId;
         redisTemplate.delete(redisKey);
 
-        // 상태를 OFFLINE으로 변경
-        user.goOffline();
+        // AccessToken을 블랙리스트에 추가 (로그아웃 후 AT 재사용 방지)
+        if (accessToken != null) {
+            long remainingTime = jwtTokenProvider.getRemainingExpiration(accessToken);
+            if (remainingTime > 0) {
+                redisTemplate.opsForValue().set(
+                        "blacklist:" + accessToken,
+                        "logout",
+                        remainingTime,
+                        TimeUnit.MILLISECONDS
+                );
+            }
+        }
 
+        user.goOffline();
         log.info("로그아웃 완료: userId={}", userId);
     }
 
     /**
-     * AUTH-08: 토큰 갱신
-     * - RefreshToken JWT 검증 → userId 추출 → Redis 저장값과 비교 → 새 AccessToken 발급
+     * 토큰 갱신 (Refresh Token Rotation)
+     * - RT JWT 검증 → Redis 저장값과 비교 → 새 AT + 새 RT 발급
+     * - RT 불일치 시 재사용 공격으로 간주하여 해당 사용자 RT 삭제
      */
-    public RefreshTokenResponseDto refresh(RefreshTokenRequestDto request) {
-        String refreshToken = request.getRefreshToken();
-
+    public RefreshTokenResponseDto refresh(String refreshToken) {
         // 1. RefreshToken JWT 검증
         if (!jwtTokenProvider.validateToken(refreshToken)) {
             throw new CustomException(ErrorCode.AUTH_TOKEN_INVALID);
@@ -334,44 +274,48 @@ public class AuthService {
             throw new CustomException(ErrorCode.AUTH_REFRESH_TOKEN_NOT_FOUND);
         }
 
-        // 4. Redis 저장값과 비교
+        // 4. Redis 저장값과 비교 (RT 재사용 공격 감지)
         if (!refreshToken.equals(storedToken.toString())) {
+            // 탈취된 RT가 재사용될 수 있으므로 해당 사용자의 RT 삭제 (모든 기기 로그아웃)
+            redisTemplate.delete(redisKey);
+            log.warn("Refresh Token 재사용 감지 — 모든 세션 무효화: userId={}", userId);
             throw new CustomException(ErrorCode.AUTH_REFRESH_TOKEN_MISMATCH);
         }
 
-        // 5. User 조회 후 새 AccessToken 발급
+        // 5. User 조회
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
+        // 6. 새 AccessToken + 새 RefreshToken 발급 (Rotation)
         String newAccessToken = jwtTokenProvider.generateAccessToken(user.getId(), user.getEmail());
+        String newRefreshToken = jwtTokenProvider.generateRefreshToken(user.getId());
 
-        log.info("토큰 갱신 완료: userId={}", userId);
-        return RefreshTokenResponseDto.of(newAccessToken);
+        // 7. 새 RT를 Redis에 저장 (기존 RT 덮어쓰기)
+        redisTemplate.opsForValue().set(
+                redisKey,
+                newRefreshToken,
+                jwtTokenProvider.getRefreshTokenExpiration(),
+                TimeUnit.MILLISECONDS
+        );
+
+        log.info("토큰 갱신 완료 (Rotation): userId={}", userId);
+        return RefreshTokenResponseDto.of(newAccessToken, newRefreshToken);
     }
 
     /**
-     * AUTH-09: 비밀번호 찾기 요청
-     * - 이메일로 User 조회 → 소셜 전용 계정 차단 → 6자리 인증 코드 생성 → Redis 저장 → 이메일 발송
+     * 비밀번호 찾기 요청
      */
     @Transactional(readOnly = true)
     public PasswordResetResponseDto requestPasswordReset(String email) {
-
-        // 1. 이메일로 사용자 조회
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new CustomException(ErrorCode.AUTH_PASSWORD_RESET_USER_NOT_FOUND));
 
-        // 2. 소셜 전용 계정 차단
         if (user.getPasswordHash() == null) {
             throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
         }
 
-        // 3. Rate Limiting 체크
         emailVerificationService.checkAndIncrementSendCount(email);
-
-        // 4. 6자리 인증 코드 생성 → Redis 저장
         String code = emailVerificationService.generateAndSavePasswordResetCode(email);
-
-        // 5. 이메일로 인증 코드 발송
         emailService.sendPasswordResetCode(email, code);
 
         log.info("비밀번호 재설정 요청 완료: email={}", email);
@@ -379,63 +323,52 @@ public class AuthService {
     }
 
     /**
-     * AUTH-10: 비밀번호 재설정
-     * - 이메일로 인증 코드 검증 → User 조회 → 비밀번호 변경 → RefreshToken 삭제
+     * 비밀번호 재설정
      */
     @Transactional
     public void resetPassword(PasswordResetRequest request) {
         String email = request.getEmail();
         String token = request.getToken();
 
-        // 1. 인증 코드 존재 여부 확인 (만료/불일치 구분)
         if (!emailVerificationService.hasPasswordResetCode(email)) {
             throw new CustomException(ErrorCode.AUTH_CODE_EXPIRED);
         }
 
-        // 2. 인증 코드 검증
         boolean verified = emailVerificationService.verifyPasswordResetCode(email, token);
         if (!verified) {
             throw new CustomException(ErrorCode.AUTH_INVALID_CODE);
         }
 
-        // 3. 이메일로 User 조회
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        // 4. 새 비밀번호 해싱 및 업데이트
         String encodedPassword = passwordEncoder.encode(request.getNewPassword());
         user.updatePassword(encodedPassword);
 
-        // 5. RefreshToken 삭제 (전체 기기 로그아웃)
         redisTemplate.delete("refresh:" + user.getId());
 
         log.info("비밀번호 재설정 완료: email={}", email);
     }
 
     /**
-     * AUTH-11: 비밀번호 변경
-     * - 현재 비밀번호 검증 → 새 비밀번호 해싱 후 업데이트 → RefreshToken 삭제
+     * 비밀번호 변경
      */
     @Transactional
     public void changePassword(Long userId, PasswordChangeRequestDto request) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
-        // 1. 소셜 전용 계정 차단
         if (user.getPasswordHash() == null) {
             throw new CustomException(ErrorCode.AUTH_SOCIAL_ONLY_ACCOUNT);
         }
 
-        // 2. 현재 비밀번호 검증
         if (!passwordEncoder.matches(request.getCurrentPassword(), user.getPasswordHash())) {
             throw new CustomException(ErrorCode.AUTH_PASSWORD_INCORRECT);
         }
 
-        // 3. 새 비밀번호 해싱 및 업데이트
         String encodedPassword = passwordEncoder.encode(request.getNewPassword());
         user.updatePassword(encodedPassword);
 
-        // 4. RefreshToken 삭제 (전체 기기 재로그인)
         redisTemplate.delete("refresh:" + userId);
 
         log.info("비밀번호 변경 완료: userId={}", userId);

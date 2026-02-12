@@ -48,7 +48,9 @@ spring:
 
 app:
   cors:
-    allowed-origins: "*" # 개발 환경: 모든 도메인 허용
+    allowed-origins: "*"  # 개발 환경 전용 (프로덕션은 application-prod.yml에서 덮어씀)
+  cookie:
+    secure: false  # 개발 환경: HTTP 허용
   frontend-url: https://i14c208.p.ssafy.io
 
 ai:
