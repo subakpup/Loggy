@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ChevronRight, CheckCircle2, Printer, Download, ListTodo } from 'lucide-react';
+import { ChevronRight, CheckCircle2, ListTodo } from 'lucide-react';
 import { getDecisionRecord, getIssueDetail, type DecisionRecordResponse, type IssueDetailResponse } from '../api';
 import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
 import { Sidebar } from '../components/layout';
+import { Avatar } from '../components/common';
 import { useTeams } from '../contexts/TeamContext';
 
 const DecisionPage = () => {
@@ -310,9 +311,7 @@ const DecisionPage = () => {
                               <h3 className="text-xs font-bold text-[#8b949e] group-hover:text-[#58a6ff] transition-colors">결정자</h3>
                            </div>
                            <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
-                              <div className="w-6 h-6 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-[10px] text-white font-bold shadow-sm">
-                                 {record.decider[0]}
-                              </div>
+                              <Avatar name={record.decider} size="2xs" gradient />
                               {record.decider}
                            </div>
                         </div>
@@ -362,9 +361,7 @@ const DecisionPage = () => {
                               <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">1</span>
                            </div>
                            <div className="flex -space-x-1 overflow-hidden p-1">
-                              <div className="w-6 h-6 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[9px] text-[#c9d1d9]" title="Mock User">
-                                 {record.decider[0]}
-                              </div>
+                              <Avatar name={record.decider} size="2xs" />
                            </div>
                         </div>
 
