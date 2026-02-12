@@ -69,8 +69,6 @@ public class BranchServiceImpl implements BranchService {
 
         // Notify Issue Maintainer (if not self)
         if (!issue.getMaintainer().equals(userId)) {
-            Long teamId = meetingRepository.findById(issue.getMeetingId())
-                    .map(m -> m.getTeamId()).orElse(null);
             notificationService.create(NotificationCreateCommand.builder()
                     .userId(issue.getMaintainer())
                     .type(NotificationType.PROPOSAL)
@@ -79,7 +77,6 @@ public class BranchServiceImpl implements BranchService {
                     .refType(NotificationRefType.REPO)
                     .refId(issue.getMeetingId())
                     .refDetailId(issue.getId())
-                    .teamId(teamId)
                     .build());
         }
         
@@ -198,8 +195,6 @@ public class BranchServiceImpl implements BranchService {
         branch.accept();
         chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branchId);
         Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
-        Long teamId = meetingRepository.findById(issue.getMeetingId())
-                .map(m -> m.getTeamId()).orElse(null);
 
         // Notify Branch Creator
         notificationService.create(NotificationCreateCommand.builder()
@@ -210,7 +205,6 @@ public class BranchServiceImpl implements BranchService {
                 .refType(NotificationRefType.REPO)
                 .refId(issue.getMeetingId())
                 .refDetailId(issue.getId())
-                .teamId(teamId)
                 .build());
     }
 
@@ -230,8 +224,6 @@ public class BranchServiceImpl implements BranchService {
         branch.reject();
         chatRedisService.deleteAllMessages(ChatScopeType.BRANCH, branchId);
         Issue issue = issueRepository.findById(branch.getIssueId()).orElseThrow();
-        Long teamId = meetingRepository.findById(issue.getMeetingId())
-                .map(m -> m.getTeamId()).orElse(null);
 
         // Notify Branch Creator
         notificationService.create(NotificationCreateCommand.builder()
@@ -242,7 +234,6 @@ public class BranchServiceImpl implements BranchService {
                 .refType(NotificationRefType.REPO)
                 .refId(issue.getMeetingId())
                 .refDetailId(issue.getId())
-                .teamId(teamId)
                 .build());
     }
 

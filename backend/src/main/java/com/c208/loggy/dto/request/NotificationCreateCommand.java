@@ -15,5 +15,4 @@ public class NotificationCreateCommand {
     private NotificationRefType refType;
     private Long refId;
     private Long refDetailId;
-    private Long teamId;
 }

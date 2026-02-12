@@ -20,7 +20,7 @@ public class NotificationResponse {
     private Long teamId;
     private LocalDateTime createdAt;
 
-    public static NotificationResponse from(Notification notification) {
+    public static NotificationResponse from(Notification notification, Long teamId) {
         return NotificationResponse.builder()
                 .id(notification.getId())
                 .type(notification.getType().name())
@@ -30,7 +30,7 @@ public class NotificationResponse {
                 .refType(notification.getRefType() != null ? notification.getRefType().name() : null)
                 .refId(notification.getRefId())
                 .refDetailId(notification.getRefDetailId())
-                .teamId(notification.getTeamId())
+                .teamId(teamId)
                 .createdAt(notification.getCreatedAt())
                 .build();
     }
