@@ -5,7 +5,7 @@ import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Sidebar } from '../components/layout';
-import { NotificationDropdown } from '../components/common';
+import { NotificationDropdown, Avatar } from '../components/common';
 import { useNotificationContext } from '../contexts/NotificationContext';
 import {
    getMeetingDetail,
@@ -54,7 +54,8 @@ const MeetingPage = () => {
       deleteNoti,
       markAllRead,
       deleteAll,
-      refreshNotifications
+      refreshNotifications,
+      getNotificationLink
    } = useNotificationContext();
 
    useEffect(() => {
@@ -525,6 +526,7 @@ const MeetingPage = () => {
                         onDeleteAll={async () => await deleteAll()}
                         onMarkAsRead={async (id: number) => await markAsRead(id)}
                         onDelete={async (id: number) => await deleteNoti(id)}
+                        getNotificationLink={getNotificationLink}
                      />
                   </div>
                   {/* Status Badge */}
@@ -621,9 +623,7 @@ const MeetingPage = () => {
                                     ) : (
                                        <div className={`flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 mb-1 ${isMe ? 'flex-row-reverse' : ''}`}>
                                           {(!prevMsg || prevMsg.userId !== msg.userId || isNewDay) ? (
-                                             <div className={`w-8 h-8 rounded-full ${msg.avatarColor} flex items-center justify-center text-white text-xs font-bold mt-1 shadow-md shrink-0`}>
-                                                {msg.user.substring(0, 1)}
-                                             </div>
+                                             <Avatar name={msg.user} avatarColor={msg.avatarColor} size="chat" className="mt-1 shrink-0" />
                                           ) : (
                                              <div className="w-8 shrink-0" />
                                           )}
@@ -686,9 +686,7 @@ const MeetingPage = () => {
                                        onClick={() => insertMention(member.displayName)}
                                        className="w-full text-left px-3 py-2 hover:bg-[#1f6feb] hover:text-white flex items-center gap-2 transition-colors"
                                     >
-                                       <div className={`w-5 h-5 rounded-full ${getMemberAvatarColor(member.userId)} flex items-center justify-center text-[10px] text-white font-bold`}>
-                                          {member.displayName[0]}
-                                       </div>
+                                       <Avatar name={member.displayName} avatarColor={getMemberAvatarColor(member.userId)} size="xs" />
                                        <span className="text-sm">{member.displayName}</span>
                                     </button>
                                  ))}
@@ -824,9 +822,7 @@ const MeetingPage = () => {
 
                               return (
                                  <div key={member.userId} className={`flex items-center gap-3 p-3 border border-[#30363d] rounded-xl transition-colors ${isMe ? 'bg-[#1f6feb]/10 border-[#1f6feb]/30' : 'bg-[#0d1117]/40 hover:bg-[#161b22]/80'}`}>
-                                    <div className={`w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold text-white shadow-inner ${getMemberAvatarColor(member.userId)}`}>
-                                       {member.displayName.substring(0, 1)}
-                                    </div>
+                                    <Avatar name={member.displayName} avatarColor={getMemberAvatarColor(member.userId)} size="md" />
                                     <div>
                                        <div className="flex items-center gap-2">
                                           <span className={`font-bold ${isMe ? 'text-[#58a6ff]' : 'text-[#c9d1d9]'}`}>{member.displayName}</span>

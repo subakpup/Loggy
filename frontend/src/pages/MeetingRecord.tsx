@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ChevronRight, FileText, Edit3, Save, Calendar, Users, Clock, Network } from 'lucide-react';
-import { MilkdownEditor } from '../components/common';
+import { MilkdownEditor, Avatar } from '../components/common';
 import { Sidebar } from '../components/layout';
 import { useTeams } from '../contexts/TeamContext';
 import { useAuth } from '../contexts/AuthContext';
@@ -313,9 +313,7 @@ const MeetingRecordPage = () => {
                            <div className="border-b border-[#30363d] pb-4">
                               <h3 className="text-xs font-bold text-[#8b949e] mb-2">회의장</h3>
                               <div className="flex items-center gap-2 text-sm text-[#c9d1d9] font-medium">
-                                 <div className={`w-6 h-6 rounded-full ${getAvatarColor(memberAvatarColors, meeting?.ownerId)} flex items-center justify-center text-[10px] text-white font-bold shadow-sm`}>
-                                    {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName[0] || 'O'}
-                                 </div>
+                                 <Avatar name={meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || 'O'} avatarColor={getAvatarColor(memberAvatarColors, meeting?.ownerId)} size="2xs" />
                                  {meeting?.members.find(m => m.userId === meeting.ownerId)?.displayName || '회의장'}
                               </div>
                            </div>
@@ -355,18 +353,15 @@ const MeetingRecordPage = () => {
                               </div>
                               <div className="flex flex-wrap gap-2">
                                  {meeting?.members.slice(0, 8).map((member) => (
-                                    <div
+                                    <Avatar
                                        key={member.userId}
-                                       className={`w-7 h-7 rounded-full ${getAvatarColor(memberAvatarColors, member.userId)} border border-[#0d1117] flex items-center justify-center text-[10px] text-white`}
-                                       title={member.displayName}
-                                    >
-                                       {member.displayName[0]}
-                                    </div>
+                                       name={member.displayName}
+                                       avatarColor={getAvatarColor(memberAvatarColors, member.userId)}
+                                       size="chat"
+                                    />
                                  ))}
                                  {(meeting?.members.length || 0) > 8 && (
-                                    <div className="w-7 h-7 rounded-full bg-[#30363d] border border-[#0d1117] flex items-center justify-center text-[10px] text-[#8b949e]">
-                                       +{(meeting?.members.length || 0) - 8}
-                                    </div>
+                                    <Avatar name={`+${(meeting?.members.length || 0) - 8}`} initials={`+${(meeting?.members.length || 0) - 8}`} size="chat" />
                                  )}
                               </div>
                            </div>

@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText, PenTool, Bell } from 'lucide-react';
 import type { CommitType } from '../types';
 import { Sidebar } from '../components/layout';
-import { NotificationDropdown } from '../components/common';
+import { NotificationDropdown, Avatar } from '../components/common';
 import { useNotificationContext } from '../contexts/NotificationContext';
 import { CreateBranchModal, EditIssueModal, CreatePRModal, PRReviewModal } from '../components/issue';
 import Whiteboard from '../components/whiteboard/Whiteboard';
@@ -62,7 +62,8 @@ const IssuePage = () => {
       deleteNoti,
       markAllRead,
       deleteAll,
-      refreshNotifications
+      refreshNotifications,
+      getNotificationLink
    } = useNotificationContext();
 
    useEffect(() => {
@@ -578,6 +579,7 @@ const IssuePage = () => {
                         onDeleteAll={async () => await deleteAll()}
                         onMarkAsRead={async (id: number) => await markAsRead(id)}
                         onDelete={async (id: number) => await deleteNoti(id)}
+                        getNotificationLink={getNotificationLink}
                      />
                   </div>
 
@@ -678,9 +680,7 @@ const IssuePage = () => {
                         return (
                            <div key={msg.id} className={`flex gap-4 ${isSystem ? 'justify-center' : ''} ${isIssueWhiteboardOpen ? 'opacity-60 pointer-events-none' : ''}`}>
                               {!isSystem && (
-                                 <div className={`w-10 h-10 rounded-xl ${msg.avatarColor} flex-shrink-0 flex items-center justify-center text-white text-xs font-bold shadow-md`}>
-                                    {msg.user.substring(0, 1)}
-                                 </div>
+                                 <Avatar name={msg.user} avatarColor={msg.avatarColor} size="md" className="flex-shrink-0" />
                               )}
                               {isSystem ? (
                                  <div className="bg-[#161b22]/80 text-[#8b949e] text-xs px-4 py-1.5 rounded-full border border-[#30363d]">{msg.content}</div>

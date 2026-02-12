@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Bell, Check, CheckCheck, Trash2, X, GitPullRequest, UserPlus, Users, Calendar, Play, AtSign, RotateCcw, Loader2 } from 'lucide-react';
 import type { Notification, NotiType } from '../../types';
+import Avatar from './Avatar';
 import {
     getReceivedRequests,
     getSentRequests,
@@ -19,6 +21,7 @@ interface NotificationDropdownProps {
     onDelete: (id: number) => void;
     onAcceptInvite?: (notificationId: number) => void;
     onRejectInvite?: (notificationId: number) => void;
+    getNotificationLink?: (noti: Notification) => string | null;
 }
 
 const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
@@ -29,8 +32,10 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
     onMarkAsRead,
     onDelete,
     onAcceptInvite,
-    onRejectInvite
+    onRejectInvite,
+    getNotificationLink
 }) => {
+    const navigate = useNavigate();
     const [activeTab, setActiveTab] = useState<'notifications' | 'friends'>('notifications');
     const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -114,6 +119,15 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
         return `${diffDays}일 전`;
     };
 
+    // 알림 클릭 시 딥링크 이동
+    const handleNotificationClick = (noti: Notification) => {
+        const link = getNotificationLink?.(noti);
+        if (link) {
+            if (!noti.read) onMarkAsRead(noti.id);
+            navigate(link);
+        }
+    };
+
     // 알림 아이콘 & 스타일 헬퍼
     const getNotiStyle = (type: NotiType) => {
         switch (type) {
@@ -185,8 +199,14 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                                 const style = getNotiStyle(noti.type);
                                 const isTeamInvite = noti.type === 'TEAM_INVITE' && !noti.read;
 
+                                const hasLink = !!getNotificationLink?.(noti);
+
                                 return (
-                                    <div key={noti.id} className={`p-3 border-b border-[#30363d]/50 flex gap-3 hover:bg-[#21262d]/50 transition-colors group relative ${!noti.read ? 'bg-[#1f6feb]/5' : ''}`}>
+                                    <div
+                                        key={noti.id}
+                                        onClick={() => handleNotificationClick(noti)}
+                                        className={`p-3 border-b border-[#30363d]/50 flex gap-3 hover:bg-[#21262d]/50 transition-colors group relative ${!noti.read ? 'bg-[#1f6feb]/5' : ''} ${hasLink ? 'cursor-pointer' : ''}`}
+                                    >
                                         <div className={`mt-0.5 w-8 h-8 rounded-lg flex-shrink-0 flex items-center justify-center ${style.bg} ${style.color} border ${style.border}`}>
                                             {style.icon}
                                         </div>
@@ -200,13 +220,13 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                                             {isTeamInvite && onAcceptInvite && onRejectInvite && (
                                                 <div className="flex gap-2 mt-2">
                                                     <button
-                                                        onClick={() => onAcceptInvite(noti.id)}
+                                                        onClick={(e) => { e.stopPropagation(); onAcceptInvite(noti.id); }}
                                                         className="px-3 py-1 text-xs font-bold text-white bg-[#238636] rounded-md hover:bg-[#2ea043] transition-colors"
                                                     >
                                                         수락
                                                     </button>
                                                     <button
-                                                        onClick={() => onRejectInvite(noti.id)}
+                                                        onClick={(e) => { e.stopPropagation(); onRejectInvite(noti.id); }}
                                                         className="px-3 py-1 text-xs font-bold text-[#f85149] bg-[#f85149]/10 border border-[#f85149]/30 rounded-md hover:bg-[#f85149]/20 transition-colors"
                                                     >
                                                         거절
@@ -218,9 +238,9 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                                         {/* Hover Actions */}
                                         <div className="absolute right-2 top-2 hidden group-hover:flex gap-1 bg-[#161b22] border border-[#30363d] rounded-md shadow-lg p-0.5">
                                             {!noti.read && (
-                                                <button onClick={() => onMarkAsRead(noti.id)} className="p-1 hover:bg-[#30363d] rounded text-[#3fb950]"><Check size={12} /></button>
+                                                <button onClick={(e) => { e.stopPropagation(); onMarkAsRead(noti.id); }} className="p-1 hover:bg-[#30363d] rounded text-[#3fb950]"><Check size={12} /></button>
                                             )}
-                                            <button onClick={() => onDelete(noti.id)} className="p-1 hover:bg-[#30363d] rounded text-[#f78166]"><X size={12} /></button>
+                                            <button onClick={(e) => { e.stopPropagation(); onDelete(noti.id); }} className="p-1 hover:bg-[#30363d] rounded text-[#f78166]"><X size={12} /></button>
                                         </div>
                                     </div>
                                 );
@@ -260,9 +280,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                             ) : (
                                 receivedRequests.map((req) => (
                                     <div key={req.id} className="p-3 border-b border-[#30363d]/50 flex items-center gap-3 hover:bg-[#21262d]/50">
-                                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] flex items-center justify-center text-white font-bold text-sm">
-                                            {req.senderDisplayName.substring(0, 1).toUpperCase()}
-                                        </div>
+                                        <Avatar name={req.senderDisplayName} size="notify" gradient />
                                         <div className="flex-1 min-w-0">
                                             <div className="font-medium text-white text-sm truncate">{req.senderDisplayName}</div>
                                             <div className="text-[10px] text-[#8b949e]">{formatTime(req.createdAt)}</div>
@@ -294,9 +312,7 @@ const NotificationDropdown: React.FC<NotificationDropdownProps> = ({
                             ) : (
                                 sentRequests.map((req) => (
                                     <div key={req.id} className="p-3 border-b border-[#30363d]/50 flex items-center gap-3 hover:bg-[#21262d]/50">
-                                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] flex items-center justify-center text-white font-bold text-sm">
-                                            {req.receiverDisplayName.substring(0, 1).toUpperCase()}
-                                        </div>
+                                        <Avatar name={req.receiverDisplayName} size="notify" gradient />
                                         <div className="flex-1 min-w-0">
                                             <div className="font-medium text-white text-sm truncate">{req.receiverDisplayName}</div>
                                             <div className="text-[10px] text-[#8b949e]">{formatTime(req.createdAt)}</div>

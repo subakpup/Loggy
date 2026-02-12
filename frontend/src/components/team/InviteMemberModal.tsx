@@ -5,6 +5,7 @@ import { searchAllUsers } from '../../api/user';
 import { sendFriendRequest, getFriends, getSentRequests } from '../../api/friend';
 import { useParams } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import Avatar from '../common/Avatar';
 
 interface InviteMemberModalProps {
     isOpen: boolean;
@@ -182,9 +183,7 @@ const InviteMemberModal = ({ isOpen, onClose, onInvite, mode = 'team' }: InviteM
                                                 : ''
                                                 }`}
                                         >
-                                            <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#1f6feb] to-[#58a6ff] flex items-center justify-center text-xs font-bold text-white">
-                                                {user.displayName.substring(0, 1)}
-                                            </div>
+                                            <Avatar name={user.displayName} size="chat" gradient />
                                             <div className="flex-1 min-w-0">
                                                 <div className="text-sm font-bold text-white truncate">{user.displayName}</div>
                                                 <div className="text-xs text-[#8b949e] truncate">{user.email}</div>
