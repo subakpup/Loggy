@@ -2,6 +2,7 @@ import React from 'react';
 import ReactMarkdown from 'react-markdown';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import Avatar from '../common/Avatar';
 
 export interface ChatBubbleProps {
     content: string;
@@ -31,9 +32,7 @@ const ChatBubble: React.FC<ChatBubbleProps> = ({
         <div className={`flex gap-3 animate-in fade-in slide-in-from-bottom-2 duration-300 mb-1 ${isMe ? 'flex-row-reverse' : ''}`}>
             {/* Avatar */}
             {showAvatar && user ? (
-                <div className={`w-8 h-8 rounded-full ${avatarColor} flex items-center justify-center text-white text-xs font-bold mt-1 shadow-md shrink-0`}>
-                    {user.name.substring(0, 1).toUpperCase()}
-                </div>
+                <Avatar name={user.name} avatarColor={avatarColor} size="chat" className="mt-1 shrink-0" />
             ) : showAvatar ? (
                 <div className="w-8 shrink-0" />
             ) : null}

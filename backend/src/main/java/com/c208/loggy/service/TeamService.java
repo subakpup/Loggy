@@ -214,6 +214,7 @@ public class TeamService {
                     .refType(NotificationRefType.TEAM)
                     .refId(teamId)
                     .refDetailId(invite.getId())
+                    .teamId(teamId)
                     .build());
         } catch (Exception ignored) {
             // 알림 실패는 초대 생성에 영향을 주지 않음 (best-effort)

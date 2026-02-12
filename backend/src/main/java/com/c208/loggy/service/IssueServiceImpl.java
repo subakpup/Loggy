@@ -38,6 +38,7 @@ public class IssueServiceImpl implements IssueService {
     private final DecisionRecordRepository decisionRecordRepository;
     private final IssueRepository issueRepository;
     private final MeetingMemberRepository meetingMemberRepository;
+    private final MeetingRepository meetingRepository;
     private final UserRepository userRepository;
     private final ChatRepository chatRepository;
     private final NotificationService notificationService;
@@ -310,6 +311,8 @@ public class IssueServiceImpl implements IssueService {
         if (memberIds.isEmpty()) {
             return;
         }
+        Long teamId = meetingRepository.findById(issue.getMeetingId())
+                .map(m -> m.getTeamId()).orElse(null);
         for (Long targetUserId : memberIds) {
             notificationService.create(NotificationCreateCommand.builder()
                     .userId(targetUserId)
@@ -319,6 +322,7 @@ public class IssueServiceImpl implements IssueService {
                     .refType(NotificationRefType.REPO)
                     .refId(issue.getMeetingId())
                     .refDetailId(issue.getId())
+                    .teamId(teamId)
                     .build());
         }
     }
@@ -336,6 +340,8 @@ public class IssueServiceImpl implements IssueService {
 
         if (memberIds.isEmpty()) return;
 
+        Long teamId = meetingRepository.findById(issue.getMeetingId())
+                .map(m -> m.getTeamId()).orElse(null);
         for (Long targetUserId : memberIds) {
             notificationService.create(NotificationCreateCommand.builder()
                     .userId(targetUserId)
@@ -345,6 +351,7 @@ public class IssueServiceImpl implements IssueService {
                     .refType(NotificationRefType.REPO)
                     .refId(issue.getMeetingId())
                     .refDetailId(issue.getId())
+                    .teamId(teamId)
                     .build());
         }
     }

@@ -52,7 +52,8 @@ const TeamPage = () => {
       deleteNoti,
       markAllRead,
       deleteAll,
-      refreshNotifications
+      refreshNotifications,
+      getNotificationLink
    } = useNotificationContext();
 
    // Search State
@@ -123,6 +124,8 @@ const TeamPage = () => {
             getTeamDetail(numericTeamId).then(teamDetail => {
                setMembers(teamDetail.members);
             }).catch(console.error);
+            // Remove accepted invite from pending list
+            setPendingInvites(prev => prev.filter(i => i.targetUserId !== event.userId));
             break;
          case 'MEETING_CREATED':
             getMeetings(numericTeamId).then(setMeetings).catch(console.error);
@@ -332,9 +335,15 @@ const TeamPage = () => {
                <div className="flex items-center gap-4">
                   {/* Notification */}
                   <div className="relative" onClick={(e) => e.stopPropagation()}>
-                     <button className={`text-[#8b949e] hover:text-white relative ${isNotiOpen ? 'text-white' : ''}`} onClick={() => setIsNotiOpen(!isNotiOpen)}>
+                     <button
+                        onClick={() => setIsNotiOpen(!isNotiOpen)}
+                        className={`relative p-2 transition-colors rounded-full hover:bg-[#30363d]/50 
+                     ${isNotiOpen ? 'text-white bg-[#30363d]/50' : 'text-[#8b949e] hover:text-white'}`}
+                     >
                         <Bell size={20} />
-                        {unreadCount > 0 && <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#f78166] rounded-full border-2 border-[#0d1117] animate-pulse"></span>}
+                        {unreadCount > 0 && (
+                           <span className="absolute top-1.5 right-2 w-2 h-2 bg-[#f78166] rounded-full shadow-[0_0_8px_#f78166] animate-pulse"></span>
+                        )}
                      </button>
                      <NotificationDropdown
                         isOpen={isNotiOpen}
@@ -344,6 +353,7 @@ const TeamPage = () => {
                         onDeleteAll={handleDeleteAll}
                         onMarkAsRead={handleMarkAsRead}
                         onDelete={handleDelete}
+                        getNotificationLink={getNotificationLink}
                      />
                   </div>
 

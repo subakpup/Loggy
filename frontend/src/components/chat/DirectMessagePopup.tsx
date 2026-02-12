@@ -6,6 +6,7 @@ import {
    getDmMessages,
    type DmMessageDto
 } from '../../api/dm';
+import Avatar from '../common/Avatar';
 
 
 const DirectMessagePopup = () => {
@@ -200,9 +201,7 @@ const DirectMessagePopup = () => {
                                  className="flex items-center gap-3 p-3 rounded-xl hover:bg-[#30363d]/50 cursor-pointer transition-colors group"
                               >
                                  <div className="relative flex-shrink-0">
-                                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] flex items-center justify-center text-white font-bold border-2 border-[#161b22]">
-                                       {session.otherUserName.substring(0, 1)}
-                                    </div>
+                                    <Avatar name={session.otherUserName} size="md" gradient />
                                  </div>
                                  <div className="flex-1 min-w-0">
                                     <div className="flex justify-between items-baseline mb-0.5">
@@ -243,9 +242,7 @@ const DirectMessagePopup = () => {
                            >
                               <ChevronLeft size={20} />
                            </button>
-                           <div className="w-8 h-8 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] flex items-center justify-center text-white text-xs font-bold">
-                              {activeSession.otherUserName.substring(0, 1)}
-                           </div>
+                           <Avatar name={activeSession.otherUserName} size="chat" gradient />
                            <div>
                               <div className="text-sm font-bold text-white leading-none">
                                  {activeSession.otherUserName}

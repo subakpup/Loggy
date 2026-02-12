@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
-import { Send, User, ChevronLeft, MoreVertical, Trash2, UserMinus, MessageSquare, Search } from 'lucide-react';
+import { Send, ChevronLeft, MoreVertical, Trash2, UserMinus, MessageSquare, Search } from 'lucide-react';
 import { useAuth } from '../contexts/AuthContext';
 import { Sidebar } from '../components/layout/Sidebar';
+import { Avatar } from '../components/common';
 import { ChatMessageList, type ChatMessage } from '../components/chat';
 import { useDmWebSocket } from '../hooks';
 import {
@@ -329,11 +330,7 @@ const DirectMessage = () => {
                               onClick={() => navigate(`/dm/${session.otherUserId}`)}
                               className="p-4 flex items-center gap-4 hover:bg-[#21262d]/50 transition-colors cursor-pointer group"
                            >
-                              <div className="w-12 h-12 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px] flex-shrink-0">
-                                 <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
-                                    <span className="font-bold text-white text-lg">{session.otherUserName.substring(0, 1)}</span>
-                                 </div>
-                              </div>
+                              <Avatar name={session.otherUserName} size="lg" gradient />
                               <div className="flex-1 min-w-0">
                                  <div className="flex justify-between items-baseline mb-1">
                                     <span className="font-bold text-white truncate">{session.otherUserName}</span>
@@ -366,16 +363,10 @@ const DirectMessage = () => {
                            <ChevronLeft size={24} />
                         </button>
                         <div className="flex items-center gap-3">
-                           <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px]">
-                              <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
-                                 <span className="font-bold text-white text-sm">
-                                    {friendInfo?.displayName?.substring(0, 1) || <User size={16} />}
-                                 </span>
-                              </div>
-                           </div>
+                           <Avatar name={friendInfo?.displayName || 'U'} size="notify" gradient />
                            <div>
                               <div className="font-bold text-white leading-tight">
-                           {friendInfo?.displayName || '불러오는 중...'}
+                                 {friendInfo?.displayName || '불러오는 중...'}
                               </div>
                            </div>
                         </div>
