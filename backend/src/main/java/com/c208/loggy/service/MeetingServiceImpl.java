@@ -325,7 +325,6 @@ public class MeetingServiceImpl implements MeetingService {
                                 .refType(NotificationRefType.REPO)
                                 .refId(meeting.getId())
                                 .refDetailId(null)
-                                .teamId(meeting.getTeamId())
                                 .build()
                 ));
     }
@@ -353,7 +352,6 @@ public class MeetingServiceImpl implements MeetingService {
                             .refType(NotificationRefType.REPO)
                             .refId(meeting.getId())
                             .refDetailId(null)
-                            .teamId(meeting.getTeamId())
                             .build()
             );
         }
