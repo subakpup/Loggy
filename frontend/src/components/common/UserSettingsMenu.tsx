@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { LogOut, Check, Edit2, Lock } from 'lucide-react';
 import ChangePasswordModal from './ChangePasswordModal';
+import Avatar from './Avatar';
 import { useAuth } from '../../contexts/AuthContext';
 import { useNavigate } from 'react-router-dom';
 
@@ -76,11 +77,7 @@ export const UserSettingsMenu: React.FC<UserSettingsMenuProps> = ({ isOpen, onCl
             {/* Header / Profile */}
             <div className="p-4 border-b border-[#30363d] bg-[#0d1117]/50">
                 <div className="flex items-center gap-3 mb-3">
-                    <div className="w-10 h-10 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px]">
-                        <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
-                            <span className="font-bold text-white">{user?.name?.substring(0, 2).toUpperCase() || 'U'}</span>
-                        </div>
-                    </div>
+                    <Avatar name={user?.name || 'U'} size="md" gradient />
                     <div className="flex-1 min-w-0">
                         {isEditingName ? (
                             <div className="flex items-center gap-2">

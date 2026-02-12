@@ -9,13 +9,14 @@ import { getChatHistory } from '../api/chat';
 import { type BranchResponse } from '../api';
 import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
 import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
+import Avatar from '../components/common/Avatar';
 
 // Inline type and placeholder data (previously from data/teams.ts and data/messages.ts)
 interface TeamSimple {
-    id: number;
-    name: string;
-    role: 'Leader' | 'Member';
-    isActive: boolean;
+  id: number;
+  name: string;
+  role: 'Leader' | 'Member';
+  isActive: boolean;
 }
 
 const teamsSimple: TeamSimple[] = [];
@@ -293,9 +294,7 @@ const BranchPage = () => {
                 return (
                   <div key={msg.id} className={`flex gap-3 ${msg.user === 'System' ? 'justify-center' : ''}`}>
                     {msg.user !== 'System' && (
-                      <div className={`w-8 h-8 rounded-full ${msg.avatarColor} flex-shrink-0 flex items-center justify-center text-white text-xs font-bold mt-1`}>
-                        {msg.user.substring(0, 1)}
-                      </div>
+                      <Avatar name={msg.user} avatarColor={msg.avatarColor} size="chat" className="flex-shrink-0 mt-1" />
                     )}
                     {msg.user === 'System' ? (
                       <div className="bg-[#161b22] text-[#8b949e] text-xs px-3 py-1 rounded-full border border-[#30363d] mb-2">{msg.content}</div>

@@ -47,6 +47,9 @@ public class Notification {
     @Column(name = "ref_detail_id")
     private Long refDetailId;
 
+    @Column(name = "team_id")
+    private Long teamId;
+
     @Column(name = "is_read", nullable = false)
     private Boolean isRead = false;
 
@@ -58,7 +61,7 @@ public class Notification {
 
     @Builder
     public Notification(Long userId, NotificationType type, String title, String body,
-                        NotificationRefType refType, Long refId, Long refDetailId) {
+                        NotificationRefType refType, Long refId, Long refDetailId, Long teamId) {
         this.userId = userId;
         this.type = type;
         this.title = title;
@@ -66,6 +69,7 @@ public class Notification {
         this.refType = refType;
         this.refId = refId;
         this.refDetailId = refDetailId;
+        this.teamId = teamId;
         this.isRead = false;
         this.createdAt = LocalDateTime.now();
     }

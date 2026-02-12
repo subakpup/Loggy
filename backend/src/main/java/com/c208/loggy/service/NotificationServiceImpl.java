@@ -41,6 +41,7 @@ public class NotificationServiceImpl implements NotificationService {
                 .refType(command.getRefType())
                 .refId(command.getRefId())
                 .refDetailId(command.getRefDetailId())
+                .teamId(command.getTeamId())
                 .build();
         notificationRepository.save(notification);
 

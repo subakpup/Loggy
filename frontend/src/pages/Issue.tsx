@@ -1,8 +1,10 @@
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText, PenTool } from 'lucide-react';
+import { ChevronRight, Plus, Send, Settings, User, GitBranch, ArrowLeft, Info, MessageSquare, HelpCircle, CheckSquare, GitPullRequest, PenSquare, Link, Trash2, RefreshCw, X, FileText, PenTool, Bell } from 'lucide-react';
 import type { CommitType } from '../types';
 import { Sidebar } from '../components/layout';
+import { NotificationDropdown, Avatar } from '../components/common';
+import { useNotificationContext } from '../contexts/NotificationContext';
 import { CreateBranchModal, EditIssueModal, CreatePRModal, PRReviewModal } from '../components/issue';
 import Whiteboard from '../components/whiteboard/Whiteboard';
 import {
@@ -50,6 +52,23 @@ const IssuePage = () => {
    const [isReviewPROpen, setIsReviewPROpen] = useState(false);
    const [isEditIssueOpen, setIsEditIssueOpen] = useState(false);
    const [decisionStatus, setDecisionStatus] = useState<DecisionStatusResponse | null>(null);
+
+   // Notification State
+   const [isNotiOpen, setIsNotiOpen] = useState(false);
+   const {
+      notifications,
+      unreadCount,
+      markAsRead,
+      deleteNoti,
+      markAllRead,
+      deleteAll,
+      refreshNotifications,
+      getNotificationLink
+   } = useNotificationContext();
+
+   useEffect(() => {
+      refreshNotifications();
+   }, [refreshNotifications]);
 
    // Whiteboard State
    const [isIssueWhiteboardOpen, setIsIssueWhiteboardOpen] = useState(false);
@@ -540,6 +559,30 @@ const IssuePage = () => {
                </nav>
 
                <div className="flex items-center gap-3 relative">
+                  {/* Notification */}
+                  <div className="relative" onClick={(e) => e.stopPropagation()}>
+                     <button
+                        onClick={() => setIsNotiOpen(!isNotiOpen)}
+                        className={`relative p-2 transition-colors rounded-full hover:bg-[#30363d]/50 
+                     ${isNotiOpen ? 'text-white bg-[#30363d]/50' : 'text-[#8b949e] hover:text-white'}`}
+                     >
+                        <Bell size={20} />
+                        {unreadCount > 0 && (
+                           <span className="absolute top-1.5 right-2 w-2 h-2 bg-[#f78166] rounded-full shadow-[0_0_8px_#f78166] animate-pulse"></span>
+                        )}
+                     </button>
+                     <NotificationDropdown
+                        isOpen={isNotiOpen}
+                        onClose={() => setIsNotiOpen(false)}
+                        notifications={notifications}
+                        onMarkAllRead={async () => await markAllRead()}
+                        onDeleteAll={async () => await deleteAll()}
+                        onMarkAsRead={async (id: number) => await markAsRead(id)}
+                        onDelete={async (id: number) => await deleteNoti(id)}
+                        getNotificationLink={getNotificationLink}
+                     />
+                  </div>
+
                   {/* Whiteboard Toggle */}
                   <button
                      onClick={() => setIsIssueWhiteboardOpen(!isIssueWhiteboardOpen)}
@@ -586,7 +629,7 @@ const IssuePage = () => {
                                     onClick={handleReopenIssue}
                                     className="w-full text-left px-3 py-2 text-sm text-[#3fb950] hover:bg-[#238636]/20 rounded-lg flex items-center gap-2 transition-colors"
                                  >
-                                 <RefreshCw size={14} /> 안건 다시 열기
+                                    <RefreshCw size={14} /> 안건 다시 열기
                                  </button>
                               )}
                               <button
@@ -637,9 +680,7 @@ const IssuePage = () => {
                         return (
                            <div key={msg.id} className={`flex gap-4 ${isSystem ? 'justify-center' : ''} ${isIssueWhiteboardOpen ? 'opacity-60 pointer-events-none' : ''}`}>
                               {!isSystem && (
-                                 <div className={`w-10 h-10 rounded-xl ${msg.avatarColor} flex-shrink-0 flex items-center justify-center text-white text-xs font-bold shadow-md`}>
-                                    {msg.user.substring(0, 1)}
-                                 </div>
+                                 <Avatar name={msg.user} avatarColor={msg.avatarColor} size="md" className="flex-shrink-0" />
                               )}
                               {isSystem ? (
                                  <div className="bg-[#161b22]/80 text-[#8b949e] text-xs px-4 py-1.5 rounded-full border border-[#30363d]">{msg.content}</div>
@@ -654,14 +695,14 @@ const IssuePage = () => {
                                     {isCommit ? (
                                        <div className={`rounded-xl border ${style.border} bg-[#0d1117]/80 overflow-hidden shadow-[0_0_15px_rgba(0,0,0,0.5)] group`} id={`msg-${msg.id}`}>
                                           <div className={`flex items-center gap-2 px-4 py-2 text-xs font-bold ${style.bg} ${style.text} border-b ${style.border} backdrop-blur-sm`}>
-                              {msg.type === 'ANSWER' && refMsg ? (
-                                <div className="flex items-center gap-2 w-full cursor-pointer hover:underline" onClick={() => document.getElementById(`msg-${refMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
-                                   <div className="flex items-center gap-1 shrink-0">
-                                      {style.icon}
-                                      <span>{refMsg.user}님께:</span>
-                                   </div>
-                                   <span className="truncate font-normal opacity-80 min-w-0 flex-1">"{refMsg.content}"</span>
-                                </div>
+                                             {msg.type === 'ANSWER' && refMsg ? (
+                                                <div className="flex items-center gap-2 w-full cursor-pointer hover:underline" onClick={() => document.getElementById(`msg-${refMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
+                                                   <div className="flex items-center gap-1 shrink-0">
+                                                      {style.icon}
+                                                      <span>{refMsg.user}님께:</span>
+                                                   </div>
+                                                   <span className="truncate font-normal opacity-80 min-w-0 flex-1">"{refMsg.content}"</span>
+                                                </div>
                                              ) : (
                                                 <>
                                                    {style.icon} {getTagLabel(msg.type)}
@@ -906,7 +947,7 @@ const IssuePage = () => {
                                                       <div className="flex items-center gap-1 w-full cursor-pointer hover:underline" onClick={() => document.getElementById(`branch-msg-${refMsg.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>
                                                          <div className="flex items-center gap-1 shrink-0">
                                                             {style.icon}
-                                                         <span>{refMsg.user}님께:</span>
+                                                            <span>{refMsg.user}님께:</span>
                                                          </div>
                                                          <span className="truncate min-w-0 flex-1 opacity-80 font-normal">"{refMsg.content}"</span>
                                                       </div>

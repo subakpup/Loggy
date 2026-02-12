@@ -1,14 +1,15 @@
 ﻿import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { LayoutGrid, MessageSquare, UserPlus, User, Settings, Loader2, Search } from 'lucide-react';
+import { LayoutGrid, MessageSquare, UserPlus, Settings, Loader2, Search } from 'lucide-react';
 import { SidebarTeamList } from './SidebarTeamList';
-import { Logo, UserSettingsMenu } from '../common';
+import { Logo, UserSettingsMenu, Avatar } from '../common';
 import { InviteMemberModal } from '../team';
 import { useAuth } from '../../contexts/AuthContext';
 import { useDmSessionContext } from '../../contexts/DmSessionContext';
 import { getFriends, type FriendDto } from '../../api/friend';
 import { useFriendEvents, type FriendEvent } from '../../hooks/useFriendEvents';
 import { useUserStatus } from '../../hooks/useUserStatus';
+import type { OnlineStatus } from '../../types';
 
 interface SidebarProps {
     children?: React.ReactNode;
@@ -126,15 +127,16 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
         loadFriends();
     };
 
-    const getStatusColor = (status: string) => {
+
+    /** Map backend status ('ONLINE'|'MEETING'|'EMPTY'|'OFFLINE') → OnlineStatus */
+    const toOnlineStatus = (status: string): OnlineStatus => {
         switch (status) {
-            case 'ONLINE': return 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]';
-            case 'MEETING': return 'bg-[#f85149]';
-            case 'EMPTY': return 'bg-[#d29922]';
-            default: return 'bg-[#8b949e]';
+            case 'ONLINE': return 'online';
+            case 'MEETING':
+            case 'EMPTY': return 'away';
+            default: return 'offline';
         }
     };
-
     return (
         <>
             <aside className="w-72 flex flex-col border-r border-[#30363d] bg-[#161b22]/60 backdrop-blur-xl z-10 relative">
@@ -221,10 +223,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                                             className="flex items-center gap-3 px-3 py-2 rounded-md hover:bg-[#30363d]/50 cursor-pointer group transition-all"
                                         >
                                             <div className="relative">
-                                                <div className="w-8 h-8 rounded-full bg-[#30363d] flex items-center justify-center border border-[#30363d] group-hover:border-[#8b949e]">
-                                                    <User size={14} />
-                                                </div>
-                                                <span className={`absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full border-2 border-[#161b22] ${getStatusColor(friend.status)}`} />
+                                                <Avatar name={friend.displayName} size="chat" showStatus status={toOnlineStatus(friend.status)} />
                                             </div>
                                             <div className="flex-1 min-w-0 flex justify-between items-center">
                                                 <div className="min-w-0">
@@ -253,11 +252,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
                         onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
                         className={`flex items-center gap-3 w-full hover:bg-[#30363d]/50 p-2 rounded-md transition-colors ${isUserMenuOpen ? 'bg-[#30363d]/50' : ''}`}
                     >
-                        <div className="w-9 h-9 rounded-full bg-gradient-to-br from-[#58a6ff] to-[#a371f7] p-[1px]">
-                            <div className="w-full h-full rounded-full bg-[#0d1117] flex items-center justify-center">
-                                <span className="font-bold text-white text-xs">{user?.name?.substring(0, 2).toUpperCase() || 'U'}</span>
-                            </div>
-                        </div>
+                        <Avatar name={user?.name || 'U'} size="notify" gradient />
                         <div className="flex-1 text-left">
                             <div className="text-sm font-bold text-white">{user?.name || '사용자'}</div>
                             <div className="text-xs text-[#8b949e]">{user?.email || ''}</div>

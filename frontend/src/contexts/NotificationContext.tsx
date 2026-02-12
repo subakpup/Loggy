@@ -27,6 +27,7 @@ interface NotificationContextType {
     acceptInvite: (notificationId: number) => Promise<void>;
     rejectInvite: (notificationId: number) => Promise<void>;
     refreshNotifications: () => Promise<void>;
+    getNotificationLink: (noti: Notification) => string | null;
 }
 
 const NotificationContext = createContext<NotificationContextType | undefined>(undefined);
@@ -81,7 +82,10 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                         type: 'TEAM_INVITE' as NotiType,
                         content: `'${inv.teamName}' 팀에서 초대가 도착했습니다. (from ${inv.inviterName})`,
                         time: formatRelativeTime(inv.createdAt),
-                        read: false
+                        read: false,
+                        teamId: inv.teamId,
+                        refId: inv.teamId,
+                        refDetailId: inv.id
                     }));
             } catch (e) {
                 console.error("Failed to load invites", e);
@@ -98,7 +102,10 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
                         type: mapNotificationType(n.type),
                         content: n.body || n.title,
                         time: formatRelativeTime(n.createdAt),
-                        read: n.isRead
+                        read: n.isRead,
+                        teamId: n.teamId,
+                        refId: n.refId,
+                        refDetailId: n.refDetailId
                     }));
             } catch (e) {
                 console.error("Failed to load notifications", e);
@@ -145,7 +152,10 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             type: mapNotificationType(notification.type),
             content: notification.body || notification.title,
             time: formatRelativeTime(notification.createdAt),
-            read: notification.isRead
+            read: notification.isRead,
+            teamId: notification.teamId,
+            refId: notification.refId,
+            refDetailId: notification.refDetailId
         };
 
         setNotifications(prev => [newNoti, ...prev]);
@@ -204,6 +214,26 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
         setNotifications(prev => prev.filter(n => n.id !== notificationId));
     };
 
+    // 딥링크 경로 생성
+    const getNotificationLink = useCallback((noti: Notification): string | null => {
+        switch (noti.type) {
+            case 'TEAM_INVITE':
+                return noti.teamId ? `/team/${noti.teamId}` : null;
+            case 'MEETING_INVITE':
+            case 'MEETING_START':
+                return noti.teamId && noti.refId
+                    ? `/team/${noti.teamId}/meeting/${noti.refId}` : null;
+            case 'PR':
+            case 'MENTION':
+            case 'ISSUE_REOPEN':
+                return noti.teamId && noti.refId && noti.refDetailId
+                    ? `/team/${noti.teamId}/meeting/${noti.refId}/issue/${noti.refDetailId}` : null;
+            case 'FRIEND_REQ':
+            default:
+                return null;
+        }
+    }, []);
+
     const unreadCount = notifications.filter(n => !n.read).length;
 
     return (
@@ -217,7 +247,8 @@ export const NotificationProvider = ({ children }: { children: ReactNode }) => {
             deleteAll,
             acceptInvite,
             rejectInvite,
-            refreshNotifications
+            refreshNotifications,
+            getNotificationLink
         }}>
             {children}
         </NotificationContext.Provider>

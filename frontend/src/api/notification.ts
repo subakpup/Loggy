@@ -10,6 +10,7 @@ export interface NotificationDto {
     refType: string | null;  // TEAM | MEETING | ISSUE | BRANCH | PROPOSAL | USER
     refId: number | null;
     refDetailId: number | null;
+    teamId: number | null;
     createdAt: string;
 }
 
