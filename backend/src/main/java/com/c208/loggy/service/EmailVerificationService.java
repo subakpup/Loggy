@@ -29,6 +29,7 @@ public class EmailVerificationService {
     private static final String CODE_PREFIX = "email:code:";      // 인증 코드 저장 키
     private static final String VERIFIED_PREFIX = "email:verified:"; // 인증 완료 상태 키
     private static final String SEND_COUNT_PREFIX = "email:sendcount:"; // 발송 횟수 키
+    private static final String PASSWORD_RESET_PREFIX = "password:reset:"; // 비밀번호 재설정 코드 키
     private static final int CODE_LENGTH = 6;
     private static final int MAX_SEND_COUNT = 5; // 시간당 최대 발송 횟수
     private static final Duration CODE_EXPIRATION = Duration.ofMinutes(5);  // 5분
@@ -141,6 +142,57 @@ public class EmailVerificationService {
      */
     public void removeVerified(String email) {
         redisTemplate.delete(VERIFIED_PREFIX + email);
+    }
+
+    /**
+     * 비밀번호 재설정용 6자리 코드 생성 및 Redis 저장
+     * - 회원가입 인증 코드(email:code:)와 키를 분리
+     * - 5분 후 자동 만료
+     *
+     * @param email 비밀번호 재설정할 이메일
+     * @return 생성된 6자리 인증 코드
+     */
+    public String generateAndSavePasswordResetCode(String email) {
+        String code = generateCode();
+        redisTemplate.opsForValue().set(
+                PASSWORD_RESET_PREFIX + email,
+                code,
+                CODE_EXPIRATION
+        );
+        log.info("비밀번호 재설정 코드 생성 완료: email={}", email);
+        return code;
+    }
+
+    /**
+     * 비밀번호 재설정 코드 검증
+     * - 성공 시: 코드 삭제
+     * - 실패 시: 코드 유지 (재시도 가능)
+     *
+     * @param email 검증할 이메일
+     * @param code  사용자가 입력한 인증 코드
+     * @return true: 성공, false: 실패 또는 만료
+     */
+    public boolean verifyPasswordResetCode(String email, String code) {
+        String key = PASSWORD_RESET_PREFIX + email;
+        String savedCode = redisTemplate.opsForValue().get(key);
+
+        if (savedCode == null) {
+            return false;  // 만료됨
+        }
+
+        if (savedCode.equals(code)) {
+            redisTemplate.delete(key);  // 사용된 코드 삭제
+            return true;
+        }
+
+        return false;  // 코드 불일치
+    }
+
+    /**
+     * 비밀번호 재설정 코드 존재 여부 확인
+     */
+    public boolean hasPasswordResetCode(String email) {
+        return redisTemplate.opsForValue().get(PASSWORD_RESET_PREFIX + email) != null;
     }
 
     /**

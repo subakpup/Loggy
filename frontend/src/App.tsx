@@ -12,6 +12,7 @@ import {
   Decision,
   DirectMessage,
   Search,
+  FindPassword,
 } from './pages';
 // Components
 import { DirectMessagePopup } from './components/chat';
@@ -37,6 +38,7 @@ function AppContent() {
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<Login />} />
         <Route path="/signup" element={<Signup />} />
+        <Route path="/find-password" element={<FindPassword />} />
 
         {/* Redirect /main to / */}
         <Route path="/main" element={<Navigate to="/" replace />} />
