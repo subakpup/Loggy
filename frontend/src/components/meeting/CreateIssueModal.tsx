@@ -65,6 +65,8 @@ export const CreateIssueModal = ({
 
         const flatten = (issueList: IssueListResponse[], depth: number) => {
             for (const issue of issueList) {
+                // 종료된 안건은 상위 안건으로 선택 불가
+                if (issue.status === 'CLOSED') continue;
                 result.push({ id: issue.id, name: issue.name, depth });
                 if (issue.subIssues && issue.subIssues.length > 0) {
                     flatten(issue.subIssues, depth + 1);
