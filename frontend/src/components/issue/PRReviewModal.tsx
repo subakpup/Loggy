@@ -213,6 +213,9 @@ export const PRReviewModal = ({
                                                                         <div className="text-[#c9d1d9]">{commit.content}</div>
                                                                         <div className="text-xs text-[#8b949e] mt-1">{commit.userName || `사용자 ${commit.userId}`}</div>
                                                                     </div>
+                                                                    <span className="text-[10px] text-[#8b949e] ml-auto shrink-0">
+                                                                        {commit.sendAt ? new Date(commit.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}
+                                                                    </span>
                                                                 </div>
                                                             );
                                                         })}
