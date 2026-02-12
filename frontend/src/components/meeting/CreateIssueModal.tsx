@@ -1,8 +1,9 @@
 import { useState, useEffect, useMemo } from 'react';
-import { X, FileText, ChevronDown } from 'lucide-react';
+import { X, FileText, ChevronDown, AlertCircle } from 'lucide-react';
 import type { MeetingMemberResponse } from '../../api/meeting';
 import type { IssueCreateRequest, IssueListResponse, SubIssueCreateRequest } from '../../api/issue';
 import { getIssues } from '../../api/issue';
+import { useAuth } from '../../contexts/AuthContext';
 
 interface CreateIssueModalProps {
     isOpen: boolean;
@@ -23,12 +24,22 @@ export const CreateIssueModal = ({
     members,
     meetingId
 }: CreateIssueModalProps) => {
+    const { user } = useAuth();
+    const currentUserId = user?.id ?? null;
+
     const [name, setName] = useState('');
     const [detail, setDetail] = useState('');
-    const [maintainerId, setMaintainerId] = useState<number | null>(null);
+    const [maintainerId, setMaintainerId] = useState<number | null>(currentUserId);
     const [parentId, setParentId] = useState<number | null>(null);
     const [issues, setIssues] = useState<IssueListResponse[]>([]);
     const [_loadingIssues, setLoadingIssues] = useState(false);
+
+    // 모달이 열릴 때 결정권자를 현재 사용자로 초기화
+    useEffect(() => {
+        if (isOpen) {
+            setMaintainerId(currentUserId);
+        }
+    }, [isOpen, currentUserId]);
 
     useEffect(() => {
         if (isOpen && meetingId) {
@@ -54,6 +65,8 @@ export const CreateIssueModal = ({
 
         const flatten = (issueList: IssueListResponse[], depth: number) => {
             for (const issue of issueList) {
+                // 종료된 안건은 상위 안건으로 선택 불가
+                if (issue.status === 'CLOSED') continue;
                 result.push({ id: issue.id, name: issue.name, depth });
                 if (issue.subIssues && issue.subIssues.length > 0) {
                     flatten(issue.subIssues, depth + 1);
@@ -65,9 +78,33 @@ export const CreateIssueModal = ({
         return result;
     }, [issues]);
 
+    // depth 제한: 최상위(depth 0) ~ 최대 depth 4까지 허용 → 하위 생성 시 depth 5까지
+    const MAX_DEPTH = 5;
+
+    // 선택된 상위 안건의 하위 이슈 개수 계산
+    const MAX_SUB_ISSUES = 5;
+
+    const getSubIssueCount = (issueList: IssueListResponse[], targetId: number): number => {
+        for (const issue of issueList) {
+            if (issue.id === targetId) return issue.subIssues?.length ?? 0;
+            if (issue.subIssues && issue.subIssues.length > 0) {
+                const found = getSubIssueCount(issue.subIssues, targetId);
+                if (found >= 0) return found;
+            }
+        }
+        return -1;
+    };
+
+    const selectedParentSubIssueCount = parentId ? getSubIssueCount(issues, parentId) : 0;
+    const isSubIssueLimitReached = parentId !== null && selectedParentSubIssueCount >= MAX_SUB_ISSUES;
+
+    const selectedParentDepth = parentId ? (flattenedIssues.find(i => i.id === parentId)?.depth ?? 0) : -1;
+    const isDepthLimitReached = parentId !== null && selectedParentDepth + 1 >= MAX_DEPTH;
+
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!name.trim() || !detail.trim()) return;
+        if (isSubIssueLimitReached || isDepthLimitReached) return;
 
         if (parentId) {
             // 하위 안건 생성 (전용 엔드포인트 사용)
@@ -87,14 +124,14 @@ export const CreateIssueModal = ({
         // Reset form
         setName('');
         setDetail('');
-        setMaintainerId(null);
+        setMaintainerId(currentUserId);
         setParentId(null);
     };
 
     const handleClose = () => {
         setName('');
         setDetail('');
-        setMaintainerId(null);
+        setMaintainerId(currentUserId);
         setParentId(null);
         onClose();
     };
@@ -190,12 +227,22 @@ export const CreateIssueModal = ({
                                 </select>
                                 <ChevronDown size={14} className="absolute right-3 top-3 text-[#8b949e] pointer-events-none" />
                             </div>
+                            {isSubIssueLimitReached && (
+                                <p className="text-xs text-[#f78166] flex items-center gap-1">
+                                    <AlertCircle size={12} /> 하위 안건은 최대 {MAX_SUB_ISSUES}개까지 생성할 수 있습니다.
+                                </p>
+                            )}
+                            {!isSubIssueLimitReached && isDepthLimitReached && (
+                                <p className="text-xs text-[#f78166] flex items-center gap-1">
+                                    <AlertCircle size={12} /> 안건 깊이는 최대 {MAX_DEPTH}단계까지 가능합니다.
+                                </p>
+                            )}
                         </div>
 
                         {/* Maintainer Select */}
                         <div className="space-y-2">
                             <label className="text-sm font-bold text-[#c9d1d9]">
-                                결정권자 <span className="text-[#8b949e] font-normal text-xs">(선택)</span>
+                                결정권자
                             </label>
                             <div className="relative">
                                 <select
@@ -203,8 +250,13 @@ export const CreateIssueModal = ({
                                     onChange={(e) => setMaintainerId(e.target.value ? Number(e.target.value) : null)}
                                     className="w-full bg-[#0d1117] border border-[#30363d] rounded-lg px-3 py-2 text-[#c9d1d9] focus:outline-none focus:border-[#58a6ff] transition-colors appearance-none"
                                 >
-                                    <option value="">미지정</option>
-                                    {members.map((member) => (
+                                    {/* 생성자(나)를 최상단에 배치 */}
+                                    {members.filter(m => m.userId === currentUserId).map((member) => (
+                                        <option key={member.userId} value={member.userId}>
+                                            {member.displayName} (나)
+                                        </option>
+                                    ))}
+                                    {members.filter(m => m.userId !== currentUserId).map((member) => (
                                         <option key={member.userId} value={member.userId}>
                                             {member.displayName}
                                         </option>
@@ -226,7 +278,7 @@ export const CreateIssueModal = ({
                         </button>
                         <button
                             type="submit"
-                            disabled={isLoading || !name.trim() || !detail.trim()}
+                            disabled={isLoading || !name.trim() || !detail.trim() || isSubIssueLimitReached || isDepthLimitReached}
                             className="px-4 py-2 text-sm font-bold text-white bg-[#238636] border border-[#238636]/50 rounded-lg hover:bg-[#2ea043] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                         >
                             {isLoading ? '생성 중...' : '안건 만들기'}

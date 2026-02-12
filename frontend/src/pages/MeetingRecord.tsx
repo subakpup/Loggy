@@ -57,12 +57,14 @@ const MeetingRecordPage = () => {
             setMeeting(meetingData);
 
             // Try to fetch saved meeting record first
+            let recordSaved = false;
             try {
                const recordData = await getMeetingRecord(numericMeetingId);
                setRecord(recordData);
                setContent(recordData.content);
                setIsSaved(true);
                setIsEditing(false);
+               recordSaved = true;
             } catch {
                // No saved record, fetch draft
                try {
@@ -76,6 +78,13 @@ const MeetingRecordPage = () => {
                   setIsEditing(true);
                }
             }
+
+            // 회의 종료 + 회의록 미저장 → Owner만 접근 가능
+            const isOwner = String(meetingData.ownerId) === String(currentUser?.id);
+            if (meetingData.status === 'FINISHED' && !recordSaved && !isOwner) {
+               setError("회의록이 아직 작성되지 않았습니다. 회의장만 접근할 수 있습니다.");
+               return;
+            }
          } catch (e) {
             console.error("Failed to load meeting record data", e);
             setError("회의록을 불러오지 못했습니다.");
@@ -85,7 +94,7 @@ const MeetingRecordPage = () => {
       };
 
       fetchData();
-   }, [numericMeetingId]);
+   }, [numericMeetingId, currentUser?.id]);
 
    // Load History Data when tab switches to history
    useEffect(() => {
@@ -107,7 +116,7 @@ const MeetingRecordPage = () => {
 
    const handleSave = async () => {
       if (!content.trim()) {
-         alert("Meeting record content cannot be empty.");
+         alert("회의록 내용을 입력해주세요.");
          return;
       }
 
@@ -119,7 +128,7 @@ const MeetingRecordPage = () => {
          setIsEditing(false);
       } catch (e) {
          console.error("Failed to save meeting record", e);
-         alert("Failed to save meeting record.");
+         alert("회의록 저장에 실패했습니다.");
       } finally {
          setIsSaving(false);
       }

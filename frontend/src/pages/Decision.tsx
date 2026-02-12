@@ -169,15 +169,6 @@ const DecisionPage = () => {
                   <ChevronRight size={16} className="mx-2" />
                   <span className="font-bold text-white truncate max-w-[200px]">결정: {record.issueName}</span>
                </nav>
-
-               <div className="flex items-center gap-2">
-                  <button className="px-3 py-1.5 text-xs font-bold text-[#c9d1d9] bg-[#21262d] border border-[#30363d] rounded-md hover:bg-[#30363d] flex items-center gap-2 transition-colors">
-                     <Printer size={14} /> 인쇄
-                  </button>
-                  <button className="px-3 py-1.5 text-xs font-bold text-white bg-[#238636] border border-[#238636] rounded-md hover:bg-[#2ea043] flex items-center gap-2 transition-colors shadow-sm">
-                     <Download size={14} /> 내보내기
-                  </button>
-               </div>
             </header>
 
             {/* Content Area (GitLab Style Layout) */}

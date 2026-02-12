@@ -117,7 +117,7 @@ const MainPage = () => {
          await addTeam({ name });
       } catch (error) {
          console.error("Failed to create team:", error);
-         alert("Failed to create team. Please try again.");
+         alert("팀 생성에 실패했습니다. 다시 시도해주세요.");
       }
    };
 

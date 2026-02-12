@@ -304,14 +304,14 @@ const MeetingPage = () => {
 
    // Actions
    const handleStartMeeting = async () => {
-      if (confirm("Start the meeting? All participants will be notified.")) {
+      if (confirm("회의를 시작하시겠습니까? 모든 참가자에게 알림이 전송됩니다.")) {
          try {
             await startMeeting(numericMeetingId);
             // Optimistic update or refetch
             setMeetingDetail(prev => prev ? { ...prev, status: 'STARTED', startedAt: new Date().toISOString() } : null);
          } catch (error: any) {
             console.error("Failed to start meeting", error);
-            const errorMsg = error.response?.data?.msg || "Failed to start meeting";
+            const errorMsg = error.response?.data?.msg || "회의 시작에 실패했습니다.";
 
             // Check if it's "Already Started" error and update UI automatically
             if (errorMsg.includes("이미 시작") || errorMsg.includes("already started")) {
@@ -324,14 +324,14 @@ const MeetingPage = () => {
    };
 
    const handleEndMeeting = async () => {
-      if (confirm("End the meeting? Access will be read-only.")) {
+      if (confirm("회의를 종료하시겠습니까? 이후 읽기 전용으로 전환됩니다.")) {
          try {
             await endMeeting(numericMeetingId);
             // Navigate to team page after ending meeting
             navigate(`/team/${teamId}`);
          } catch (error: any) {
             console.error("Failed to end meeting", error);
-            const errorMsg = error.response?.data?.msg || "Failed to end meeting";
+            const errorMsg = error.response?.data?.msg || "회의 종료에 실패했습니다.";
             alert(errorMsg);
          }
       }
@@ -740,10 +740,11 @@ const MeetingPage = () => {
                         <div className="space-y-3">
                            <button
                               onClick={() => setIsCreateIssueModalOpen(true)}
-                              className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#238636] hover:bg-[#2ea043] text-white rounded-lg font-medium text-sm transition-colors"
+                              disabled={currentStatus !== 'ACTIVE'}
+                              className={`w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg font-medium text-sm transition-colors ${currentStatus === 'ACTIVE' ? 'bg-[#238636] hover:bg-[#2ea043] text-white' : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
                            >
                               <Plus size={16} />
-                              안건 만들기
+                              {currentStatus !== 'ACTIVE' ? '회의가 진행 중이 아닙니다' : '안건 만들기'}
                            </button>
                            {issues.length === 0 ? (
                               <div className="text-center py-10 text-[#8b949e] border border-dashed border-[#30363d] rounded-xl">
