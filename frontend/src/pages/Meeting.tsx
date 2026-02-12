@@ -740,10 +740,11 @@ const MeetingPage = () => {
                         <div className="space-y-3">
                            <button
                               onClick={() => setIsCreateIssueModalOpen(true)}
-                              className="w-full flex items-center justify-center gap-2 py-2 px-4 bg-[#238636] hover:bg-[#2ea043] text-white rounded-lg font-medium text-sm transition-colors"
+                              disabled={currentStatus !== 'ACTIVE'}
+                              className={`w-full flex items-center justify-center gap-2 py-2 px-4 rounded-lg font-medium text-sm transition-colors ${currentStatus === 'ACTIVE' ? 'bg-[#238636] hover:bg-[#2ea043] text-white' : 'bg-[#30363d] text-[#8b949e] cursor-not-allowed'}`}
                            >
                               <Plus size={16} />
-                              안건 만들기
+                              {currentStatus !== 'ACTIVE' ? '회의가 진행 중이 아닙니다' : '안건 만들기'}
                            </button>
                            {issues.length === 0 ? (
                               <div className="text-center py-10 text-[#8b949e] border border-dashed border-[#30363d] rounded-xl">
