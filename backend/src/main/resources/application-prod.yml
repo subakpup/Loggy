@@ -50,6 +50,8 @@ spring:
 app:
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS}
+  cookie:
+    secure: true  # 프로덕션: HTTPS만 허용
   frontend-url: ${FRONTEND_URL} #끝에 슬래시 없이 저장 추천
 
 server:

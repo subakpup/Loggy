@@ -36,4 +36,13 @@ public class LoginResponseDto {
                         .build())
                 .build();
     }
+
+    /** 기존 UserInfo로 응답 DTO 생성 (컨트롤러에서 RT 제거 시 사용) */
+    public static LoginResponseDto of(String accessToken, String refreshToken, UserInfo userInfo) {
+        return LoginResponseDto.builder()
+                .accessToken(accessToken)
+                .refreshToken(refreshToken)
+                .user(userInfo)
+                .build();
+    }
 }

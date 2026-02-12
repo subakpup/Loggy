@@ -8,7 +8,7 @@ export interface LoginRequestDto {
 
 export interface LoginResponseDto {
     accessToken: string;
-    refreshToken: string;
+    refreshToken?: string;  // HttpOnly 쿠키로 전달되므로 body에는 없을 수 있음
     user: {
         id: number;
         displayName: string;
@@ -49,10 +49,6 @@ export interface VerifyCodeRequestDto {
 
 export interface VerifyCodeResponseDto {
     verified: boolean;
-}
-
-export interface RefreshTokenRequestDto {
-    refreshToken: string;
 }
 
 export interface RefreshTokenResponseDto {
@@ -109,9 +105,9 @@ export const verifyVerificationCode = async (data: VerifyCodeRequestDto) => {
     return response.data;
 };
 
-// Refresh Token
-export const refreshToken = async (token: string) => {
-    const response = await client.post<ApiResponse<RefreshTokenResponseDto>>('/auth/refresh', { refreshToken: token }) as unknown as ApiResponse<RefreshTokenResponseDto>;
+// Refresh Token (RT는 HttpOnly 쿠키로 자동 전송)
+export const refreshToken = async () => {
+    const response = await client.post<ApiResponse<RefreshTokenResponseDto>>('/auth/refresh', {}) as unknown as ApiResponse<RefreshTokenResponseDto>;
     return response.data;
 };
 
