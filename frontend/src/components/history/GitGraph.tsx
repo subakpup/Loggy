@@ -62,7 +62,7 @@ const CommitNode = ({ chat }: { chat: CommitChat }) => {
                         {style.label}
                     </span>
                     <span className="text-xs font-bold text-white">{chat.userName}</span>
-                    <span className="text-[10px] text-[#8b949e]">{chat.sendAt || '방금'}</span>
+                    <span className="text-[10px] text-[#8b949e]">{chat.sendAt ? new Date(chat.sendAt).toLocaleString('ko-KR', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : '방금'}</span>
                 </div>
                 <div className="text-sm text-[#c9d1d9] leading-relaxed break-all">
                     {chat.content}
@@ -392,7 +392,7 @@ const DecisionRecordNode = ({ issue }: { issue: HistoryIssue }) => {
 
                                 <div className="space-y-2">
                                     {aiData.commits.map((commit, idx) => {
-                                        const tagLabel = commit.tag === 'OPINION' ? '입장' : commit.tag;
+                                        const tagLabel = commit.tag === 'INFO' ? '정보' : commit.tag === 'OPINION' ? '입장' : commit.tag === 'QUESTION' ? '질문' : commit.tag === 'ANSWER' ? '답변' : commit.tag === 'TODO' ? '할 일' : commit.tag;
                                         return (
                                         <div key={idx} className="flex gap-2 text-xs group">
                                             <div className="flex-shrink-0 w-20 text-right pt-0.5">
