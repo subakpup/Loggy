@@ -196,6 +196,17 @@ public class ProposalServiceImpl implements ProposalService {
 
             //이슈 닫기
             closeIssue(issue.getId());
+            // WebSocket으로 Issue 상태 변경 이벤트 발행
+            messagingTemplate.convertAndSend(
+                    "/sub/issues/" + issue.getId() + "/status",
+                    Map.of(
+                            "eventType", "STATUS_CHANGED",
+                            "data", Map.of(
+                                    "issueId", issue.getId(),
+                                    "status", "CLOSED"
+                            )
+                    )
+            );
             chatRedisService.deleteAllMessages(ChatScopeType.ISSUE, issue.getId());
             // 이슈에 속한 브랜치 채팅도 모두 휘발 처리
             List<Branch> issueBranches = branchRepository.findByIssueIdOrderByCreatedAtAsc(issue.getId());
@@ -216,6 +227,17 @@ public class ProposalServiceImpl implements ProposalService {
         //기각시 (accepted branches 삭제)
         //issue 다시 오픈
         openIssue(issue.getId());
+        // WebSocket으로 Issue 상태 변경 이벤트 발행
+        messagingTemplate.convertAndSend(
+                "/sub/issues/" + issue.getId() + "/status",
+                Map.of(
+                        "eventType", "STATUS_CHANGED",
+                        "data", Map.of(
+                                "issueId", issue.getId(),
+                                "status", "OPEN"
+                        )
+                )
+        );
         int result = acceptedBranchRepository.deleteByPrId(proposal.getId());
         return ProposalReviewResponse.builder()
                 .reviewId(review.getId())

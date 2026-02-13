@@ -294,6 +294,10 @@ public class IssueServiceImpl implements IssueService {
             throw new CustomException(ErrorCode.ISSUE_NOT_CLOSED);
         }
 
+        // 기존 결정문 삭제
+        decisionRecordRepository.findByIssueId(issueId)
+                .ifPresent(decisionRecordRepository::delete);
+
         issue.reopen();
         notifyIssueReopened(issue, userId);
     }
