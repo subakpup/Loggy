@@ -88,6 +88,9 @@ const IssuePage = () => {
       [memberAvatarColors]
    );
 
+   // Track previous branchWsMessages length for commit count updates
+   const prevBranchMsgCountRef = useRef(0);
+
    // Reply State (for QUESTION -> ANSWER)
    const [replyTo, setReplyTo] = useState<{ id: number; user: string; content: string } | null>(null);
    const [branchReplyTo, setBranchReplyTo] = useState<{ id: number; user: string; content: string } | null>(null);
@@ -108,6 +111,11 @@ const IssuePage = () => {
    useIssueStatusEvents(numericIssueId, (event) => {
       if (event.eventType === 'STATUS_CHANGED' && issueDetail) {
          setIssueDetail({ ...issueDetail, status: event.data.status });
+         // 안건이 종료되면 화이트보드 자동 닫기
+         if (event.data.status !== 'OPEN') {
+            setIsIssueWhiteboardOpen(false);
+            setIsBranchWhiteboardOpen(false);
+         }
       }
    });
 
@@ -136,6 +144,29 @@ const IssuePage = () => {
    const branchMessagesEndRef = useRef<HTMLDivElement>(null);
    const chatContainerRef = useRef<HTMLDivElement>(null);
    const shouldScrollToBottom = useRef(true);
+
+   // Update branch commit count when new commit messages arrive in branch chat
+   useEffect(() => {
+      if (!activeBranch) {
+         prevBranchMsgCountRef.current = 0;
+         return;
+      }
+      const prevCount = prevBranchMsgCountRef.current;
+      const currentCount = branchWsMessages.length;
+      if (currentCount > prevCount && prevCount > 0) {
+         // Count new commits (not NONE, not SYSTEM) among newly added messages
+         const newMessages = branchWsMessages.slice(prevCount);
+         const newCommits = newMessages.filter(msg =>
+            msg.chatType && (msg.chatType as string) !== 'NONE' && (msg.chatType as string) !== 'SYSTEM'
+         ).length;
+         if (newCommits > 0) {
+            setBranches(prev => prev.map(b =>
+               b.id === activeBranch.id ? { ...b, commitCount: b.commitCount + newCommits } : b
+            ));
+         }
+      }
+      prevBranchMsgCountRef.current = currentCount;
+   }, [branchWsMessages.length, activeBranch]);
 
    // Fetch Data
    useEffect(() => {
@@ -423,6 +454,7 @@ const IssuePage = () => {
       setSidebarMode('LIST');
       setActiveBranch(null);
       setIsBranchChatOpen(false);
+      refreshBranches(); // 서버에서 최신 commitCount 반영
    };
    const toggleBranchSelection = (id: number) => {
       setSelectedBranchIds(prev => prev.includes(id) ? prev.filter(bid => bid !== id) : [...prev, id]);
@@ -519,8 +551,12 @@ const IssuePage = () => {
                issueId={issueDetail.id}
                issueName={issueDetail.name}
                branches={branches}
-               onReviewed={() => {
-                  setIssueDetail({ ...issueDetail, status: 'CLOSED' });
+               onReviewed={(accepted) => {
+                  if (accepted) {
+                     setIssueDetail({ ...issueDetail, status: 'CLOSED' });
+                  } else {
+                     setIssueDetail({ ...issueDetail, status: 'OPEN' });
+                  }
                   setIsReviewPROpen(false);
                }}
             />
@@ -583,14 +619,16 @@ const IssuePage = () => {
                      />
                   </div>
 
-                  {/* Whiteboard Toggle */}
-                  <button
-                     onClick={() => setIsIssueWhiteboardOpen(!isIssueWhiteboardOpen)}
-                     className={`p-2 rounded-md transition-all ${isIssueWhiteboardOpen ? 'bg-[#a371f7] text-white' : 'text-[#8b949e] hover:text-white hover:bg-[#a371f7]/20'}`}
-                     title="화이트보드 토글"
-                  >
-                     <PenTool size={18} />
-                  </button>
+                  {/* Whiteboard Toggle - only when OPEN */}
+                  {issueDetail?.status === 'OPEN' && (
+                     <button
+                        onClick={() => setIsIssueWhiteboardOpen(!isIssueWhiteboardOpen)}
+                        className={`p-2 rounded-md transition-all ${isIssueWhiteboardOpen ? 'bg-[#a371f7] text-white' : 'text-[#8b949e] hover:text-white hover:bg-[#a371f7]/20'}`}
+                        title="화이트보드 토글"
+                     >
+                        <PenTool size={18} />
+                     </button>
+                  )}
 
                   <button
                      onClick={() => setIsSettingsOpen(!isSettingsOpen)}
@@ -605,12 +643,14 @@ const IssuePage = () => {
                         <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)}></div>
                         <div className="absolute top-full right-0 mt-2 w-48 bg-[#161b22] border border-[#30363d] rounded-xl shadow-xl overflow-hidden z-50 animate-in fade-in slide-in-from-top-2 duration-200">
                            <div className="p-1">
-                              <button
-                                 onClick={() => { setIsSettingsOpen(false); setIsEditIssueOpen(true); }}
-                                 className="w-full text-left px-3 py-2 text-sm text-[#c9d1d9] hover:bg-[#1f6feb]/20 hover:text-white rounded-lg flex items-center gap-2 transition-colors"
-                              >
-                                 <PenSquare size={14} /> 안건 수정
-                              </button>
+                              {issueDetail?.status === 'OPEN' && (
+                                 <button
+                                    onClick={() => { setIsSettingsOpen(false); setIsEditIssueOpen(true); }}
+                                    className="w-full text-left px-3 py-2 text-sm text-[#c9d1d9] hover:bg-[#1f6feb]/20 hover:text-white rounded-lg flex items-center gap-2 transition-colors"
+                                 >
+                                    <PenSquare size={14} /> 안건 수정
+                                 </button>
+                              )}
                               <button
                                  onClick={() => {
                                     navigator.clipboard.writeText(window.location.href);
@@ -817,8 +857,8 @@ const IssuePage = () => {
                            </>
                         )}
                      </div>
-                     {/* Branch Whiteboard Toggle */}
-                     {sidebarMode === 'CHAT' && activeBranch && (
+                     {/* Branch Whiteboard Toggle - only when OPEN */}
+                     {sidebarMode === 'CHAT' && activeBranch && issueDetail?.status === 'OPEN' && (
                         <button
                            onClick={() => setIsBranchWhiteboardOpen(!isBranchWhiteboardOpen)}
                            className={`p-1.5 ml-2 rounded-md transition-all shrink-0 ${isBranchWhiteboardOpen ? 'bg-[#a371f7] text-white' : 'text-[#8b949e] hover:text-white hover:bg-[#a371f7]/20'}`}

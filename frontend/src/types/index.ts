@@ -10,7 +10,7 @@ export interface User {
 export type CommitType = 'NONE' | 'INFO' | 'OPINION' | 'QUESTION' | 'ANSWER' | 'TODO' | 'SYSTEM';
 
 // 상태 타입
-export type OnlineStatus = 'online' | 'away' | 'offline';
+export type OnlineStatus = 'online' | 'busy' | 'away' | 'offline';
 
 // 메시지 인터페이스
 export interface Message {
