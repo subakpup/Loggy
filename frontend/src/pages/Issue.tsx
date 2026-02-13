@@ -454,6 +454,7 @@ const IssuePage = () => {
       setSidebarMode('LIST');
       setActiveBranch(null);
       setIsBranchChatOpen(false);
+      refreshBranches(); // 서버에서 최신 commitCount 반영
    };
    const toggleBranchSelection = (id: number) => {
       setSelectedBranchIds(prev => prev.includes(id) ? prev.filter(bid => bid !== id) : [...prev, id]);
@@ -550,8 +551,12 @@ const IssuePage = () => {
                issueId={issueDetail.id}
                issueName={issueDetail.name}
                branches={branches}
-               onReviewed={() => {
-                  setIssueDetail({ ...issueDetail, status: 'CLOSED' });
+               onReviewed={(accepted) => {
+                  if (accepted) {
+                     setIssueDetail({ ...issueDetail, status: 'CLOSED' });
+                  } else {
+                     setIssueDetail({ ...issueDetail, status: 'OPEN' });
+                  }
                   setIsReviewPROpen(false);
                }}
             />
