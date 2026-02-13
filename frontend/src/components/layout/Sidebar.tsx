@@ -132,7 +132,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ children }) => {
     const toOnlineStatus = (status: string): OnlineStatus => {
         switch (status) {
             case 'ONLINE': return 'online';
-            case 'MEETING':
+            case 'MEETING': return 'busy';
             case 'EMPTY': return 'away';
             default: return 'offline';
         }

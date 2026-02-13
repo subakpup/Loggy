@@ -55,8 +55,10 @@ export const getStatusStyle = (status: OnlineStatus): string => {
   switch (status) {
     case 'online':
       return 'bg-[#3fb950] shadow-[0_0_8px_#3fb950]';
+    case 'busy':
+      return 'bg-[#f85149] shadow-[0_0_8px_#f85149]';
     case 'away':
-      return 'bg-[#d29922]';
+      return 'bg-[#d29922] shadow-[0_0_8px_#d29922]';
     case 'offline':
       return 'bg-[#8b949e]';
     default:

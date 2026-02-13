@@ -13,7 +13,7 @@ interface PRReviewModalProps {
     issueId: number;
     issueName: string;
     branches: BranchResponse[];
-    onReviewed: () => void;
+    onReviewed: (accepted: boolean) => void;
 }
 
 interface BranchCommits {
@@ -102,7 +102,7 @@ export const PRReviewModal = ({
                 status: action === 'ACCEPT' ? 'ACCEPTED' : 'REJECTED',
                 comment: reviewComment
             });
-            onReviewed();
+            onReviewed(action === 'ACCEPT');
             onClose();
         } catch (error) {
             console.error("Review failed:", error);
@@ -205,13 +205,17 @@ export const PRReviewModal = ({
                                                         {commits.map((commit, idx) => {
                                                             const style = getTagStyle(commit.chatType as CommitType || 'NONE');
                                                             return (
-                                                                <div key={idx} className="p-3 flex gap-3 text-sm hover:bg-[#161b22] transition-colors">
+                                                                <div key={idx} className="p-3 hover:bg-[#161b22] transition-colors flex gap-3 text-sm">
                                                                     <div className={`mt-0.5 w-max px-2 py-0.5 rounded text-[10px] font-bold border flex items-center gap-1 h-fit ${style.bg} ${style.border} ${style.text}`}>
                                                                         {style.icon} {commit.chatType === 'INFO' ? '정보' : commit.chatType === 'OPINION' ? '입장' : commit.chatType === 'QUESTION' ? '질문' : commit.chatType === 'ANSWER' ? '답변' : commit.chatType === 'TODO' ? '할 일' : commit.chatType}
                                                                     </div>
-                                                                    <div className="flex-1">
-                                                                        <div className="text-[#c9d1d9]">{commit.content}</div>
-                                                                        <div className="text-xs text-[#8b949e] mt-1">{commit.userName || `사용자 ${commit.userId}`}</div>
+                                                                    <div className="flex-1 min-w-0">
+                                                                        <div className="text-[#c9d1d9] break-words leading-relaxed">{commit.content}</div>
+                                                                        <div className="text-xs text-[#8b949e] mt-1 flex items-center gap-2">
+                                                                            <span className="font-medium text-[#c9d1d9]">{commit.userName || `사용자 ${commit.userId}`}</span>
+                                                                            <span>•</span>
+                                                                            <span>{commit.sendAt ? new Date(commit.sendAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '방금'}</span>
+                                                                        </div>
                                                                     </div>
                                                                 </div>
                                                             );

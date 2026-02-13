@@ -285,6 +285,13 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
                                 })
                                 .collect(Collectors.joining("\n"));
                         if (formattedSummary.isBlank()) formattedSummary = "- 없음";
+                        // 영어 태그를 한글로 치환
+                        formattedSummary = formattedSummary
+                                .replace("[INFO]", "[정보]")
+                                .replace("[OPINION]", "[입장]")
+                                .replace("[QUESTION]", "[질문]")
+                                .replace("[ANSWER]", "[답변]")
+                                .replace("[TODO]", "[할 일]");
                     }
 
                     String renderedRecord =
@@ -303,12 +310,14 @@ public class MeetingRecordServiceImpl implements MeetingRecordService {
 
     //보류/미해결 문자열 생성
     private String renderUnSolved(List<Issue> issueList) {
-        if (issueList.isEmpty()) return "- 없음 \n\n";
+        if (issueList.isEmpty()) return "- 없음\n\n";
 
-        return issueList.stream()
+        String result = issueList.stream()
                 .filter(issue -> issue.getStatus() != IssueStatus.CLOSED)
                 .map(issue -> "- [안건] " + issue.getIssueName())
                 .collect(Collectors.joining("\n\n"));
+
+        return result.isEmpty() ? "- 없음\n\n" : result + "\n\n";
     }
 
 
