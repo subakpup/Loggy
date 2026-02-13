@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -8,6 +8,7 @@ import { getMeetingDetail, type MeetingDetailResponse } from '../api/meeting';
 import { Sidebar } from '../components/layout';
 import { Avatar } from '../components/common';
 import { useTeams } from '../contexts/TeamContext';
+import { buildAvatarColorMap, getAvatarColor } from '../utils/avatarColors';
 
 const DecisionPage = () => {
    const { teamId, meetingId, decisionId } = useParams();
@@ -18,6 +19,10 @@ const DecisionPage = () => {
    const [meeting, setMeeting] = useState<MeetingDetailResponse | null>(null);
    const [issue, setIssue] = useState<IssueDetailResponse | null>(null);
    const [isLoading, setIsLoading] = useState(true);
+
+   const memberAvatarColors = useMemo(() => {
+      return buildAvatarColorMap(meeting?.members, Number(meetingId));
+   }, [meeting, meetingId]);
 
    // Markdown Components Style for GitLab-like Dark Theme
    const markdownComponents = {
@@ -360,10 +365,18 @@ const DecisionPage = () => {
                               <h3 className="text-xs font-bold text-[#8b949e]">참석자</h3>
                               <span className="text-xs text-[#8b949e] bg-[#30363d] px-1.5 rounded-full">{meeting?.members.length || 0}</span>
                            </div>
-                           <div className="flex flex-wrap gap-1 p-1">
-                              {meeting?.members.map((member) => (
-                                 <Avatar key={member.userId} name={member.displayName} size="2xs" />
+                           <div className="flex flex-wrap gap-2">
+                              {meeting?.members.slice(0, 8).map((member) => (
+                                 <Avatar
+                                    key={member.userId}
+                                    name={member.displayName}
+                                    avatarColor={getAvatarColor(memberAvatarColors, member.userId)}
+                                    size="chat"
+                                 />
                               ))}
+                              {(meeting?.members.length || 0) > 8 && (
+                                 <Avatar name={`+${(meeting?.members.length || 0) - 8}`} initials={`+${(meeting?.members.length || 0) - 8}`} size="chat" />
+                              )}
                            </div>
                         </div>
 
